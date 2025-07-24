@@ -1,1 +1,1 @@
-A503 Project Gerrit
+A503 Project Commit Message Test
