@@ -1,1 +1,1 @@
-A503 Project!
+A503 Project Commit Message Test
