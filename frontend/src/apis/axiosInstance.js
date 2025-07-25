@@ -1,0 +1,46 @@
+import axios from 'axios';
+
+const axiosInstance = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api',
+  timeout: 5000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+axiosInstance.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken');
+
+  // 기본은 토큰 포함, meta.authRequired === false 면 제외
+  if (token && config?.meta?.authRequired !== false) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
+export default axiosInstance;
+
+
+/* 
+
+사용 방법
+
+import axios from '../apis/axiosInstance';
+
+// [기본] 인증이 필요한 API (토큰 자동 포함)
+axios.get('/user/profile');
+
+// [예외] 인증이 필요 없는 공개 API
+axios.get('/public/posts', {
+  meta: { authRequired: false }
+});
+
+// POST 요청 예시
+axios.post('/user/update', { name: '홍길동' });
+
+// 비로그인 상태에서도 사용 가능한 요청
+axios.post('/auth/login', { id: 'abc', pw: '1234' }, {
+  meta: { authRequired: false }
+});
+*/
