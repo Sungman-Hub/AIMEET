@@ -21,7 +21,7 @@ const buttonVariants = cva(
                 // 못누르는 버튼
                 gray: "bg-[#B7B7B7] text-white hover:bg-[#A7A7A7]"
             },
-            size: {
+            size: { 
                 default: "h-10 px-4 py-2",
                 sm: "h-9 rounded-md px-3",
                 lg: "h-11 rounded-md px-8",
