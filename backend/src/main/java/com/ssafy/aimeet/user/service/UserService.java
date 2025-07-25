@@ -44,5 +44,5 @@ public class UserService {
     public List<TeamResponseDto> getUserTeams(Long userId) {
         return teamService.getTeamsByUserId(userId);
     }
-
+    // 주석
 }
