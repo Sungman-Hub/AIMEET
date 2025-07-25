@@ -211,7 +211,8 @@ public class TeamMemberService {
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
 
-        List<TeamMember> pendingMembers = teamMemberRepository.findByTeamAndStatus(team, AttendanceStatus.PENDING);
+        List<TeamMember> pendingMembers = teamMemberRepository.findByTeamAndStatusWithUser(
+            team, AttendanceStatus.PENDING);
 
         return pendingMembers.stream()
                 .map(TeamMemberRequestListResponseDto::from)
@@ -267,5 +268,30 @@ public class TeamMemberService {
         teamMember.accept();
         
         log.info("팀 가입 승인 완료. 팀 멤버 ID: {}", teamMemberId);
+    }
+
+    /**
+     * 대기 중인 팀 멤버 요청 삭제
+     */
+    @Transactional
+    public void deletePendingRequest(Long teamMemberId) {
+        TeamMember teamMember = teamMemberRepository.findById(teamMemberId)
+                .orElseThrow(() -> new RuntimeException("팀 멤버 요청을 찾을 수 없습니다."));
+
+        // PENDING 상태인지 확인
+        if (teamMember.getStatus() != AttendanceStatus.PENDING) {
+            throw new RuntimeException("대기 중인 요청만 삭제할 수 있습니다.");
+        }
+
+        // TODO: 추후 요청자가 해당 팀의 관리자인지 확인하는 로직 추가 필요
+        // 현재는 임시로 모든 요청 허용
+        // if (!isTeamAdmin(requesterId, teamMember.getTeam().getTeamId())) {
+        //     throw new RuntimeException("팀 관리자만 요청을 삭제할 수 있습니다.");
+        // }
+
+        teamMemberRepository.delete(teamMember);
+        
+        log.info("팀 가입 요청 삭제 완료. 팀 멤버 ID: {}, 팀 ID: {}, 사용자 ID: {}", 
+                teamMemberId, teamMember.getTeam().getTeamId(), teamMember.getUser().getUserId());
     }
 } 

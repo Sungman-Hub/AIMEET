@@ -1,12 +1,11 @@
 package com.ssafy.aimeet.team.dto;
 
 import jakarta.validation.constraints.NotNull;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
 public class TeamMemberRequestDto {
     
     @NotNull(message = "팀 ID는 필수입니다.")
