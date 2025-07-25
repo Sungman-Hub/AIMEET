@@ -6,7 +6,7 @@ export default function Home() {
             <div className="font-bold text-2xl">
                 커스텀 폰트 적용 확인 ✨
             </div>
-            <Button variant="gray">버튼</Button>
+            <Button variant="lavender">버튼</Button>
         </div>
     );
 }
