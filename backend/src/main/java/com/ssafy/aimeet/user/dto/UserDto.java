@@ -1,11 +1,20 @@
 package com.ssafy.aimeet.user.dto;
 
+import com.ssafy.aimeet.common.enums.Gender;
 import com.ssafy.aimeet.user.domain.User;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class UserDto {
 
     @Schema(description = "유저 ID", example = "12")
@@ -18,7 +27,7 @@ public class UserDto {
     private String nickname;
 
     @Schema(description = "성별", example = "FEMALE")
-    private String gender;
+    private Gender gender;
 
     @Schema(description = "생일", example = "1995-09-14")
     private LocalDate birth;
@@ -30,15 +39,15 @@ public class UserDto {
     private boolean isDel;
 
     public static UserDto from(User user) {
-        UserDto dto = new UserDto();
-        dto.userId = user.getUserId();
-        dto.email = user.getEmail();
-        dto.nickname = user.getNickname();
-        dto.gender = user.getGender();
-        dto.birth = user.getBirth();
-        dto.profileImage = user.getProfileImage();
-        dto.isDel = user.isDel();
-        return dto;
+        return UserDto.builder()
+                .userId(user.getUserId())
+                .email(user.getEmail())
+                .nickname(user.getNickname())
+                .gender(user.getGender())
+                .birth(user.getBirth())
+                .profileImage(user.getProfileImage())
+                .isDel(user.isDel())
+                .build();
     }
 
 }

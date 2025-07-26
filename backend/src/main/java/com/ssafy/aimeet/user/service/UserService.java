@@ -1,5 +1,7 @@
 package com.ssafy.aimeet.user.service;
 
+import com.ssafy.aimeet.team.dto.TeamResponseDto;
+import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
 import com.ssafy.aimeet.user.repository.UserRepository;
@@ -10,12 +12,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestBody;
 
+import java.util.List;
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
     private final UserRepository userRepository;
     private final TeamService teamService;
+
+    @Transactional(readOnly = true)
+    public Optional<User> findUserByProviderId(String providerId) {
+        return userRepository.findByProviderId(providerId);
+    }
 
     @Transactional(readOnly = true)
     public UserDto getUserById(Long userId) {
@@ -31,6 +41,7 @@ public class UserService {
         user.setNickname(request.getNickname());
         user.setDel(request.isDel());
         user.setUpdatedAt(java.time.Instant.now());
+        // DB에 수정하는 부분이 어디 있는지???
 
         return UserDto.from(user);
     }
@@ -40,9 +51,9 @@ public class UserService {
         return !userRepository.existsByNickname(nickname);
     }
 
-    @Transactional(readOnly = true)
-    public List<TeamResponseDto> getUserTeams(Long userId) {
-        return teamService.getTeamsByUserId(userId);
-    }
-    // 주석
+//    @Transactional(readOnly = true)
+//    public List<TeamResponseDto> getUserTeams(Long userId) {
+////        return teamService.getTeamsByUserId(userId);
+//    }
+
 }
