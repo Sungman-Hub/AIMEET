@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom';
 import Header from '../components/Header';
-import Home from '../pages/Home/Home';
+import Home from '../pages/home/Home.jsx';
+import ComponentTest from '../pages/CompnentTest.jsx';
 
 const AppRoutes = () => {
   return (
@@ -9,6 +10,7 @@ const AppRoutes = () => {
       <div className="flex-1 bg-[#F8FAFF]">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/test" element={<ComponentTest />} />
         </Routes>
       </div>
     </div>
