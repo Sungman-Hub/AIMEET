@@ -10,7 +10,7 @@ public class MeetingListResponse {
     private Long meetingId;
 
     private Long creatorId;
-    private Long creatorName;
+    private String creatorName;
     private Long teamId;
 
     private String title;

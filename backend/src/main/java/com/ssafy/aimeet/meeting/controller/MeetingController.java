@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.*;
 import com.ssafy.aimeet.meeting.dto.*;
 import com.ssafy.aimeet.meeting.service.MeetingService;
 import io.swagger.v3.oas.annotations.*;
-import java.util.List;
+import java.util.Optional;
+import java.util.*;
 
 @RestController
 @RequestMapping("/meetings")
@@ -29,15 +30,21 @@ public class MeetingController {
             @Parameter(description = "조회할 팀 ID")
             @PathVariable Long meetingId, @RequestBody String summary) {
         meetingService.endMeeting(meetingId, summary);
-        return ResponseEntity.ok().build();
+        boolean result = meetingService.endMeeting(meetingId, summary);
+        if (result)
+            return ResponseEntity.ok().build();
+        else
+            return ResponseEntity.badRequest().build();
     }
 
     @Operation(summary = "회의 상세 조회", description = "meetingId에 해당하는 회의 정보를 조회합니다.")
     @GetMapping("/{meetingId}")
-    public ResponseEntity<MeetingResponse> getMeeting(
+    public ResponseEntity<?> getMeeting(
             @Parameter(description = "조회할 회의 ID")
             @PathVariable Long meetingId) {
-        return ResponseEntity.ok(meetingService.getMeeting(meetingId));
+        Optional<MeetingResponse> result = meetingService.getMeeting(meetingId);
+        return result.map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 
     @Operation(summary = "팀별 회의 목록 조회", description = "teamId 해당하는 회의 목록을 조회합니다.")
@@ -53,8 +60,11 @@ public class MeetingController {
     public ResponseEntity<Void> updateMeeting(
             @Parameter(description = "조회할 회의 ID")
             @PathVariable Long meetingId, @RequestBody MeetingUpdateRequest request) {
-        meetingService.updateMeeting(meetingId, request);
-        return ResponseEntity.ok().build();
+        boolean result = meetingService.updateMeeting(meetingId, 1L, request); // // TODO: 실제 사용자 ID로 변경
+        if (result)
+            return ResponseEntity.ok().build();
+        else
+            return ResponseEntity.badRequest().build();
     }
 
     @Operation(summary = "회의 삭제", description = "meetingId 해당하는 회의를 삭제합니다.")
@@ -62,7 +72,10 @@ public class MeetingController {
     public ResponseEntity<Void> deleteMeeting(
             @Parameter(description = "조회할 회의 ID")
             @PathVariable Long meetingId) {
-        meetingService.deleteMeeting(meetingId);
-        return ResponseEntity.noContent().build();
+        boolean result = meetingService.deleteMeeting(meetingId, 1L); // TODO: 실제 사용자 ID로 변경
+        if (result)
+            return ResponseEntity.noContent().build();
+        else
+            return ResponseEntity.badRequest().build();
     }
 }
