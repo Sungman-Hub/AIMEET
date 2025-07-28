@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.team.repository;
 
+import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.user.domain.User;
 import org.springframework.data.domain.Page;
@@ -22,7 +23,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     /**
      * 카테고리별 팀 목록 조회
      */
-    Page<Team> findByCategory(String category, Pageable pageable);
+    Page<Team> findByCategory(TeamCategory category, Pageable pageable);
 
     /**
      * 팀 이름으로 검색 (LIKE 검색)
@@ -46,7 +47,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
      * 카테고리와 키워드로 검색 (팀 이름 기준)
      */
     @Query("SELECT t FROM Team t WHERE t.category = :category AND t.name LIKE %:keyword%")
-    Page<Team> findByCategoryAndNameContaining(@Param("category") String category, 
+    Page<Team> findByCategoryAndNameContaining(@Param("category") TeamCategory category, 
                                              @Param("keyword") String keyword, 
                                              Pageable pageable);
 
@@ -54,7 +55,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
      * 카테고리와 키워드로 검색 (팀 설명 기준)
      */
     @Query("SELECT t FROM Team t WHERE t.category = :category AND t.description LIKE %:keyword%")
-    Page<Team> findByCategoryAndDescriptionContaining(@Param("category") String category, 
+    Page<Team> findByCategoryAndDescriptionContaining(@Param("category") TeamCategory category, 
                                                     @Param("keyword") String keyword, 
                                                     Pageable pageable);
 
@@ -62,7 +63,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
      * 카테고리와 키워드로 검색 (팀 이름 또는 설명)
      */
     @Query("SELECT t FROM Team t WHERE t.category = :category AND (t.name LIKE %:keyword% OR t.description LIKE %:keyword%)")
-    Page<Team> findByCategoryAndNameOrDescriptionContaining(@Param("category") String category, 
+    Page<Team> findByCategoryAndNameOrDescriptionContaining(@Param("category") TeamCategory category, 
                                                           @Param("keyword") String keyword, 
                                                           Pageable pageable);
 

@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.team.dto;
 
+import com.ssafy.aimeet.common.enums.TeamCategory;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -7,7 +8,7 @@ import lombok.Setter;
 @Setter
 public class TeamSearchRequestDto {
     private String keyword;
-    private String category;
+    private TeamCategory category;
     private SearchTarget searchTarget;
     private int page = 0;
     private int size = 10;

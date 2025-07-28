@@ -1,5 +1,7 @@
 package com.ssafy.aimeet.team.domain;
 
+import com.ssafy.aimeet.common.enums.TeamCategory;
+import com.ssafy.aimeet.common.enums.TeamCategoryConverter;
 import com.ssafy.aimeet.user.domain.User;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -7,7 +9,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Getter
@@ -27,8 +29,9 @@ public class Team {
     @JoinColumn(name = "leader_id", nullable = false)
     private User leader;
 
+    @Convert(converter = TeamCategoryConverter.class)
     @Column(nullable = false)
-    private String category;
+    private TeamCategory category;
 
     @Column(columnDefinition = "TEXT")
     private String description;
@@ -45,24 +48,24 @@ public class Team {
     private Boolean adminLocked = false;
 
     @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
+        this.updatedAt = Instant.now();
     }
 
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = Instant.now();
     }
 
     @Builder
-    private Team(String name, User leader, String category, String description, Integer maxMembers, Boolean locked) {
+    private Team(String name, User leader, TeamCategory category, String description, Integer maxMembers, Boolean locked) {
         this.name = name;
         this.leader = leader;
         this.category = category;
@@ -72,7 +75,7 @@ public class Team {
         this.profileImage = null;
     }
 
-    public void updateTeamInfo(String name, String category, String description) {
+    public void updateTeamInfo(String name, TeamCategory category, String description) {
         this.name = name;
         this.category = category;
         this.description = description;
