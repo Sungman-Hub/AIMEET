@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.*;
 import com.ssafy.aimeet.meeting.dto.*;
 import com.ssafy.aimeet.meeting.service.MeetingService;
 import io.swagger.v3.oas.annotations.*;
-import java.util.List;
+import java.util.Optional;
+import java.util.*;
 
 @RestController
 @RequestMapping("/meetings")
