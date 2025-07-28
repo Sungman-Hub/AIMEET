@@ -5,6 +5,7 @@ import com.ssafy.aimeet.common.security.JwtAuthenticationFilter;
 import com.ssafy.aimeet.common.security.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -21,11 +22,12 @@ public class SecurityConfig {
 
     private final JwtProvider jwtProvider;
     private final CustomUserDetailsService customUserDetailsService;
+    private final RedisTemplate<String, String> redisTemplate;
 
     // JWT 인증 필터 Bean
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter() {
-        return new JwtAuthenticationFilter(jwtProvider, customUserDetailsService);
+        return new JwtAuthenticationFilter(jwtProvider, customUserDetailsService, redisTemplate);
     }
 
     // Spring Security의 핵심 Filter Chain 설정
