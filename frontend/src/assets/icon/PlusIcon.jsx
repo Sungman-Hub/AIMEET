@@ -10,7 +10,6 @@ const PlusIcon = ({ size = 32, color = "white" }) => {
       xmlns="http://www.w3.org/2000/svg"
       stroke={color}
       strokeWidth="4"
-      strokeLinecap="round"
       strokeLinejoin="round"
     >
       <line x1="12" y1="5" x2="12" y2="19" />

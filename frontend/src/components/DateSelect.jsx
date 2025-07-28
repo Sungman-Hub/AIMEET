@@ -20,13 +20,15 @@ const DateTrigger = forwardRef(({ value, onClick, placeholder }, ref) => (
             {value || placeholder || "날짜를 선택하세요"}
         </span>
         <CalendarIcon className="w-4 h-4 text-[#9A83E4]" />
-        <ChevronDown className="w-4 h-4 text-[#9A83E4]" />
+        {/* <ChevronDown className="w-4 h-4 text-[#9A83E4]" /> */}
     </button>
 ));
 DateTrigger.displayName = "DateTrigger";
 
-const DateSelect = ({ value, onChange, placeholder = "날짜 선택", className }) => {
+const DateSelect = ({ label, value, onChange, placeholder = "날짜 선택", className }) => {
     return (
+        <div className="flex flex-col gap-1">
+            <label className="text-sm text-[#6B6B6B] font-medium">{label}</label>
         <DatePicker
             selected={value}
             onChange={onChange}
@@ -39,6 +41,7 @@ const DateSelect = ({ value, onChange, placeholder = "날짜 선택", className 
             popperPlacement="bottom-start"
             popperClassName="z-50"
         />
+        </div>
     );
 };
 
