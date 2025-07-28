@@ -21,6 +21,7 @@ public class GoogleLoginService {
     private final UserService userService;
     private final JwtProvider jwtProvider; // JWT 토큰 생성기
 //    private static final String CLIENT_ID = "801502737323-rqhio3oe13q7qdcgbdqtatc59b10chp1.apps.googleusercontent.com"; // OAuth 클라이언트 ID
+    // 프론트 엔드에서도 동일한 CLIENT_ID로 사용해야함!!!
     private static final String CLIENT_ID = "407408718192.apps.googleusercontent.com";  // Google OAuth Playground용
 
     public LoginResponse login(GoogleLoginRequest request) {
@@ -35,7 +36,7 @@ public class GoogleLoginService {
 
             // 2. ID 토큰 검증 및 파싱
             GoogleIdToken idToken = verifier.verify(request.getIdToken());
-            System.out.println("💬 받은 idToken = " + request.getIdToken());
+//            System.out.println("받은 idToken = " + request.getIdToken());
 
             if (idToken != null) {
                 GoogleIdToken.Payload payload = idToken.getPayload();
@@ -49,9 +50,15 @@ public class GoogleLoginService {
 
                 Optional<User> optionalUser = userService.findUserByProviderId(providerId);
 
-                if (optionalUser.isEmpty()) {
-                    // 아직 가입하지 않은 사용자 (지금은 회원가입 미처리니까 예외로 던짐) <- 회원가입 처리 해주어야함...
-                    throw new IllegalArgumentException("가입되지 않은 사용자입니다.");
+                if (optionalUser.isEmpty()) { // 회원가입이 되어 있지 않은 경우
+                    return LoginResponse.builder()
+                            .accessToken(null)
+                            .refreshToken(null)
+                            .user(null)
+                            .needRegister(true)
+                            .providerId(providerId)
+                            .email(email)
+                            .build();
                 }
 
                 // 4. 사용자 DB 조회 or 생성 로직 (UserService에서)
@@ -63,6 +70,9 @@ public class GoogleLoginService {
                         .accessToken(accessToken)
                         .refreshToken(refreshToken)
                         .user(UserDto.from(user))
+                        .needRegister(false)
+                        .providerId(null) // 이미 가입된 사용자는 providerId를 다시 줄 필요 없음
+                        .email(null)
                         .build();
             } else {
                 throw new RuntimeException("Invalid ID token");

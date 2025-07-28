@@ -4,6 +4,7 @@ import com.ssafy.aimeet.team.dto.TeamResponseDto;
 import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
+import com.ssafy.aimeet.user.dto.UserSignupRequest;
 import com.ssafy.aimeet.user.repository.UserRepository;
 
 import com.ssafy.aimeet.user.dto.UserUpdateRequest;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Optional;
@@ -41,7 +43,6 @@ public class UserService {
         user.setNickname(request.getNickname());
         user.setDel(request.isDel());
         user.setUpdatedAt(java.time.Instant.now());
-        // DB에 수정하는 부분이 어디 있는지???
 
         return UserDto.from(user);
     }
@@ -49,6 +50,25 @@ public class UserService {
     @Transactional(readOnly = true)
     public boolean isNicknameAvailable(String nickname) {
         return !userRepository.existsByNickname(nickname);
+    }
+
+    public User createSocialUser(UserSignupRequest dto, MultipartFile profileImage) {
+        String imagePath = null;
+//        if (profileImage != null && !profileImage.isEmpty()) {
+//            // 파일 저장 처리 (예: 로컬 또는 S3 업로드)
+//            imagePath = fileService.saveProfileImage(profileImage); // 구현 필요
+//        }
+
+        User user = User.builder()
+                .providerId(dto.getProviderId())
+                .email(dto.getEmail())
+                .nickname(dto.getNickname())
+                .gender(dto.getGender())
+                .birth(dto.getBirth())
+                .profileImage(imagePath)
+                .build();
+
+        return userRepository.save(user);
     }
 
 //    @Transactional(readOnly = true)

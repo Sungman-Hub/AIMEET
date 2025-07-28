@@ -36,7 +36,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // 세션 사용 안 함 (JWT만 사용)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // 인증 없이 접근 허용
+                        .requestMatchers("/auth/**", "/users/check-nickname", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // 인증 없이 접근 허용
                         .anyRequest().authenticated() // 나머지는 인증 필요
                 )
                 .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class) // JWT 필터 등록
