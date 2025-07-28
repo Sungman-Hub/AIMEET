@@ -43,11 +43,11 @@ public class UserController {
         return ResponseEntity.ok(new NicknameCheckResponse(available));
     }
 
-    @Operation(summary = "내가 속한 팀 목록 조회")
-    @GetMapping("/{userId}/teams")
-    public ResponseEntity<List<TeamResponseDto>> getUserTeams(@PathVariable Long userId) {
-        List<TeamResponseDto> teams = userService.getUserTeams(userId);
-        return ResponseEntity.ok(teams);
-    }
+//    @Operation(summary = "내가 속한 팀 목록 조회")
+//    @GetMapping("/{userId}/teams")
+//    public ResponseEntity<List<TeamResponseDto>> getUserTeams(@PathVariable Long userId) {
+//        List<TeamResponseDto> teams = userService.getUserTeams(userId);
+//        return ResponseEntity.ok(teams);
+//    }
 
 }
