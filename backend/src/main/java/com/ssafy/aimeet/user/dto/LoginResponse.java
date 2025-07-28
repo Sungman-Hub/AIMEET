@@ -20,4 +20,13 @@ public class LoginResponse {
     @Schema(description = "로그인한 사용자 정보")
     private UserDto user;
 
+    @Schema(description = "회원가입이 필요한 경우 true")
+    private boolean needRegister;
+
+    @Schema(description = "회원가입이 필요한 경우 providerId 전달")
+    private String providerId;
+
+    @Schema(description = "회원가입 필요 시 함께 넘겨줄 이메일")
+    private String email;
+
 }

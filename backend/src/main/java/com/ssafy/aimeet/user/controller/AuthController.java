@@ -1,14 +1,24 @@
 package com.ssafy.aimeet.user.controller;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.ssafy.aimeet.common.security.JwtProvider;
+import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.GoogleLoginRequest;
 import com.ssafy.aimeet.user.dto.LoginResponse;
+import com.ssafy.aimeet.user.dto.UserDto;
+import com.ssafy.aimeet.user.dto.UserSignupRequest;
 import com.ssafy.aimeet.user.service.GoogleLoginService;
+import com.ssafy.aimeet.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 @RequiredArgsConstructor
 @RestController
@@ -16,15 +26,49 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final GoogleLoginService googleLoginService;
+    private final UserService userService;
+    private final JwtProvider jwtProvider;
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> socialLogin(@RequestBody GoogleLoginRequest request) {
         return ResponseEntity.ok(googleLoginService.login(request));
     }
 
-    // 작성해야함....
-//    @PostMapping("/register")
-//    public ResponseEntity<?> register(@RequestBody RegisterRequest request) { ... }
+    @PostMapping(value = "/signup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<LoginResponse> signup(
+            @RequestPart("user") String userJson,
+            @RequestPart(value = "profileImage", required = false) MultipartFile profileImage
+    ) {
+//        System.out.println("📥 userJson = " + userJson);
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.registerModule(new JavaTimeModule());
+        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+        UserSignupRequest request;
+
+        try {
+            request = mapper.readValue(userJson, UserSignupRequest.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("요청 형식이 잘못되었습니다.");
+        }
+
+        User user = userService.createSocialUser(request, profileImage);
+
+        String accessToken = jwtProvider.generateAccessToken(user);
+        String refreshToken = jwtProvider.generateRefreshToken(user);
+
+        LoginResponse response = LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .user(UserDto.from(user))
+                .needRegister(false)
+                .providerId(null)
+                .email(null)
+                .build();
+
+        return ResponseEntity.ok(response);
+    }
 //
 //    @PostMapping("/logout")
 //    public ResponseEntity<?> logout(@RequestHeader("Authorization") String token) { ... }
