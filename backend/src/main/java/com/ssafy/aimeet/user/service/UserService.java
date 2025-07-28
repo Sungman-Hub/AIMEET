@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.user.service;
 
+import com.ssafy.aimeet.team.dto.TeamResponseDto;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
 import com.ssafy.aimeet.user.repository.UserRepository;
@@ -10,10 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestBody;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class UserService {
-    /*
+
     private final UserRepository userRepository;
     private final TeamService teamService;
 
@@ -44,6 +47,6 @@ public class UserService {
     public List<TeamResponseDto> getUserTeams(Long userId) {
         return teamService.getTeamsByUserId(userId);
     }
-    */
+
     // 주석
 }

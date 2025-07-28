@@ -2,6 +2,7 @@ package com.ssafy.aimeet.meeting.service;
 
 import com.ssafy.aimeet.meeting.dto.MeetingListResponse;
 import com.ssafy.aimeet.meeting.dto.MeetingUpdateRequest;
+import com.ssafy.aimeet.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import com.ssafy.aimeet.meeting.domain.Meeting;
@@ -11,7 +12,6 @@ import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.team.domain.Team;
-import jakarta.persistence.EntityNotFoundException;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import java.util.Optional;
