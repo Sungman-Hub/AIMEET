@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 @Service
 @RequiredArgsConstructor
 public class UserService {
-
+    /*
     private final UserRepository userRepository;
     private final TeamService teamService;
 
@@ -44,5 +44,6 @@ public class UserService {
     public List<TeamResponseDto> getUserTeams(Long userId) {
         return teamService.getTeamsByUserId(userId);
     }
+    */
     // 주석
 }

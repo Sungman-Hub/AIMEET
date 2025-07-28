@@ -19,7 +19,7 @@ import java.util.List;
 @RequestMapping("/users")
 @RequiredArgsConstructor // 생성자를 자동으로 생성해주는 어노테이션 (의존성 주입: 생성자 주입 방식)
 public class UserController {
-
+/*
     private final UserService userService;
 
     @Operation(summary = "회원 정보 조회")
@@ -49,5 +49,5 @@ public class UserController {
         List<TeamResponseDto> teams = userService.getUserTeams(userId);
         return ResponseEntity.ok(teams);
     }
-
+*/
 }

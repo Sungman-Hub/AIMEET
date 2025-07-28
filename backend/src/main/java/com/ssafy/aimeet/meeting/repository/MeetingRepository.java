@@ -8,5 +8,5 @@ import java.util.List;
 
 @Repository
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
-    List<Meeting> findByTeamId(Long teamId);
+    List<Meeting> findByTeamIdOrderByStartTimeDesc(Long teamId);
 }
