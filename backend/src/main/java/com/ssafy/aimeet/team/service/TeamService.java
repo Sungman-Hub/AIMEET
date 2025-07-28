@@ -1,6 +1,8 @@
 package com.ssafy.aimeet.team.service;
 
+import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.team.domain.Team;
+import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
@@ -14,8 +16,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
 
 @Slf4j
 @Service
@@ -36,12 +36,7 @@ public class TeamService {
         User leader = userRepository.findById(leaderId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-        // 팀 이름 중복 체크
-        if (teamRepository.existsByName(requestDto.getName())) {
-            throw new RuntimeException("이미 존재하는 팀 이름입니다.");
-        }
-
-        // 팀 생성
+        // 팀 생성 (팀 이름 중복 허용)
         Team team = Team.builder()
                 .name(requestDto.getName())
                 .leader(leader)
@@ -53,22 +48,83 @@ public class TeamService {
 
         Team savedTeam = teamRepository.save(team);
         
-        log.info("팀 생성 완료. 팀 ID: {}, 팀장 ID: {}", savedTeam.getTeamId(), leaderId);
+        // 팀장을 team_members 테이블에 추가 (ACCEPTED 상태)
+        TeamMember teamMember = TeamMember.builder()
+                .team(savedTeam)
+                .user(leader)
+                .status(AttendanceStatus.ACCEPTED)
+                .build();
         
-        return TeamResponseDto.from(savedTeam, 0);
+        teamMemberRepository.save(teamMember);
+        
+        log.info("팀 생성 완료. 팀 ID: {}, 팀장 ID: {}, 팀명: {}, 팀 멤버 추가 완료", 
+                savedTeam.getTeamId(), leaderId, requestDto.getName());
+        
+        return TeamResponseDto.from(savedTeam, 1); // 팀장 1명 포함
     }
 
     /**
      * 팀 상세 조회
      */
     public TeamResponseDto getTeam(Long teamId) {
-        // fetch join을 사용하여 N+1 문제 해결
-        Team team = teamRepository.findByIdWithLeader(teamId)
-                .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
+        log.info("팀 조회 시작 - teamId: {}", teamId);
+        
+        try {
+            // fetch join을 사용하여 N+1 문제 해결
+            Team team = teamRepository.findByIdWithLeader(teamId)
+                    .orElseThrow(() -> {
+                        log.error("팀을 찾을 수 없습니다 - teamId: {}", teamId);
+                        return new RuntimeException("팀을 찾을 수 없습니다.");
+                    });
 
-        int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+            log.info("팀 조회 성공 - teamId: {}, 팀명: {}, 팀장: {}", 
+                    teamId, team.getName(), team.getLeader().getNickname());
 
-        return TeamResponseDto.from(team, currentMembers);
+            // 팀장의 상태 확인
+            User leader = team.getLeader();
+            log.info("팀장 정보 - userId: {}, nickname: {}, isDel: {}", 
+                    leader.getUserId(), leader.getNickname(), leader.isDel());
+
+            int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+            log.info("팀 멤버 수 계산 완료 - teamId: {}, currentMembers: {}", teamId, currentMembers);
+
+            TeamResponseDto response = TeamResponseDto.from(team, currentMembers);
+            log.info("TeamResponseDto 생성 성공 - teamId: {}", teamId);
+            return response;
+            
+        } catch (Exception e) {
+            log.error("팀 조회 중 예외 발생 - teamId: {}, error: {}", teamId, e.getMessage(), e);
+            throw new RuntimeException("팀 조회 중 오류가 발생했습니다: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 팀 상세 조회
+     */
+    public TeamResponseDto getTeamById(Long teamId) {
+        return getTeam(teamId);
+    }
+
+    /**
+     * 모든 팀 목록 조회
+     */
+    public Page<TeamResponseDto> getAllTeams(Pageable pageable) {
+        Page<Team> teams = teamRepository.findAll(pageable);
+        return teams.map(team -> {
+            int currentMemberCount = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+            return TeamResponseDto.from(team, currentMemberCount);
+        });
+    }
+
+    /**
+     * 카테고리별 팀 목록 조회
+     */
+    public Page<TeamResponseDto> getTeamsByCategory(com.ssafy.aimeet.common.enums.TeamCategory category, Pageable pageable) {
+        Page<Team> teams = teamRepository.findByCategory(category, pageable);
+        return teams.map(team -> {
+            int currentMemberCount = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+            return TeamResponseDto.from(team, currentMemberCount);
+        });
     }
 
     /**
@@ -90,23 +146,62 @@ public class TeamService {
     }
 
     /**
+     * 팀 검색 (public 메서드로 변경)
+     */
+    public Page<TeamResponseDto> searchTeamsPublic(TeamSearchRequestDto requestDto, Pageable pageable) {
+        Page<Team> teams = searchTeams(requestDto, pageable);
+        return teams.map(team -> {
+            int currentMemberCount = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+            return TeamResponseDto.from(team, currentMemberCount);
+        });
+    }
+
+    /**
      * 팀 정보 수정
      */
     @Transactional
     public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto) {
+        log.info("팀 수정 시작 - teamId: {}, userId: {}", teamId, userId);
+        
         Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
+                .orElseThrow(() -> {
+                    log.error("팀을 찾을 수 없습니다 - teamId: {}", teamId);
+                    return new RuntimeException("팀을 찾을 수 없습니다.");
+                });
+
+        log.info("팀 조회 성공 - teamId: {}, 팀명: {}, 팀장 ID: {}", 
+                teamId, team.getName(), team.getLeader().getUserId());
 
         // 팀장 권한 확인
         if (!team.getLeader().getUserId().equals(userId)) {
+            log.error("권한 없음 - 팀장 ID: {}, 요청자 ID: {}", team.getLeader().getUserId(), userId);
             throw new RuntimeException("팀장만 수정할 수 있습니다.");
         }
 
-        // 팀 이름 변경 시 중복 체크
-        if (requestDto.getName() != null && !requestDto.getName().equals(team.getName())) {
-            if (teamRepository.existsByNameAndTeamIdNot(requestDto.getName(), teamId)) {
-                throw new RuntimeException("이미 존재하는 팀 이름입니다.");
+        // 팀장 변경 처리
+        if (requestDto.getLeaderId() != null && !requestDto.getLeaderId().equals(team.getLeader().getUserId())) {
+            log.info("팀장 변경 요청 - 팀 ID: {}, 현재 팀장: {}, 새 팀장: {}", 
+                    teamId, team.getLeader().getUserId(), requestDto.getLeaderId());
+            
+            // 새 팀장 조회
+            User newLeader = userRepository.findById(requestDto.getLeaderId())
+                    .orElseThrow(() -> {
+                        log.error("새 팀장을 찾을 수 없습니다 - userId: {}", requestDto.getLeaderId());
+                        return new RuntimeException("새 팀장을 찾을 수 없습니다. (userId: " + requestDto.getLeaderId() + ")");
+                    });
+
+            // 새 팀장이 팀 멤버인지 확인
+            if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, newLeader)) {
+                log.error("팀 멤버가 아닌 사용자를 팀장으로 지정할 수 없습니다 - 팀 ID: {}, 사용자 ID: {}", 
+                        teamId, requestDto.getLeaderId());
+                throw new RuntimeException("팀 멤버만 팀장이 될 수 있습니다. (userId: " + requestDto.getLeaderId() + "는 팀 멤버가 아닙니다)");
             }
+
+            // 팀장 변경
+            Long oldLeaderId = team.getLeader().getUserId();
+            team.changeLeader(newLeader);
+            log.info("팀장 변경 완료. 팀 ID: {}, 이전 팀장: {}, 새 팀장: {}", 
+                    teamId, oldLeaderId, requestDto.getLeaderId());
         }
 
         // 팀 정보 업데이트

@@ -1,6 +1,8 @@
 package com.ssafy.aimeet.team.dto;
 
+import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.team.domain.Team;
+import com.ssafy.aimeet.user.domain.User;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -10,7 +12,7 @@ public class TeamResponseDto {
     private Long leaderId;
     private String leaderNickname;
     private String name;
-    private String category;
+    private TeamCategory category;
     private String description;
     private String profileImage;
     private Integer maxMembers;
@@ -19,7 +21,7 @@ public class TeamResponseDto {
     private Boolean adminLocked;
 
     @Builder
-    private TeamResponseDto(Long teamId, Long leaderId, String leaderNickname, String name, String category,
+    private TeamResponseDto(Long teamId, Long leaderId, String leaderNickname, String name, TeamCategory category,
                           String description, String profileImage, Integer maxMembers, Integer currentMembers,
                           Boolean locked, Boolean adminLocked) {
         this.teamId = teamId;
@@ -36,10 +38,16 @@ public class TeamResponseDto {
     }
 
     public static TeamResponseDto from(Team team, int currentMembers) {
+        User leader = team.getLeader();
+        
+        // 팀장이 삭제된 경우 기본값 사용
+        Long leaderId = leader != null ? leader.getUserId() : null;
+        String leaderNickname = leader != null ? leader.getNickname() : "삭제된 사용자";
+        
         return TeamResponseDto.builder()
                 .teamId(team.getTeamId())
-                .leaderId(team.getLeader().getUserId())
-                .leaderNickname(team.getLeader().getNickname())
+                .leaderId(leaderId)
+                .leaderNickname(leaderNickname)
                 .name(team.getName())
                 .category(team.getCategory())
                 .description(team.getDescription())

@@ -8,7 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Getter
@@ -31,7 +31,7 @@ public class TeamMember {
     private AttendanceStatus status;
 
     @Column(name = "joined_at")
-    private LocalDateTime joinedAt;
+    private Instant joinedAt;
 
     @Builder
     private TeamMember(Team team, User user, AttendanceStatus status) {
@@ -43,12 +43,12 @@ public class TeamMember {
     public void updateStatus(AttendanceStatus status) {
         this.status = status;
         if (status == AttendanceStatus.ACCEPTED) {
-            this.joinedAt = LocalDateTime.now();
+            this.joinedAt = Instant.now();
         }
     }
 
     public void accept() {
         this.status = AttendanceStatus.ACCEPTED;
-        this.joinedAt = LocalDateTime.now();
+        this.joinedAt = Instant.now();
     }
 } 

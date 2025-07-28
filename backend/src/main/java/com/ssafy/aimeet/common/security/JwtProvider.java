@@ -5,12 +5,14 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.security.Key;
 import java.util.Date;
 
+@Slf4j
 @Component
 public class JwtProvider {
 
@@ -25,41 +27,70 @@ public class JwtProvider {
     @PostConstruct
     public void init() {
         this.key = Keys.hmacShaKeyFor(secret.getBytes());
+        log.info("JWT Provider initialized with secret length: {}", secret.length());
     }
 
     // 액세스 토큰 생성
     public String generateAccessToken(User user) {
-        return Jwts.builder()
+        String token = Jwts.builder()
                 .setSubject(String.valueOf(user.getUserId())) // userId가 토큰 주제
                 .claim("email", user.getEmail()) // 추가 정보
                 .setIssuedAt(new Date()) // 발급 시간
                 .setExpiration(new Date(System.currentTimeMillis() + ACCESS_TOKEN_EXPIRATION)) // 만료 시간
                 .signWith(key, SignatureAlgorithm.HS256) // 암호화 방식
                 .compact();
+        log.info("Generated access token for user: {} (userId: {})", user.getEmail(), user.getUserId());
+        return token;
     }
 
     // 리프레시 토큰 생성
     public String generateRefreshToken(User user) {
-        return Jwts.builder()
+        String token = Jwts.builder()
                 .setSubject(String.valueOf(user.getUserId()))
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + REFRESH_TOKEN_EXPIRATION))
                 .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
+        log.info("Generated refresh token for user: {} (userId: {})", user.getEmail(), user.getUserId());
+        return token;
     }
 
     // 토큰에서 userId 꺼내기
     public Long getUserIdFromToken(String token) {
-        Claims claims = parseClaims(token);
-        return Long.parseLong(claims.getSubject());
+        try {
+            Claims claims = parseClaims(token);
+            Long userId = Long.parseLong(claims.getSubject());
+            log.info("Extracted userId from token: {}", userId);
+            return userId;
+        } catch (Exception e) {
+            log.error("Error extracting userId from token: {}", e.getMessage());
+            throw e;
+        }
     }
 
     // 토큰 유효성 검증
     public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
+            log.info("Token validation successful");
             return true;
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (ExpiredJwtException e) {
+            log.warn("Token is expired: {}", e.getMessage());
+            return false;
+        } catch (UnsupportedJwtException e) {
+            log.warn("Unsupported JWT: {}", e.getMessage());
+            return false;
+        } catch (MalformedJwtException e) {
+            log.warn("Malformed JWT: {}", e.getMessage());
+            return false;
+        } catch (SecurityException e) {
+            log.warn("Invalid JWT signature: {}", e.getMessage());
+            return false;
+        } catch (IllegalArgumentException e) {
+            log.warn("JWT claims string is empty: {}", e.getMessage());
+            return false;
+        } catch (JwtException e) {
+            log.warn("JWT validation failed: {}", e.getMessage());
             return false; // 서명 위조, 만료, 형식 오류 등
         }
     }
@@ -67,9 +98,14 @@ public class JwtProvider {
     // HTTP 요청에서 토큰 추출
     public String resolveToken(HttpServletRequest request) {
         String bearer = request.getHeader("Authorization");
+        log.info("Authorization header: {}", bearer);
+        
         if (bearer != null && bearer.startsWith("Bearer ")) {
-            return bearer.substring(7); // "Bearer " 이후만 추출
+            String token = bearer.substring(7); // "Bearer " 이후만 추출
+            log.info("Extracted token from Authorization header");
+            return token;
         }
+        log.warn("No valid Authorization header found");
         return null;
     }
 

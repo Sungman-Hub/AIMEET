@@ -6,6 +6,7 @@ import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestDto;
 import com.ssafy.aimeet.team.dto.TeamMemberResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestListResponseDto;
+import com.ssafy.aimeet.team.dto.TeamMemberPendingResponseDto;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.user.domain.User;
@@ -293,5 +294,110 @@ public class TeamMemberService {
         
         log.info("팀 가입 요청 삭제 완료. 팀 멤버 ID: {}, 팀 ID: {}, 사용자 ID: {}", 
                 teamMemberId, teamMember.getTeam().getTeamId(), teamMember.getUser().getUserId());
+    }
+
+    /**
+     * 팀장 권한으로 대기 중인 멤버 요청 목록 조회
+     */
+    public List<TeamMemberPendingResponseDto> getPendingRequestsByLeader(Long teamId, Long leaderId) {
+        log.info("팀장 권한으로 대기 중인 멤버 요청 목록 조회. teamId: {}, leaderId: {}", teamId, leaderId);
+        
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> {
+                    log.error("팀을 찾을 수 없습니다 - teamId: {}", teamId);
+                    return new RuntimeException("팀을 찾을 수 없습니다.");
+                });
+
+        // 팀장 권한 확인
+        if (!team.getLeader().getUserId().equals(leaderId)) {
+            log.error("권한 없음 - 팀장 ID: {}, 요청자 ID: {}", team.getLeader().getUserId(), leaderId);
+            throw new RuntimeException("팀장만 대기 중인 멤버 요청을 조회할 수 있습니다.");
+        }
+
+        List<TeamMember> pendingMembers = teamMemberRepository.findByTeamAndStatusWithUser(
+            team, AttendanceStatus.PENDING);
+
+        log.info("대기 중인 멤버 요청 목록 조회 완료. teamId: {}, count: {}", teamId, pendingMembers.size());
+
+        return pendingMembers.stream()
+                .map(TeamMemberPendingResponseDto::from)
+                .toList();
+    }
+
+    /**
+     * 팀장 권한으로 팀 멤버 삭제
+     */
+    @Transactional
+    public void deleteTeamMemberByLeader(Long teamMemberId, Long leaderId) {
+        log.info("팀장 권한으로 팀 멤버 삭제. teamMemberId: {}, leaderId: {}", teamMemberId, leaderId);
+        
+        TeamMember teamMember = teamMemberRepository.findById(teamMemberId)
+                .orElseThrow(() -> {
+                    log.error("팀 멤버를 찾을 수 없습니다 - teamMemberId: {}", teamMemberId);
+                    return new RuntimeException("팀 멤버를 찾을 수 없습니다.");
+                });
+
+        Team team = teamMember.getTeam();
+        
+        // 팀장 권한 확인
+        if (!team.getLeader().getUserId().equals(leaderId)) {
+            log.error("권한 없음 - 팀장 ID: {}, 요청자 ID: {}", team.getLeader().getUserId(), leaderId);
+            throw new RuntimeException("팀장만 멤버를 삭제할 수 있습니다.");
+        }
+
+        // 팀장 자신을 삭제할 수 없음
+        if (teamMember.getUser().getUserId().equals(leaderId)) {
+            log.error("팀장은 자신을 삭제할 수 없습니다 - teamMemberId: {}, leaderId: {}", teamMemberId, leaderId);
+            throw new RuntimeException("팀장은 자신을 삭제할 수 없습니다.");
+        }
+
+        // 팀 멤버 삭제
+        teamMemberRepository.delete(teamMember);
+        
+        log.info("팀 멤버 삭제 완료. teamMemberId: {}, 팀 ID: {}, 삭제된 사용자 ID: {}, 팀장 ID: {}", 
+                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId);
+    }
+
+    /**
+     * 팀장 권한으로 팀 가입 요청 수락
+     */
+    @Transactional
+    public void acceptTeamMemberByLeader(Long teamMemberId, Long leaderId) {
+        log.info("팀장 권한으로 팀 가입 요청 수락. teamMemberId: {}, leaderId: {}", teamMemberId, leaderId);
+        
+        TeamMember teamMember = teamMemberRepository.findById(teamMemberId)
+                .orElseThrow(() -> {
+                    log.error("팀 멤버 요청을 찾을 수 없습니다 - teamMemberId: {}", teamMemberId);
+                    return new RuntimeException("팀 멤버 요청을 찾을 수 없습니다.");
+                });
+
+        Team team = teamMember.getTeam();
+        
+        // 팀장 권한 확인
+        if (!team.getLeader().getUserId().equals(leaderId)) {
+            log.error("권한 없음 - 팀장 ID: {}, 요청자 ID: {}", team.getLeader().getUserId(), leaderId);
+            throw new RuntimeException("팀장만 가입 요청을 수락할 수 있습니다.");
+        }
+
+        // PENDING 상태가 아니면 처리할 수 없음
+        if (teamMember.getStatus() != AttendanceStatus.PENDING) {
+            log.error("처리할 수 있는 요청이 아닙니다 - teamMemberId: {}, status: {}", 
+                    teamMemberId, teamMember.getStatus());
+            throw new RuntimeException("처리할 수 있는 요청이 아닙니다.");
+        }
+
+        // 승인 전 팀 정원 재확인
+        long currentMemberCount = teamMemberRepository.countAcceptedMembersByTeam(team);
+        if (currentMemberCount >= team.getMaxMembers()) {
+            log.error("팀 정원이 가득 찼습니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
+                    team.getTeamId(), currentMemberCount, team.getMaxMembers());
+            throw new RuntimeException("팀 정원이 가득 찼습니다.");
+        }
+
+        // 상태를 ACCEPTED로 변경
+        teamMember.accept();
+        
+        log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}", 
+                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId);
     }
 } 

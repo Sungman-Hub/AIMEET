@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.team.dto;
 
+import com.ssafy.aimeet.common.enums.TeamCategory;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -10,8 +11,9 @@ public class TeamUpdateRequestDto {
     @Size(min = 2, max = 100, message = "팀 이름은 2자 이상 100자 이하여야 합니다.")
     private String name;
 
-    @Size(max = 20, message = "카테고리는 20자를 초과할 수 없습니다.")
-    private String category;
+    private Long leaderId;
+
+    private TeamCategory category;
 
     @Size(max = 1000, message = "팀 설명은 1000자를 초과할 수 없습니다.")
     private String description;
