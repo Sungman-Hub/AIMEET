@@ -1,8 +1,6 @@
-import Container_ from "postcss/lib/container";
-
 const TeamBox = function ({ teamImage = "", teamName = "", teamTag = "" }) {
   return (
-    <div className="flex flex-col justify-center items-center border border-teamColor bg-white rounded-3xl w-[200px] h-[200px]">
+    <div className="flex flex-col justify-center items-center border border-teamColor bg-white rounded-3xl w-[200px] h-[200px] shadow-lg">
       <img
         src={`${teamImage}`}
         alt="팀 이미지"

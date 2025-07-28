@@ -6,7 +6,7 @@ const TeamList = function ({
   teamLeader = "",
 }) {
   return (
-    <div className="flex items-center w-[900px] h-[150px] border border-teamColor rounded-xl bg-white my-4">
+    <div className="flex items-center w-[900px] h-[150px] border border-teamColor rounded-xl bg-white my-4 shadow-lg">
       <img
         src={`${teamImage}`}
         alt="팀 이미지"
