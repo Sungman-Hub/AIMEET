@@ -316,7 +316,7 @@ public class TeamMemberService {
         }
 
         List<TeamMember> pendingMembers = teamMemberRepository.findByTeamAndStatusWithUser(
-            team, AttendanceStatus.PENDING);
+            team, MemberStatus.PENDING);
 
         log.info("대기 중인 멤버 요청 목록 조회 완료. teamId: {}, count: {}", teamId, pendingMembers.size());
 
@@ -381,7 +381,7 @@ public class TeamMemberService {
         }
 
         // PENDING 상태가 아니면 처리할 수 없음
-        if (teamMember.getStatus() != AttendanceStatus.PENDING) {
+        if (teamMember.getStatus() != MemberStatus.PENDING) {
             log.error("처리할 수 있는 요청이 아닙니다 - teamMemberId: {}, status: {}", 
                     teamMemberId, teamMember.getStatus());
             throw new RuntimeException("처리할 수 있는 요청이 아닙니다.");
