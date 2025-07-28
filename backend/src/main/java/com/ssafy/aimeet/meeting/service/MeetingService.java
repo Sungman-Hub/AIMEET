@@ -14,6 +14,8 @@ import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.team.domain.Team;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
+
+import javax.swing.text.html.Option;
 import java.util.Optional;
 
 
@@ -31,7 +33,23 @@ public class MeetingService {
 
     // 미팅 생성
     @Transactional
-    public Long createMeeting(MeetingCreateRequest request) {
+    public Optional<Long> createMeeting(MeetingCreateRequest request) {
+        Instant start = request.getStartTime();
+        Instant end = request.getEndTime();
+        Instant now = Instant.now();
+
+        // 미팅 시작 시간이 현재보다 이전이면 실패
+        if (start.isBefore(now)) {
+            log.warn("미팅 생성 실패 - startTime: {}", start);
+            return Optional.empty();
+        }
+
+        // 종료 시간이 시작 시간보다 이전이면 실패
+        if (end.isBefore(start)) {
+            log.warn("미팅 생성 실패 - startTime: {}, endTime: {}", start, end);
+            return Optional.empty();
+        }
+
         Meeting meeting = Meeting.builder()
                 .creatorId(request.getCreatorId())
                 .teamId(request.getTeamId())
@@ -46,7 +64,7 @@ public class MeetingService {
         log.info("미팅 생성 완료. 미팅 ID: {}, 팀 ID: {}, 생성자 ID: {}",
                 savedMeeting.getMeetingId(), savedMeeting.getTeamId(), savedMeeting.getCreatorId());
 
-        return savedMeeting.getMeetingId();
+        return Optional.of(savedMeeting.getMeetingId());
     }
 
     // 미팅 정보 상세 조회

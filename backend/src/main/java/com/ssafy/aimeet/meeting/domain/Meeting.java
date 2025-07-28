@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.meeting.domain;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -27,9 +28,11 @@ public class Meeting {
     private boolean isRecording = false;
 
     @Column(name = "start_time", nullable = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant startTime;
 
     @Column(name = "end_time", nullable = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant endTime;
 
     @Column(name = "created_at", updatable = false, insertable = false,
