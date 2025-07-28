@@ -9,7 +9,11 @@ export default {
       fontFamily: {
         sans: ['Pretendard', 'system-ui', 'sans-serif'],
       },
+      colors: {
+        teamColor : "#A594E0",
+      },
     },
   },
   plugins: [],
 }
+
