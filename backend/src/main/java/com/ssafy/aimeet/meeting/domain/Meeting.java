@@ -41,12 +41,6 @@ public class Meeting {
 
     @Builder
     public Meeting(Long creatorId, Long teamId, String title, Instant startTime, String summary, Instant endTime, boolean isRecording) {
-        if (title == null || title.trim().isEmpty()) {
-            throw new IllegalArgumentException("회의 제목은 필수입니다.");
-        }
-        if (startTime == null || endTime == null) {
-            throw new IllegalArgumentException("회의 시작/종료 시간은 필수입니다.");
-        }
         this.creatorId = creatorId;
         this.teamId = teamId;
         this.title = title;
@@ -61,23 +55,14 @@ public class Meeting {
     }
 
     public void updateTitle(String title) {
-        if (title == null || title.trim().isEmpty()) {
-            throw new IllegalArgumentException("회의 제목은 필수입니다.");
-        }
         this.title = title;
     }
 
     public void updateStartTime(Instant startTime) {
-        if (startTime == null) {
-            throw new IllegalArgumentException("시작 시간은 필수입니다.");
-        }
         this.startTime = startTime;
     }
 
     public void updateEndTime(Instant endTime) {
-        if (endTime == null) {
-            throw new IllegalArgumentException("종료 시간은 필수입니다.");
-        }
         this.endTime = endTime;
     }
 }
