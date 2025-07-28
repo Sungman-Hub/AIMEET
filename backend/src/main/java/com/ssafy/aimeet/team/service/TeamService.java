@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.team.service;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
+import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
@@ -52,7 +53,7 @@ public class TeamService {
         TeamMember teamMember = TeamMember.builder()
                 .team(savedTeam)
                 .user(leader)
-                .status(AttendanceStatus.ACCEPTED)
+                .status(MemberStatus.ACCEPTED)
                 .build();
         
         teamMemberRepository.save(teamMember);

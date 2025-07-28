@@ -55,6 +55,20 @@ public class JwtProvider {
         return token;
     }
 
+    // 팀원 초대 토큰 생성
+    public String generateInviteToken(Long teamId) {
+        long expirationTime = 60 * 60 * 1000; // 1시간 (ms 기준)
+
+        return Jwts.builder()
+                .setSubject("team-invite")
+                .claim("teamId", teamId)
+                .claim("type", "INVITE")
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
+    }
+
     // 토큰에서 userId 꺼내기
     public Long getUserIdFromToken(String token) {
         try {
@@ -110,7 +124,7 @@ public class JwtProvider {
     }
 
     // 내부 claims 파싱
-    private Claims parseClaims(String token) {
+    public Claims parseClaims(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(key)
                 .build()

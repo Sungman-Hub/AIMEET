@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.team.domain;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
+import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.user.domain.User;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -8,6 +9,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -28,27 +30,28 @@ public class TeamMember {
     private User user;
 
     @Enumerated(EnumType.STRING)
-    private AttendanceStatus status;
+    private MemberStatus status;
 
     @Column(name = "joined_at")
-    private LocalDateTime joinedAt;
+    private Instant joinedAt;
 
     @Builder
-    private TeamMember(Team team, User user, AttendanceStatus status) {
+    private TeamMember(Team team, User user, MemberStatus status, Instant joinedAt) {
         this.team = team;
         this.user = user;
         this.status = status;
+        this.joinedAt = joinedAt;
     }
 
-    public void updateStatus(AttendanceStatus status) {
+    public void updateStatus(MemberStatus status) {
         this.status = status;
-        if (status == AttendanceStatus.ACCEPTED) {
-            this.joinedAt = LocalDateTime.now();
+        if (status == MemberStatus.ACCEPTED) {
+            this.joinedAt = Instant.now();
         }
     }
 
     public void accept() {
-        this.status = AttendanceStatus.ACCEPTED;
-        this.joinedAt = LocalDateTime.now();
+        this.status = MemberStatus.ACCEPTED;
+        this.joinedAt = Instant.now();
     }
 } 
