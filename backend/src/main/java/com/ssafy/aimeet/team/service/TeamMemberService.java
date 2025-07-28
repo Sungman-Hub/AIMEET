@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.team.service;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
+import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestDto;
@@ -51,7 +52,7 @@ public class TeamMemberService {
         // 이미 멤버인지 확인
         Optional<TeamMember> existingMember = teamMemberRepository.findByTeamAndUser(team, user);
         if (existingMember.isPresent()) {
-            if (existingMember.get().getStatus() == AttendanceStatus.ACCEPTED) {
+            if (existingMember.get().getStatus() == MemberStatus.ACCEPTED) {
                 throw new RuntimeException("이미 팀의 멤버입니다.");
             } else {
                 throw new RuntimeException("이미 가입 요청이 존재합니다.");
@@ -68,9 +69,9 @@ public class TeamMemberService {
         TeamMember teamMember = TeamMember.builder()
                 .team(team)
                 .user(user)
-                .status(AttendanceStatus.PENDING)
+                .status(MemberStatus.PENDING)
                 .build();
-                
+
         TeamMember savedTeamMember = teamMemberRepository.save(teamMember);
 
         log.info("팀 가입 요청 완료. 팀 ID: {}, 사용자 ID: {}", requestDto.getTeamId(), userId);
@@ -98,7 +99,7 @@ public class TeamMemberService {
                 .orElseThrow(() -> new RuntimeException("팀 멤버를 찾을 수 없습니다."));
 
         // PENDING 상태가 아니면 처리할 수 없음
-        if (teamMember.getStatus() != AttendanceStatus.PENDING) {
+        if (teamMember.getStatus() != MemberStatus.PENDING) {
             throw new RuntimeException("처리할 수 있는 요청이 아닙니다.");
         }
 
@@ -109,7 +110,7 @@ public class TeamMemberService {
                 throw new RuntimeException("팀 정원이 가득 찼습니다.");
             }
 
-            teamMember.updateStatus(AttendanceStatus.ACCEPTED);
+            teamMember.updateStatus(MemberStatus.ACCEPTED);
             log.info("팀 가입 승인 완료. 팀 ID: {}, 사용자 ID: {}", teamId, requestUserId);
             return TeamMemberResponseDto.from(teamMember);
         } else {
@@ -212,7 +213,7 @@ public class TeamMemberService {
                 .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
 
         List<TeamMember> pendingMembers = teamMemberRepository.findByTeamAndStatusWithUser(
-            team, AttendanceStatus.PENDING);
+                team, MemberStatus.PENDING);
 
         return pendingMembers.stream()
                 .map(TeamMemberRequestListResponseDto::from)
@@ -226,7 +227,7 @@ public class TeamMemberService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-        List<TeamMember> userTeams = teamMemberRepository.findByUserAndStatusWithTeam(user, AttendanceStatus.ACCEPTED);
+        List<TeamMember> userTeams = teamMemberRepository.findByUserAndStatusWithTeam(user, MemberStatus.ACCEPTED);
 
         return userTeams.stream()
                 .map(TeamMemberResponseDto::from)
@@ -255,7 +256,7 @@ public class TeamMemberService {
                 .orElseThrow(() -> new RuntimeException("팀 멤버 요청을 찾을 수 없습니다."));
 
         // PENDING 상태가 아니면 처리할 수 없음
-        if (teamMember.getStatus() != AttendanceStatus.PENDING) {
+        if (teamMember.getStatus() != MemberStatus.PENDING) {
             throw new RuntimeException("처리할 수 있는 요청이 아닙니다.");
         }
 
@@ -266,7 +267,7 @@ public class TeamMemberService {
         }
 
         teamMember.accept();
-        
+
         log.info("팀 가입 승인 완료. 팀 멤버 ID: {}", teamMemberId);
     }
 
@@ -279,7 +280,7 @@ public class TeamMemberService {
                 .orElseThrow(() -> new RuntimeException("팀 멤버 요청을 찾을 수 없습니다."));
 
         // PENDING 상태인지 확인
-        if (teamMember.getStatus() != AttendanceStatus.PENDING) {
+        if (teamMember.getStatus() != MemberStatus.PENDING) {
             throw new RuntimeException("대기 중인 요청만 삭제할 수 있습니다.");
         }
 
@@ -290,8 +291,8 @@ public class TeamMemberService {
         // }
 
         teamMemberRepository.delete(teamMember);
-        
-        log.info("팀 가입 요청 삭제 완료. 팀 멤버 ID: {}, 팀 ID: {}, 사용자 ID: {}", 
+
+        log.info("팀 가입 요청 삭제 완료. 팀 멤버 ID: {}, 팀 ID: {}, 사용자 ID: {}",
                 teamMemberId, teamMember.getTeam().getTeamId(), teamMember.getUser().getUserId());
     }
 } 

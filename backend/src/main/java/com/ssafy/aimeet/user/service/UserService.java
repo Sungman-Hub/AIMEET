@@ -1,6 +1,10 @@
 package com.ssafy.aimeet.user.service;
 
+import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.team.domain.Team;
+import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
+import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
@@ -22,7 +26,7 @@ import java.util.Optional;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final TeamService teamService;
+    private final TeamMemberRepository teamMemberRepository;
 
     @Transactional(readOnly = true)
     public Optional<User> findUserByProviderId(String providerId) {
@@ -71,9 +75,22 @@ public class UserService {
         return userRepository.save(user);
     }
 
-//    @Transactional(readOnly = true)
-//    public List<TeamResponseDto> getUserTeams(Long userId) {
-////        return teamService.getTeamsByUserId(userId);
-//    }
+    @Transactional(readOnly = true)
+    public List<TeamResponseDto> getUserTeams(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
+
+        List<TeamMember> memberships = teamMemberRepository.findByUserAndStatus(user, MemberStatus.ACCEPTED);
+
+        return memberships.stream()
+                .map(tm -> {
+                    Team team = tm.getTeam();
+                    int currentMembers = teamMemberRepository.countAcceptedMembersByTeam(team);
+
+                    return TeamResponseDto.from(team, currentMembers);
+                })
+                .toList();
+//        return teamService.getTeamsByUserId(userId);
+    }
 
 }
