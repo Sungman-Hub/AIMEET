@@ -1,6 +1,5 @@
 package com.ssafy.aimeet.team.service;
 
-import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.team.domain.Team;

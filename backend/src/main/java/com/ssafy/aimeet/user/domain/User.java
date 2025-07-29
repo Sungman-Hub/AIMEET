@@ -56,6 +56,7 @@ public class User implements UserDetails {
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TeamMember> teamMemberships = new ArrayList<>(); // 내가 속한 팀 정보 리스트
+
     // 사용자 권한 반환 (기본적으로 ROLE_USER 부여)
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
