@@ -1,6 +1,5 @@
 package com.ssafy.aimeet.team.dto;
 
-import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import lombok.Builder;

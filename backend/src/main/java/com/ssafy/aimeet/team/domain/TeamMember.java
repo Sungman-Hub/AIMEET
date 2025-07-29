@@ -1,6 +1,5 @@
 package com.ssafy.aimeet.team.domain;
 
-import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.user.domain.User;
 import jakarta.persistence.*;
