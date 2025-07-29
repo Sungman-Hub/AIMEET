@@ -1,7 +1,7 @@
-import { Routes, Route } from 'react-router-dom';
-import Header from '../components/Header';
-import Home from '../pages/home/Home.jsx';
-import ComponentTest from '../pages/CompnentTest.jsx';
+import { Routes, Route } from "react-router-dom";
+import Header from "../components/Header";
+import Home from "../pages/home/Home.jsx";
+import ComponentTest from "../pages/CompnentTest.jsx";
 
 const AppRoutes = () => {
   return (
