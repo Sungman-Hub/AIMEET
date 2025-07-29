@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import TextField from "@/components/TextField";
+import TextArea from "@/components/TextArea";
 import Select from "@/components/Select";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
@@ -39,7 +39,7 @@ const MeetingCreateForm = ({ formData, onChange, onSubmit }) => {
 
     return (
         <div className="w-full p-6 bg-white rounded-xl border border-gray-200 flex flex-col gap-4">
-            <TextField
+            <TextArea
                 label="회의 제목"
                 placeholder="제목을 입력하세요"
                 value={formData.title}

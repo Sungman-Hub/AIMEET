@@ -1,11 +1,12 @@
 import { Button } from "@/components/Button";
 import MeetingTools from "@/components/MeetingTools";
 import PlusButton from "../components/PlusButton";
-import TextField from "../components/TextField";
+import TextArea from "../components/TextArea";
 import Select from "../components/Select";
 import DateSelect from "../components/DateSelect";
 import TimeSelect from "../components/TimeSelect";
 import CreateMeetingModal from "../components/CreateMeetingModal";
+import RegisterStepModal from "../components/RegisterStepModal";
 import axios from "@/apis/axiosInstance";
 import { useState } from "react";
 
@@ -14,7 +15,9 @@ export default function ComponentTest() {
     const [date, setDate] = useState(null);
     const [startTime, setStartTime] = useState(null);
 
-    const [isModalOpen, setIsModalOpen] = useState(false); // ✅ 모달 상태
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+
 
     const dateOptions = [
         { value: "2025-07-28", label: "2025년 7월 28일" },
@@ -59,9 +62,11 @@ export default function ComponentTest() {
             <br />
             <Button onClick={() => handleSubmit2()} variant="gray">선택 못하는 버튼</Button>
             <br />
-            <PlusButton onClick={() => setIsModalOpen(true)} /> {/* ✅ 클릭 시 모달 열기 */}
+            <PlusButton onClick={() => setIsModalOpen(true)} />
             <br />
-            <TextField
+            <PlusButton onClick={() => setIsRegisterOpen(true)} />
+            <br />
+            <TextArea
                 label="테스트"
                 placeholder="테스트"
                 className="w-[400px] h-[300px]"
@@ -90,6 +95,7 @@ export default function ComponentTest() {
 
             {/* ✅ 모달 렌더링 */}
             <CreateMeetingModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+            <RegisterStepModal isOpen={isRegisterOpen} onClose={() => setIsRegisterOpen(false)} />
         </div>
     );
 }

@@ -3,7 +3,13 @@ import * as RadixSelect from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const Select = ({ value, onValueChange, options = [], placeholder = "선택하세요", className }) => {
+const Select = ({
+    value,
+    onValueChange,
+    options = [],
+    placeholder = "선택하세요",
+    className,
+}) => {
     return (
         <RadixSelect.Root value={value} onValueChange={onValueChange}>
             <RadixSelect.Trigger
@@ -26,7 +32,9 @@ const Select = ({ value, onValueChange, options = [], placeholder = "선택하�
                         "w-[--radix-select-trigger-width] mt-1 bg-white rounded-md border border-[#C9BFFB] shadow-lg overflow-hidden z-50"
                     )}
                 >
-                    <RadixSelect.Viewport className="p-1">
+                    <RadixSelect.Viewport
+                        className="p-1 max-h-48 overflow-y-auto" // ✅ 높이 제한 + 스크롤 추가
+                    >
                         {options.map((opt) => (
                             <RadixSelect.Item
                                 key={opt.value}
