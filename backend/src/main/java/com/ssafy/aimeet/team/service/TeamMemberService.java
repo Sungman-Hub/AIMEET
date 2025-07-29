@@ -2,12 +2,10 @@ package com.ssafy.aimeet.team.service;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
-import com.ssafy.aimeet.team.dto.TeamMemberRequestDto;
-import com.ssafy.aimeet.team.dto.TeamMemberResponseDto;
-import com.ssafy.aimeet.team.dto.TeamMemberRequestListResponseDto;
-import com.ssafy.aimeet.team.dto.TeamMemberPendingResponseDto;
+import com.ssafy.aimeet.team.dto.*;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.user.domain.User;
@@ -20,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +32,7 @@ public class TeamMemberService {
     private final TeamMemberRepository teamMemberRepository;
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
+    private final JwtProvider jwtProvider;
 
     /**
      * 팀 가입 요청
@@ -401,4 +401,22 @@ public class TeamMemberService {
         log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}", 
                 teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId);
     }
+
+    public InviteLinkResponseDto generateInviteLink(Long teamId, Long userId) {
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+
+        if (!team.getLeader().getUserId().equals(userId)) {
+            throw new AccessDeniedException("팀장만 초대 링크를 생성할 수 있습니다.");
+        }
+
+        String token = jwtProvider.generateInviteToken(teamId);
+        String baseUrl = "https://aimeet.com/invite";
+        String inviteLink = baseUrl + "?token=" + token;
+
+        return new InviteLinkResponseDto(inviteLink);
+    }
+
+
+
 } 

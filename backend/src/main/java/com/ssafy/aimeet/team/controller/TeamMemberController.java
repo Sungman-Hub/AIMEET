@@ -1,7 +1,9 @@
 package com.ssafy.aimeet.team.controller;
 
+import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestDto;
 import com.ssafy.aimeet.team.dto.TeamMemberResponseDto;
+import com.ssafy.aimeet.team.dto.InviteLinkResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestListResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberPendingResponseDto;
 import com.ssafy.aimeet.team.service.TeamMemberService;
@@ -26,6 +28,7 @@ import java.util.Map;
 public class TeamMemberController {
     
     private final TeamMemberService teamMemberService;
+    private final JwtProvider jwtProvider;
 
     @Operation(summary = "팀 가입 요청", description = "JWT 토큰을 통해 인증된 사용자가 팀 가입 요청을 생성합니다.")
     @PostMapping
@@ -137,4 +140,15 @@ public class TeamMemberController {
                     .body(Map.of("error", "Delete failed", "message", e.getMessage()));
         }
     }
+
+    @Operation(summary = "팀 멤버 초대 링크 생성", description = "팀원을 멤버로 초대할 수 있는 링크를 생성합니다. (팀장만 가능)")
+    @PostMapping("/{teamId}/invite-link")
+    public ResponseEntity<InviteLinkResponseDto> generateInviteLink(
+            @PathVariable Long teamId,
+            @AuthenticationPrincipal User authenticatedUser
+    ) {
+        InviteLinkResponseDto response = teamMemberService.generateInviteLink(teamId, authenticatedUser.getUserId());
+        return ResponseEntity.ok(response);
+    }
+
 } 
