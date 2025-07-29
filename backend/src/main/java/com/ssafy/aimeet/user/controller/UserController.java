@@ -1,0 +1,53 @@
+package com.ssafy.aimeet.user.controller;
+
+import com.ssafy.aimeet.user.dto.NicknameCheckResponse;
+import com.ssafy.aimeet.user.dto.UserDto;
+import com.ssafy.aimeet.user.dto.UserUpdateRequest;
+import com.ssafy.aimeet.user.service.UserService;
+import com.ssafy.aimeet.team.dto.TeamResponseDto;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@Tag(name = "user", description = "사용자 관련 API")
+@RestController
+@RequestMapping("/users")
+@RequiredArgsConstructor // 생성자를 자동으로 생성해주는 어노테이션 (의존성 주입: 생성자 주입 방식)
+public class UserController {
+
+    private final UserService userService;
+
+    @Operation(summary = "회원 정보 조회")
+    @GetMapping("/{userId}")
+    public ResponseEntity<UserDto> getUser(@PathVariable Long userId) {
+        UserDto userDto = userService.getUserById(userId);
+        return ResponseEntity.ok(userDto);
+    }
+
+    @Operation(summary = "회원 정보 수정 (닉네임 / 탈퇴 여부)")
+    @PatchMapping("/{userId}")
+    public ResponseEntity<UserDto> updateUser(@PathVariable Long userId, @RequestBody UserUpdateRequest request) {
+        UserDto userDto = userService.updateUser(userId, request);
+        return ResponseEntity.ok(userDto);
+    }
+
+    @Operation(summary = "닉네임 중복 검사")
+    @GetMapping("/check-nickname")
+    public ResponseEntity<NicknameCheckResponse> checkNickname(@RequestParam String nickname) {
+        boolean available = userService.isNicknameAvailable(nickname);
+        return ResponseEntity.ok(new NicknameCheckResponse(available));
+    }
+
+//    @Operation(summary = "내가 속한 팀 목록 조회")
+//    @GetMapping("/{userId}/teams")
+//    public ResponseEntity<List<TeamResponseDto>> getUserTeams(@PathVariable Long userId) {
+//        List<TeamResponseDto> teams = userService.getUserTeams(userId);
+//        return ResponseEntity.ok(teams);
+//    }
+
+}
