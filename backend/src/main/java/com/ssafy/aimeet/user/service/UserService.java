@@ -1,23 +1,15 @@
 package com.ssafy.aimeet.user.service;
 
-<<<<<<< HEAD
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
-=======
-import com.ssafy.aimeet.team.dto.TeamResponseDto;
->>>>>>> feature/file-fixed
 import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
 import com.ssafy.aimeet.user.dto.UserSignupRequest;
 import com.ssafy.aimeet.user.repository.UserRepository;
-<<<<<<< HEAD
-=======
-
->>>>>>> feature/file-fixed
 import com.ssafy.aimeet.user.dto.UserUpdateRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,11 +25,7 @@ import java.util.Optional;
 public class UserService {
 
     private final UserRepository userRepository;
-<<<<<<< HEAD
     private final TeamMemberRepository teamMemberRepository;
-=======
-    private final TeamService teamService;
->>>>>>> feature/file-fixed
 
     @Transactional(readOnly = true)
     public Optional<User> findUserByProviderId(String providerId) {
@@ -86,7 +74,6 @@ public class UserService {
         return userRepository.save(user);
     }
 
-<<<<<<< HEAD
     @Transactional(readOnly = true)
     public List<TeamResponseDto> getUserTeams(Long userId) {
         User user = userRepository.findById(userId)
@@ -102,11 +89,4 @@ public class UserService {
     }
 
 }
-=======
-//    @Transactional(readOnly = true)
-//    public List<TeamResponseDto> getUserTeams(Long userId) {
-////        return teamService.getTeamsByUserId(userId);
-//    }
 
-}
->>>>>>> feature/file-fixed

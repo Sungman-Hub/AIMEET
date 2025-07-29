@@ -1,10 +1,7 @@
 package com.ssafy.aimeet.user.domain;
 
 import com.ssafy.aimeet.common.enums.Gender;
-<<<<<<< HEAD
 import com.ssafy.aimeet.team.domain.TeamMember;
-=======
->>>>>>> feature/file-fixed
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
@@ -13,10 +10,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.Instant;
 import java.time.LocalDate;
-<<<<<<< HEAD
 import java.util.ArrayList;
-=======
->>>>>>> feature/file-fixed
 import java.util.Collection;
 import java.util.List;
 
@@ -60,12 +54,8 @@ public class User implements UserDetails {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-<<<<<<< HEAD
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TeamMember> teamMemberships = new ArrayList<>(); // 내가 속한 팀 정보 리스트
-
-=======
->>>>>>> feature/file-fixed
     // 사용자 권한 반환 (기본적으로 ROLE_USER 부여)
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
