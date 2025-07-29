@@ -16,9 +16,31 @@ const CreateMeetingModal = ({ isOpen, onClose }) => {
     };
 
     const handleSubmit = () => {
-        // TODO: API 호출 등 처리
-        console.log("회의 생성 데이터:", form);
-        onClose(); // 모달 닫기
+        const { title, date, startTime, endTime } = form;
+
+        if (!date || !startTime || !endTime) {
+            alert("날짜 및 시간을 모두 선택해주세요.");
+            return;
+        }
+
+        const startDate = new Date(date);
+        startDate.setHours(startTime.getHours(), startTime.getMinutes(), 0, 0);
+
+        const endDate = new Date(date);
+        endDate.setHours(endTime.getHours(), endTime.getMinutes(), 0, 0);
+
+        const payload = {
+            teamId: 32,
+            creatorId: 123,
+            title,
+            startTime: startDate.getTime(), // ✅ 예: 1721623200000
+            endTime: endDate.getTime(),     // ✅ 예: 1721626800000
+        };
+
+        console.log("회의 생성 데이터:", payload);
+        // axios.post("/api/meetings", payload)
+
+        onClose();
     };
 
     if (!isOpen) return null;
