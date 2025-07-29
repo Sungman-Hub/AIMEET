@@ -5,20 +5,14 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
-<<<<<<< HEAD
 import lombok.extern.slf4j.Slf4j;
-=======
->>>>>>> feature/file-fixed
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.security.Key;
 import java.util.Date;
 
-<<<<<<< HEAD
 @Slf4j
-=======
->>>>>>> feature/file-fixed
 @Component
 public class JwtProvider {
 
@@ -33,45 +27,30 @@ public class JwtProvider {
     @PostConstruct
     public void init() {
         this.key = Keys.hmacShaKeyFor(secret.getBytes());
-<<<<<<< HEAD
         log.info("JWT Provider initialized with secret length: {}", secret.length());
-=======
->>>>>>> feature/file-fixed
     }
 
     // 액세스 토큰 생성
     public String generateAccessToken(User user) {
-<<<<<<< HEAD
         String token = Jwts.builder()
-=======
-        return Jwts.builder()
->>>>>>> feature/file-fixed
                 .setSubject(String.valueOf(user.getUserId())) // userId가 토큰 주제
                 .claim("email", user.getEmail()) // 추가 정보
                 .setIssuedAt(new Date()) // 발급 시간
                 .setExpiration(new Date(System.currentTimeMillis() + ACCESS_TOKEN_EXPIRATION)) // 만료 시간
                 .signWith(key, SignatureAlgorithm.HS256) // 암호화 방식
                 .compact();
-<<<<<<< HEAD
         log.info("Generated access token for user: {} (userId: {})", user.getEmail(), user.getUserId());
         return token;
-=======
->>>>>>> feature/file-fixed
     }
 
     // 리프레시 토큰 생성
     public String generateRefreshToken(User user) {
-<<<<<<< HEAD
         String token = Jwts.builder()
-=======
-        return Jwts.builder()
->>>>>>> feature/file-fixed
                 .setSubject(String.valueOf(user.getUserId()))
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + REFRESH_TOKEN_EXPIRATION))
                 .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
-<<<<<<< HEAD
         log.info("Generated refresh token for user: {} (userId: {})", user.getEmail(), user.getUserId());
         return token;
     }
@@ -88,13 +67,10 @@ public class JwtProvider {
                 .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
                 .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
-=======
->>>>>>> feature/file-fixed
     }
 
     // 토큰에서 userId 꺼내기
     public Long getUserIdFromToken(String token) {
-<<<<<<< HEAD
         try {
             Claims claims = parseClaims(token);
             Long userId = Long.parseLong(claims.getSubject());
@@ -104,17 +80,12 @@ public class JwtProvider {
             log.error("Error extracting userId from token: {}", e.getMessage());
             throw e;
         }
-=======
-        Claims claims = parseClaims(token);
-        return Long.parseLong(claims.getSubject());
->>>>>>> feature/file-fixed
     }
 
     // 토큰 유효성 검증
     public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
-<<<<<<< HEAD
             log.info("Token validation successful");
             return true;
         } catch (ExpiredJwtException e) {
@@ -134,18 +105,13 @@ public class JwtProvider {
             return false;
         } catch (JwtException e) {
             log.warn("JWT validation failed: {}", e.getMessage());
-=======
             return true;
-        } catch (JwtException | IllegalArgumentException e) {
->>>>>>> feature/file-fixed
-            return false; // 서명 위조, 만료, 형식 오류 등
         }
     }
 
     // HTTP 요청에서 토큰 추출
     public String resolveToken(HttpServletRequest request) {
         String bearer = request.getHeader("Authorization");
-<<<<<<< HEAD
         log.info("Authorization header: {}", bearer);
         
         if (bearer != null && bearer.startsWith("Bearer ")) {
@@ -154,27 +120,20 @@ public class JwtProvider {
             return token;
         }
         log.warn("No valid Authorization header found");
-=======
         if (bearer != null && bearer.startsWith("Bearer ")) {
             return bearer.substring(7); // "Bearer " 이후만 추출
         }
->>>>>>> feature/file-fixed
         return null;
     }
 
     // 내부 claims 파싱
-<<<<<<< HEAD
     public Claims parseClaims(String token) {
-=======
-    private Claims parseClaims(String token) {
->>>>>>> feature/file-fixed
         return Jwts.parserBuilder()
                 .setSigningKey(key)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
     }
-<<<<<<< HEAD
 
     public long getExpiration(String token) {
         Date expiration = Jwts.parser()
@@ -185,6 +144,4 @@ public class JwtProvider {
 
         return expiration.getTime() - System.currentTimeMillis();
     }
-=======
->>>>>>> feature/file-fixed
 }
