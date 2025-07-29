@@ -21,6 +21,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html {
+    overflow-y: scroll;
+
+    scrollbar-gutter: stable;
+  }
+}
 
 :root {
   font-family: 'Pretendard', system-ui, Avenir, Helvetica, Arial, sans-serif;
