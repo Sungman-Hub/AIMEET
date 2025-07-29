@@ -90,7 +90,6 @@ public class UserService {
                     return TeamResponseDto.from(team, currentMembers);
                 })
                 .toList();
-//        return teamService.getTeamsByUserId(userId);
     }
 
 }
