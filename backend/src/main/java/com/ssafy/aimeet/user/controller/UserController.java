@@ -50,8 +50,4 @@ public class UserController {
 //        return ResponseEntity.ok(teams);
 //    }
 
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> feature/file-fixed
