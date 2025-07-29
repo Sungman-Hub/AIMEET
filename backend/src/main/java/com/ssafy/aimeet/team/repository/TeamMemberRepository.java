@@ -1,6 +1,5 @@
 package com.ssafy.aimeet.team.repository;
 
-import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
@@ -31,7 +30,7 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
     /**
      * 팀의 특정 상태 멤버 조회
      */
-    List<TeamMember> findByTeamAndStatus(Team team, AttendanceStatus status);
+    List<TeamMember> findByTeamAndStatus(Team team, MemberStatus status);
 
     /**
      * 사용자가 속한 모든 팀 조회
