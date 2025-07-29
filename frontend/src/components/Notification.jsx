@@ -9,7 +9,7 @@ const Notification = () => {
   ];
 
   return (
-    <div className="rounded-t-2xl rounded-b-2xl border border-[#A593E0] shadow-lg w-[420px] bg-white overflow-hidden">
+    <div className="rounded-t-2xl rounded-b-2xl border border-teamColor shadow-lg w-[420px] bg-white overflow-hidden">
       {/* 헤더 */}
       <div className="flex justify-between items-center px-6 py-4 bg-white border-b">
         <h2 className="text-xl font-bold">알림</h2>
