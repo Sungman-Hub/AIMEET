@@ -15,7 +15,6 @@ import com.ssafy.aimeet.team.domain.Team;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.swing.text.html.Option;
 import java.util.Optional;
 
 
@@ -50,9 +49,18 @@ public class MeetingService {
             return Optional.empty();
         }
 
+        Optional<User> creatorTmp = userRepository.findById(request.getCreatorId());
+        if (creatorTmp.isEmpty())
+            return Optional.empty();
+        User creator = creatorTmp.get();
+        Optional<Team> teamTmp = teamRepository.findById(request.getTeamId());
+        if (teamTmp.isEmpty())
+            return Optional.empty();
+        Team team = teamTmp.get();
+
         Meeting meeting = Meeting.builder()
-                .creatorId(request.getCreatorId())
-                .teamId(request.getTeamId())
+                .creator(creator)
+                .team(team)
                 .title(request.getTitle())
                 .isRecording(false)
                 .startTime(request.getStartTime())
@@ -62,7 +70,7 @@ public class MeetingService {
 
         Meeting savedMeeting = meetingRepository.save(meeting);
         log.info("미팅 생성 완료. 미팅 ID: {}, 팀 ID: {}, 생성자 ID: {}",
-                savedMeeting.getMeetingId(), savedMeeting.getTeamId(), savedMeeting.getCreatorId());
+                savedMeeting.getMeetingId(), savedMeeting.getTeam().getTeamId(), savedMeeting.getCreator().getUserId());
 
         return Optional.of(savedMeeting.getMeetingId());
     }
@@ -78,7 +86,8 @@ public class MeetingService {
     // 미팅 정보 목록 조회
     @Transactional(readOnly = true)
     public List<MeetingListResponse> getMeetingsByTeam(Long teamId) {
-        List<Meeting> meetings = meetingRepository.findByTeamIdOrderByStartTimeDesc(teamId); // startTime 기준 정렬
+        Team team = teamRepository.findById(teamId).orElseThrow();
+        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeDesc(team); // startTime 기준 정렬
         List<MeetingListResponse> responseList = new ArrayList<>();
 
         for (Meeting meeting : meetings) {
@@ -115,11 +124,11 @@ public class MeetingService {
         Meeting meeting = optionalMeeting.get();
 
         // 팀장/미팅 생성자 권한 확인
-        Optional<Team> optionalTeam = teamRepository.findByIdWithLeader(meeting.getTeamId());
+        Optional<Team> optionalTeam = teamRepository.findByIdWithLeader(meeting.getTeam().getTeamId());
         boolean isTeamLeader = optionalTeam
                 .map(team -> team.getLeader().getUserId().equals(userId))
                 .orElse(false);
-        if (!meeting.getCreatorId().equals(userId) && !isTeamLeader) {
+        if (!meeting.getCreator().getUserId().equals(userId) && !isTeamLeader) {
             return false;
         }
 
@@ -156,11 +165,11 @@ public class MeetingService {
             return false;
 
         // 팀장/미팅 생성자 권한 확인
-        Optional<Team> optionalTeam = teamRepository.findByIdWithLeader(meeting.getTeamId());
+        Optional<Team> optionalTeam = teamRepository.findByIdWithLeader(meeting.getTeam().getTeamId());
         boolean isTeamLeader = optionalTeam
                 .map(team -> team.getLeader().getUserId().equals(userId))
                 .orElse(false);
-        if (!meeting.getCreatorId().equals(userId) && !isTeamLeader) {
+        if (!meeting.getCreator().getUserId().equals(userId) && !isTeamLeader) {
             return false;
         }
 
@@ -173,15 +182,15 @@ public class MeetingService {
 
     // 응답
     private MeetingResponse toResponse(Meeting meeting) {
-        String creatorName = userRepository.findById(meeting.getCreatorId())
+        String creatorName = userRepository.findById(meeting.getCreator().getUserId())
                 .map(User::getNickname)
                 .orElse("Unknown");
         // List<AttendanceDto> attendanceDtoList = attendanceRepository.findByMeetingId(meeting.getMeetingId()). ...
         return MeetingResponse.builder()
                 .meetingId(meeting.getMeetingId())
-                .creatorId(meeting.getCreatorId())
+                .creatorId(meeting.getCreator().getUserId())
                 .creatorName(creatorName)
-                .teamId(meeting.getTeamId())
+                .teamId(meeting.getTeam().getTeamId())
                 .title(meeting.getTitle())
                 .isRecording(meeting.isRecording())
                 .startTime(meeting.getStartTime())
@@ -194,14 +203,14 @@ public class MeetingService {
 
     // 응답
     private MeetingListResponse toListResponse(Meeting meeting) {
-        String creatorName = userRepository.findById(meeting.getCreatorId())
+        String creatorName = userRepository.findById(meeting.getCreator().getUserId())
                 .map(User::getNickname)
                 .orElse("Unknown");
         return MeetingListResponse.builder()
                 .meetingId(meeting.getMeetingId())
-                .creatorId(meeting.getCreatorId())
+                .creatorId(meeting.getCreator().getUserId())
                 .creatorName(creatorName)
-                .teamId(meeting.getTeamId())
+                .teamId(meeting.getTeam().getTeamId())
                 .title(meeting.getTitle())
                 .startTime(meeting.getStartTime())
                 .endTime(meeting.getEndTime())

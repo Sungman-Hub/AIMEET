@@ -10,7 +10,10 @@ import com.ssafy.aimeet.user.dto.GoogleLoginRequest;
 import com.ssafy.aimeet.user.dto.LoginResponse;
 import com.ssafy.aimeet.user.dto.UserDto;
 import com.ssafy.aimeet.user.dto.UserSignupRequest;
+<<<<<<< HEAD
 import com.ssafy.aimeet.user.service.AuthService;
+=======
+>>>>>>> feature/file-fixed
 import com.ssafy.aimeet.user.service.GoogleLoginService;
 import com.ssafy.aimeet.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +30,10 @@ import java.io.IOException;
 public class AuthController {
 
     private final GoogleLoginService googleLoginService;
+<<<<<<< HEAD
     private final AuthService authService;
+=======
+>>>>>>> feature/file-fixed
     private final UserService userService;
     private final JwtProvider jwtProvider;
 
@@ -71,6 +77,7 @@ public class AuthController {
 
         return ResponseEntity.ok(response);
     }
+<<<<<<< HEAD
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@RequestHeader("Authorization") String authHeader) {
@@ -78,5 +85,10 @@ public class AuthController {
         authService.logout(token);
         return ResponseEntity.ok().build();
     }
+=======
+//
+//    @PostMapping("/logout")
+//    public ResponseEntity<?> logout(@RequestHeader("Authorization") String token) { ... }
+>>>>>>> feature/file-fixed
 
 }

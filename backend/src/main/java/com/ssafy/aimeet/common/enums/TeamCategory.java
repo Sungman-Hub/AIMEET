@@ -26,8 +26,16 @@ public enum TeamCategory {
             return null;
         }
         
+<<<<<<< HEAD
         for (TeamCategory category : TeamCategory.values()) {
             if (category.getValue().equals(value)) {
+=======
+        // SELF-DEV를 SELF_DEV로 변환
+        String normalizedValue = value.replace('-', '_');
+        
+        for (TeamCategory category : TeamCategory.values()) {
+            if (category.name().equals(normalizedValue)) {
+>>>>>>> feature/file-fixed
                 return category;
             }
         }
