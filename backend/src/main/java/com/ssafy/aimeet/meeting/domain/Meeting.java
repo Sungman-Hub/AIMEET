@@ -1,6 +1,11 @@
 package com.ssafy.aimeet.meeting.domain;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+<<<<<<< HEAD
+=======
+import com.ssafy.aimeet.team.domain.Team;
+import com.ssafy.aimeet.user.domain.User;
+>>>>>>> feature/file-fixed
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -16,10 +21,20 @@ public class Meeting {
     @Column(name = "meeting_id")
     private Long meetingId;
 
+<<<<<<< HEAD
     @Column(name = "creator_id", nullable = false)
     private Long creatorId;
     @Column(name = "team_id", nullable = false)
     private Long teamId;
+=======
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "creator_id", nullable = false)
+    private User creator;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id", nullable = false)
+    private Team team;
+>>>>>>> feature/file-fixed
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -43,9 +58,15 @@ public class Meeting {
     private String summary;
 
     @Builder
+<<<<<<< HEAD
     public Meeting(Long creatorId, Long teamId, String title, Instant startTime, String summary, Instant endTime, boolean isRecording) {
         this.creatorId = creatorId;
         this.teamId = teamId;
+=======
+    public Meeting(User creator, Team team, String title, Instant startTime, String summary, Instant endTime, boolean isRecording) {
+        this.creator = creator;
+        this.team = team;
+>>>>>>> feature/file-fixed
         this.title = title;
         this.isRecording = isRecording;
         this.startTime = startTime;

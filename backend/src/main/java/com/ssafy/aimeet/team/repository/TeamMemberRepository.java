@@ -1,7 +1,10 @@
 package com.ssafy.aimeet.team.repository;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
+<<<<<<< HEAD
 import com.ssafy.aimeet.common.enums.MemberStatus;
+=======
+>>>>>>> feature/file-fixed
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.user.domain.User;
@@ -41,13 +44,21 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
     /**
      * 사용자가 속한 특정 상태의 팀 조회
      */
+<<<<<<< HEAD
     List<TeamMember> findByUserAndStatus(User user, MemberStatus status);
+=======
+    List<TeamMember> findByUserAndStatus(User user, AttendanceStatus status);
+>>>>>>> feature/file-fixed
 
     /**
      * 팀의 수락된 멤버 수 조회
      */
     @Query("SELECT COUNT(tm) FROM TeamMember tm WHERE tm.team = :team AND tm.status = 'ACCEPTED'")
+<<<<<<< HEAD
     int countAcceptedMembersByTeam(@Param("team") Team team);
+=======
+    long countAcceptedMembersByTeam(@Param("team") Team team);
+>>>>>>> feature/file-fixed
 
     /**
      * 팀의 대기 중인 멤버 조회 (페이징)
@@ -87,11 +98,20 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
      * 팀별 멤버 목록 조회 (사용자 정보 포함 - fetch join)
      */
     @Query("SELECT tm FROM TeamMember tm JOIN FETCH tm.user WHERE tm.team = :team AND tm.status = :status")
+<<<<<<< HEAD
     List<TeamMember> findByTeamAndStatusWithUser(@Param("team") Team team, @Param("status") MemberStatus status);
+=======
+    List<TeamMember> findByTeamAndStatusWithUser(@Param("team") Team team, @Param("status") AttendanceStatus status);
+>>>>>>> feature/file-fixed
 
     /**
      * 사용자별 팀 목록 조회 (팀 정보 포함 - fetch join)
      */
     @Query("SELECT tm FROM TeamMember tm JOIN FETCH tm.team WHERE tm.user = :user AND tm.status = :status")
+<<<<<<< HEAD
     List<TeamMember> findByUserAndStatusWithTeam(@Param("user") User user, @Param("status") MemberStatus status);
 }
+=======
+    List<TeamMember> findByUserAndStatusWithTeam(@Param("user") User user, @Param("status") AttendanceStatus status);
+} 
+>>>>>>> feature/file-fixed
