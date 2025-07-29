@@ -41,7 +41,12 @@ const RegisterModal = ({ isOpen, onClose }) => {
     if (!isOpen) return null;
 
     return (
-        <Modal title={<img src={Logo} alt="logo" className="h-30 mx-auto" />} onClose={onClose}>
+        <Modal title={
+            <div className="flex flex-col items-center mb-12">
+                <img src={Logo} alt="logo" className="w-[200px] h-[130px]" />
+                <span className="mt-2 text-xl font-bold">회원가입</span>
+            </div>
+        } onClose={onClose}>
             <div className="flex flex-col gap-4">
                 {step >= 1 && (
                     <div className="w-full">

@@ -7,6 +7,7 @@ import DateSelect from "../components/DateSelect";
 import TimeSelect from "../components/TimeSelect";
 import CreateMeetingModal from "../components/CreateMeetingModal";
 import RegisterStepModal from "../components/RegisterStepModal";
+import TeamCreateModal from "../components/TeamCreateForm";
 import axios from "@/apis/axiosInstance";
 import { useState } from "react";
 
@@ -17,6 +18,7 @@ export default function ComponentTest() {
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+    const [isTeamOpen, setIsTeamOpen] = useState(false);
 
 
     const dateOptions = [
@@ -27,7 +29,7 @@ export default function ComponentTest() {
 
     const handleSubmit = () => {
         const response = axios.get("/users/check-nickname?nickname=junhee");
-        const data = response.then((response) => {return response})
+        const data = response.then((response) => { return response })
         console.log(data);
         axios.get("/users/check-nickname?nickname=junhee").then(
             (response) => {
@@ -66,6 +68,8 @@ export default function ComponentTest() {
             <br />
             <PlusButton onClick={() => setIsRegisterOpen(true)} />
             <br />
+            <PlusButton onClick={() => setIsTeamOpen(true)} />
+            <br />
             <TextArea
                 label="테스트"
                 placeholder="테스트"
@@ -93,9 +97,9 @@ export default function ComponentTest() {
             </div>
             <br />
 
-            {/* ✅ 모달 렌더링 */}
             <CreateMeetingModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
             <RegisterStepModal isOpen={isRegisterOpen} onClose={() => setIsRegisterOpen(false)} />
+            <TeamCreateModal isOpen={isTeamOpen} onClose={() => setIsTeamOpen(false)} />
         </div>
     );
 }

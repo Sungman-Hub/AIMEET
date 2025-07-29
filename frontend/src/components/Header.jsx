@@ -43,7 +43,7 @@ const Header = () => {
         className="flex items-center gap-2 cursor-pointer"
         onClick={handleLogoClick}
       >
-        <img src={logo} alt="logo" className="pt-5" />
+        <img src={logo} alt="logo" className="pb-2" />
       </div>
 
       {/* 우측 아이콘들 */}
