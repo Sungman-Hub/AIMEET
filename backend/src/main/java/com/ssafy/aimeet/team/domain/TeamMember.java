@@ -1,10 +1,7 @@
 package com.ssafy.aimeet.team.domain;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
-<<<<<<< HEAD
 import com.ssafy.aimeet.common.enums.MemberStatus;
-=======
->>>>>>> feature/file-fixed
 import com.ssafy.aimeet.user.domain.User;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -12,11 +9,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-<<<<<<< HEAD
 import java.time.Instant;
-=======
->>>>>>> feature/file-fixed
-import java.time.LocalDateTime;
 
 @Entity
 @Getter
@@ -36,7 +29,6 @@ public class TeamMember {
     private User user;
 
     @Enumerated(EnumType.STRING)
-<<<<<<< HEAD
     private MemberStatus status;
 
     @Column(name = "joined_at")
@@ -55,34 +47,11 @@ public class TeamMember {
         this.status = status;
         if (status == MemberStatus.ACCEPTED) {
             this.joinedAt = Instant.now();
-=======
-    private AttendanceStatus status;
-
-    @Column(name = "joined_at")
-    private LocalDateTime joinedAt;
-
-    @Builder
-    private TeamMember(Team team, User user, AttendanceStatus status) {
-        this.team = team;
-        this.user = user;
-        this.status = status;
-    }
-
-    public void updateStatus(AttendanceStatus status) {
-        this.status = status;
-        if (status == AttendanceStatus.ACCEPTED) {
-            this.joinedAt = LocalDateTime.now();
->>>>>>> feature/file-fixed
         }
     }
 
     public void accept() {
-<<<<<<< HEAD
         this.status = MemberStatus.ACCEPTED;
         this.joinedAt = Instant.now();
-=======
-        this.status = AttendanceStatus.ACCEPTED;
-        this.joinedAt = LocalDateTime.now();
->>>>>>> feature/file-fixed
     }
 } 

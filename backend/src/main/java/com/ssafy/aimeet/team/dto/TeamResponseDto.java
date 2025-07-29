@@ -1,12 +1,8 @@
 package com.ssafy.aimeet.team.dto;
 
-<<<<<<< HEAD
 import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.user.domain.User;
-=======
-import com.ssafy.aimeet.team.domain.Team;
->>>>>>> feature/file-fixed
 import lombok.Builder;
 import lombok.Getter;
 
@@ -16,11 +12,7 @@ public class TeamResponseDto {
     private Long leaderId;
     private String leaderNickname;
     private String name;
-<<<<<<< HEAD
     private TeamCategory category;
-=======
-    private String category;
->>>>>>> feature/file-fixed
     private String description;
     private String profileImage;
     private Integer maxMembers;
@@ -29,11 +21,7 @@ public class TeamResponseDto {
     private Boolean adminLocked;
 
     @Builder
-<<<<<<< HEAD
     private TeamResponseDto(Long teamId, Long leaderId, String leaderNickname, String name, TeamCategory category,
-=======
-    private TeamResponseDto(Long teamId, Long leaderId, String leaderNickname, String name, String category,
->>>>>>> feature/file-fixed
                           String description, String profileImage, Integer maxMembers, Integer currentMembers,
                           Boolean locked, Boolean adminLocked) {
         this.teamId = teamId;
@@ -50,7 +38,6 @@ public class TeamResponseDto {
     }
 
     public static TeamResponseDto from(Team team, int currentMembers) {
-<<<<<<< HEAD
         User leader = team.getLeader();
         
         // 팀장이 삭제된 경우 기본값 사용
@@ -61,12 +48,6 @@ public class TeamResponseDto {
                 .teamId(team.getTeamId())
                 .leaderId(leaderId)
                 .leaderNickname(leaderNickname)
-=======
-        return TeamResponseDto.builder()
-                .teamId(team.getTeamId())
-                .leaderId(team.getLeader().getUserId())
-                .leaderNickname(team.getLeader().getNickname())
->>>>>>> feature/file-fixed
                 .name(team.getName())
                 .category(team.getCategory())
                 .description(team.getDescription())
