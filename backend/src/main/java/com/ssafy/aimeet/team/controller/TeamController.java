@@ -209,7 +209,7 @@ public class TeamController {
                         .body(Map.of("status", 403, "error", "팀 멤버만 미팅 목록을 조회할 수 있습니다."));
             }
             
-            List<MeetingListResponse> meetings = meetingService.getMeetingsByTeam(teamId);
+            List<MeetingListResponse> meetings = meetingService.getMeetingsByTeam(teamId, authenticatedUser);
             
             log.info("팀 미팅 목록 조회 완료 - teamId: {}, userId: {}, 미팅 수: {}", 
                     teamId, authenticatedUser.getUserId(), meetings.size());
