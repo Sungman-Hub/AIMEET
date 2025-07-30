@@ -1,42 +1,49 @@
-import axios from 'axios';
+// src/apis/axiosInstance.js
+import axios from "axios";
 
-const META_KEY = '__meta'; // 내부에서 meta 정보 식별용 키
+const META_KEY = "__meta";               // 내부 전달용 키
 
-// 1. 기본 인스턴스 생성
+/* 1. 인스턴스 생성 */
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/',
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://i13a503.p.ssafy.io:3001",
   timeout: 5000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
-// 2. 요청 인터셉터: 토큰 자동 포함 처리
+/* 2. 요청 인터셉터 */
 axiosInstance.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
-  const meta = config[META_KEY] || {}; // meta 정보는 커스텀 키에 저장
+  const token = localStorage.getItem("accessToken");
+  const meta  = config[META_KEY] || {};          // meta = { authRequired: false? }
 
+  /* 2-A. 토큰 자동 포함 */
   if (token && meta.authRequired !== false) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
   }
 
+  /* 2-B. FormData일 때 Content-Type 제거 → axios가 boundary 포함해 재설정 */
+  if (config.data instanceof FormData) {
+    if (config.headers?.["Content-Type"]) {
+      delete config.headers["Content-Type"];
+    }
+  }
+
   return config;
 });
 
-// 3. 래퍼 함수: axios({...}) 방식에서도 meta 처리되도록
+/* 3. 래퍼 함수: axios({...}) 형태에서도 meta 전달 */
 const customAxios = (config) => {
   const { meta, ...rest } = config;
   return axiosInstance({
     ...rest,
-    [META_KEY]: meta, // 메타 정보는 별도 키에 저장
+    [META_KEY]: meta,            // meta 정보는 별도 키에 보관
   });
 };
 
-// 4. get/post 등 기본 메서드도 그대로 사용 가능하게 전달
+/* 4. axios.get / post 등 메서드도 그대로 노출 */
 Object.assign(customAxios, axiosInstance);
 
 export default customAxios;
+
 // import axios from 'axios';
 
 // const axiosInstance = axios.create({

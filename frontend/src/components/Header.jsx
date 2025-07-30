@@ -5,11 +5,11 @@ import bellIcon2 from "@/assets/icon/bell_icon2.svg";
 import mypageIcon from "@/assets/icon/my_page_icon.svg";
 import logoutIcon from "@/assets/icon/logout_icon.svg";
 import loginIcon from "@/assets/icon/login_icon.svg";
-// 로그인 모달을 띄우기 위해서 LoginModal import
+import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
 
 const Header = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { isLoggedIn, logout } = useAuth();
   const [hasNotification, setHasNotification] = useState(false);
   // 로그인 모달을 띄울 변수 설정
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -33,7 +33,7 @@ const Header = () => {
   };
 
   const handleLogoutClick = () => {
-    console.log("로그아웃 클릭");
+    logout();
   };
 
   return (
@@ -43,7 +43,7 @@ const Header = () => {
         className="flex items-center gap-2 cursor-pointer"
         onClick={handleLogoClick}
       >
-        <img src={logo} alt="logo" className="pt-5" />
+        <img src={logo} alt="logo" className="pb-2" />
       </div>
 
       {/* 우측 아이콘들 */}
