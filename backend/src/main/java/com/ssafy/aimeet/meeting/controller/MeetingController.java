@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.meeting.controller;
 
 import com.ssafy.aimeet.user.domain.User;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/meetings")
 @RequiredArgsConstructor
+@Tag(name = "Meeting", description = "미팅 관련 API")
 public class MeetingController {
 
     private final MeetingService meetingService;
@@ -32,8 +34,8 @@ public class MeetingController {
     @PostMapping("/{meetingId}")
     public ResponseEntity<?> endMeeting(
             @Parameter(description = "조회할 팀 ID")
-            @PathVariable Long meetingId) {
-        Optional<MeetingResponse> result = meetingService.endMeeting(meetingId);
+            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+        Optional<MeetingResponse> result = meetingService.endMeeting(meetingId, user);
         return  result.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.badRequest().build());
     }
@@ -42,8 +44,8 @@ public class MeetingController {
     @PatchMapping("/{meetingId}/summary")
     public ResponseEntity<?> summarizeMeeting(
             @Parameter(description = "조회할 팀 ID")
-            @PathVariable Long meetingId) {
-        Optional<MeetingResponse> result = meetingService.summarizeMeeting(meetingId);
+            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+        Optional<MeetingResponse> result = meetingService.summarizeMeeting(meetingId, user);
         return result.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.badRequest().build());
     }
@@ -52,8 +54,8 @@ public class MeetingController {
     @GetMapping("/{meetingId}")
     public ResponseEntity<?> getMeeting(
             @Parameter(description = "조회할 회의 ID")
-            @PathVariable Long meetingId) {
-        Optional<MeetingResponse> result = meetingService.getMeeting(meetingId);
+            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+        Optional<MeetingResponse> result = meetingService.getMeeting(meetingId, user);
         return result.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
@@ -73,8 +75,7 @@ public class MeetingController {
     @DeleteMapping("/{meetingId}")
     public ResponseEntity<Void> deleteMeeting(
             @Parameter(description = "조회할 회의 ID")
-            @PathVariable Long meetingId,
-            @AuthenticationPrincipal User user) {
+            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
         boolean result = meetingService.deleteMeeting(meetingId, user.getUserId());
         if (result)
             return ResponseEntity.noContent().build();
