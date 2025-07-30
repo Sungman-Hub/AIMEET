@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import Modal from "@/components/Modal";
 import TextField from "@/components/TextField";
-import Textarea from "@/components/Textarea";
+import Textarea from "@/components/TextArea";
 import Select from "@/components/Select";
 import { Button } from "@/components/Button";
 import Logo from "@/assets/icon/logo_purple.svg";
