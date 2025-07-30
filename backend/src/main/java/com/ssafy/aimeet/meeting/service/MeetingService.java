@@ -99,7 +99,7 @@ public class MeetingService {
     @Transactional(readOnly = true)
     public List<MeetingListResponse> getMeetingsByTeam(Long teamId) {
         Team team = teamRepository.findById(teamId).orElseThrow();
-        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeDesc(team); // startTime 기준 정렬
+        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeAsc(team); // startTime 기준 오름차순 정렬
         List<MeetingListResponse> responseList = new ArrayList<>();
 
         for (Meeting meeting : meetings) {
