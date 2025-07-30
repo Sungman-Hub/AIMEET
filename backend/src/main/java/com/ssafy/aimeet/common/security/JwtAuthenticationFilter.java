@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,6 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+@Slf4j
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -26,30 +28,50 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
+        log.info("JWT Filter processing request: {} {}", request.getMethod(), request.getRequestURI());
+
         // 요청 헤더에서 JWT 추출
         String token = jwtProvider.resolveToken(request);
+        log.info("Extracted token: {}", token != null ? "present" : "null");
 
         // 로그아웃된 토큰인지 Redis에서 확인
-        if (token != null && redisTemplate.hasKey("logout:" + token)) {
-            throw new SecurityException("로그아웃된 토큰입니다.");
+        if (token != null) {
+            try {
+                if (redisTemplate.hasKey("logout:" + token)) {
+                    log.error("Token is logged out");
+                    throw new SecurityException("로그아웃된 토큰입니다.");
+                }
+            } catch (Exception e) {
+                log.warn("Redis check failed, continuing without logout check: {}", e.getMessage());
+            }
         }
 
         // 토큰이 있고, 유효하면
         if (token != null && jwtProvider.validateToken(token)) {
+            log.info("Token is valid, extracting user information");
 
-            // 토큰에서 userId 꺼내기
-            Long userId = jwtProvider.getUserIdFromToken(token);
+            try {
+                // 토큰에서 userId 꺼내기
+                Long userId = jwtProvider.getUserIdFromToken(token);
+                log.info("Extracted userId: {}", userId);
 
-            // UserDetails 로드
-            User user = customUserDetailsService.loadUserEntityById(userId);
+                // UserDetails 로드
+                User user = customUserDetailsService.loadUserEntityById(userId);
+                log.info("Loaded user: {} (enabled: {})", user.getEmail(), user.isEnabled());
 
-            // 인증 객체 생성
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
-            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                // 인증 객체 생성
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-            // SecurityContext에 저장 (이후 @AuthenticationPrincipal로 꺼낼 수 있음!)
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+                // SecurityContext에 저장 (이후 @AuthenticationPrincipal로 꺼낼 수 있음!)
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+                log.info("Authentication set in SecurityContext for user: {}", user.getEmail());
+            } catch (Exception e) {
+                log.error("Error during authentication: {}", e.getMessage(), e);
+            }
+        } else {
+            log.warn("Token is null or invalid");
         }
 
         // 다음 필터로 넘기기

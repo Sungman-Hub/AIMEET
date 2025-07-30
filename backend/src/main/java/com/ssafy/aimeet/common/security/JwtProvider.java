@@ -120,9 +120,6 @@ public class JwtProvider {
             return token;
         }
         log.warn("No valid Authorization header found");
-        if (bearer != null && bearer.startsWith("Bearer ")) {
-            return bearer.substring(7); // "Bearer " 이후만 추출
-        }
         return null;
     }
 

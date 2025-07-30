@@ -23,7 +23,7 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
 
-@RestController
+// @RestController
 @RequestMapping("/meeting-files")
 @RequiredArgsConstructor
 @Tag(name = "File", description = "파일 관련 API")

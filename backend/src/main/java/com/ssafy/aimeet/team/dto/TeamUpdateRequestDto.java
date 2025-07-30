@@ -19,6 +19,5 @@ public class TeamUpdateRequestDto {
     private String description;
 
     private Integer maxMembers;
-    private Boolean locked;
     private Boolean adminLocked;
 } 
