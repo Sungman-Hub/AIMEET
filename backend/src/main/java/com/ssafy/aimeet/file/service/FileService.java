@@ -5,7 +5,6 @@ import com.ssafy.aimeet.file.dto.FileResponse;
 import com.ssafy.aimeet.file.repository.FileRepository;
 import com.ssafy.aimeet.meeting.domain.Meeting;
 import com.ssafy.aimeet.meeting.repository.MeetingRepository;
-import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import com.ssafy.aimeet.team.domain.Team;
 
 import java.util.*;
 
@@ -25,7 +23,6 @@ public class FileService {
     private final FileRepository fileRepository;
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
-    private final TeamRepository teamRepository;
 
     private final FileStorageService fileStorageService;
 
@@ -35,26 +32,27 @@ public class FileService {
     private final long MAX_FILE_SIZE = 5 * 1024 * 1024;
 
     @Transactional
-    public boolean uploadFile(Long meetingId, Long uploaderId, MultipartFile file) {
+    public Optional<MeetingFile> uploadFile(Long meetingId, Long uploaderId, MultipartFile file) {
         if (!isAllowedExtension(file)) {
-            log.warn("업로드 실패: 허용되지 않은 확장자 - {}", file.getOriginalFilename());
-            return false;
+            log.warn("허용되지 않은 확장자: {}", file.getOriginalFilename());
+            return Optional.empty();
         }
 
-        if (file.getSize() > MAX_FILE_SIZE) {
-            log.warn("업로드 실패: 파일 크기 초과 - {}", file.getOriginalFilename());
-            return false;
+        if (!isAllowedSize(file)) {
+            log.warn("파일 크기 초과: {}", file.getOriginalFilename());
+            return Optional.empty();
         }
 
         Optional<String> filePathOpt = fileStorageService.save(file, meetingId, uploaderId);
         if (filePathOpt.isEmpty()) {
-            return false;
+            return Optional.empty();
         }
         String filePath = filePathOpt.get();
 
         Optional<User> uploaderOpt = userRepository.findById(uploaderId);
         Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
-        if (uploaderOpt.isEmpty() || meetingOpt.isEmpty()) return false;
+        if (uploaderOpt.isEmpty() || meetingOpt.isEmpty())
+            return Optional.empty();
 
         MeetingFile meetingFile = MeetingFile.builder()
                 .user(uploaderOpt.get())
@@ -64,7 +62,19 @@ public class FileService {
                 .build();
 
         fileRepository.save(meetingFile);
-        return true;
+        return Optional.of(meetingFile);
+    }
+
+    @Transactional
+    public List<MeetingFile> uploadFiles(Long meetingId, Long uploaderId, List<MultipartFile> files) {
+        List<MeetingFile> result = new ArrayList<>();
+
+        for (MultipartFile file : files) {
+            uploadFile(meetingId, uploaderId, file)
+                    .ifPresent(result::add);
+        }
+
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -96,10 +106,7 @@ public class FileService {
         boolean isMeetingCreator = meeting.getCreator().getUserId().equals(requesterId);
 
         // 3. 팀 관리자
-        Optional<Team> optionalTeam = teamRepository.findByIdWithLeader(meeting.getTeam().getTeamId());
-        boolean isTeamLeader = optionalTeam
-                .map(team -> team.getLeader().getUserId().equals(requesterId))
-                .orElse(false);
+        boolean isTeamLeader = meeting.getTeam().getLeader().getUserId().equals(requesterId);
 
         if (!isUploader && !isMeetingCreator && !isTeamLeader)
             return false;
@@ -114,13 +121,18 @@ public class FileService {
     // 파일 확장자 검토 함수
     public boolean isAllowedExtension(MultipartFile file) {
         String fileName = file.getOriginalFilename();
-        if (fileName == null || !fileName.contains("."))
-            return false;
+        if (fileName == null || !fileName.contains(".")) return false;
+
         String ext = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
         return ALLOWED_EXTENSIONS.contains(ext);
     }
 
-    // 파일 아이디 확인 (예외처리)
+    // 파일 크기 검토 함수
+    public boolean isAllowedSize(MultipartFile file) {
+        return file.getSize() <= MAX_FILE_SIZE;
+    }
+
+    // 파일 아이디 확인
     public MeetingFile getFileById(Long fileId) {
         return fileRepository.findById(fileId).orElse(null);
     }
