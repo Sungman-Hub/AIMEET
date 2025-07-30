@@ -3,6 +3,7 @@ import Header from "../components/Header";
 import Home from "../pages/home/Home.jsx";
 import ComponentTest from "../pages/CompnentTest.jsx";
 import Test2 from "@/pages/Test2";
+import MyPage from "@/pages/MyPage";
 
 const AppRoutes = () => {
   return (
@@ -13,6 +14,7 @@ const AppRoutes = () => {
           <Route path="/" element={<Home />} />
           <Route path="/test" element={<ComponentTest />} />
           <Route path="/test2" element={<Test2 />} />
+          <Route path="/mypage/:userId" element={<MyPage />} />
         </Routes>
       </div>
     </div>
