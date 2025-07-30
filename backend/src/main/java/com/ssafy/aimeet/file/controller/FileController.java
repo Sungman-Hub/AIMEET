@@ -5,6 +5,7 @@ import com.ssafy.aimeet.file.dto.FileResponse;
 import com.ssafy.aimeet.file.service.FileService;
 import com.ssafy.aimeet.user.domain.User;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -25,6 +26,7 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/meeting-files")
 @RequiredArgsConstructor
+@Tag(name = "File", description = "파일 관련 API")
 public class FileController {
 
     private final FileService fileService;
@@ -34,7 +36,7 @@ public class FileController {
     public ResponseEntity<?> uploadFiles(@RequestParam Long meetingId,
                                          @AuthenticationPrincipal User user,
                                          @RequestPart List<MultipartFile> files) {
-        List<MeetingFile> savedFiles = fileService.uploadFiles(meetingId, user.getUserId(), files);
+        List<MeetingFile> savedFiles = fileService.uploadFiles(meetingId, user, files);
 
         if (savedFiles.isEmpty()) {
             return ResponseEntity.badRequest().build();
@@ -50,8 +52,8 @@ public class FileController {
 
     @Operation(summary = "파일 목록 조회", description = "미팅별로 파일 목록을 조회합니다.")
     @GetMapping("/{meetingId}")
-    public ResponseEntity<?> getFilesByMeetingId(@PathVariable Long meetingId) {
-        List<FileResponse> files = fileService.getFilesByMeetingId(meetingId);
+    public ResponseEntity<?> getFilesByMeetingId(@PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+        List<FileResponse> files = fileService.getFilesByMeetingId(meetingId, user);
         return ResponseEntity.ok(files);
     }
 
@@ -67,7 +69,7 @@ public class FileController {
 
     @Operation(summary = "파일 다운로드", description = "파일을 다운 받습니다.")
     @GetMapping("/{fileId}/download")
-    public ResponseEntity<?> downloadFile(@PathVariable Long fileId) {
+    public ResponseEntity<?> downloadFile(@PathVariable Long fileId, @AuthenticationPrincipal User user) {
         MeetingFile file = fileService.getFileById(fileId);
         try {
             Resource resource = new UrlResource(Paths.get(file.getFilePath()).toUri());
