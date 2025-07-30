@@ -14,6 +14,7 @@ import com.ssafy.aimeet.user.service.AuthService;
 import com.ssafy.aimeet.user.service.GoogleLoginService;
 import com.ssafy.aimeet.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,8 +33,8 @@ public class AuthController {
     private final JwtProvider jwtProvider;
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> socialLogin(@RequestBody GoogleLoginRequest request) {
-        return ResponseEntity.ok(googleLoginService.login(request));
+    public ResponseEntity<?> socialLogin(@RequestBody GoogleLoginRequest request) {
+        return googleLoginService.login(request);
     }
 
     @PostMapping(value = "/signup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -73,10 +74,16 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@RequestHeader("Authorization") String authHeader) {
+    public ResponseEntity<?> logout(@RequestHeader("Authorization") String authHeader) {
         String token = authHeader.replace("Bearer ", "");
-        authService.logout(token);
-        return ResponseEntity.ok().build();
+
+        boolean result = authService.logout(token);
+        if (!result) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("유효하지 않은 토큰입니다.");
+        }
+
+        return ResponseEntity.ok().build(); // 200 OK
     }
 
 }
