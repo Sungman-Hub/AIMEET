@@ -8,6 +8,7 @@ import TimeSelect from "../components/TimeSelect";
 import CreateMeetingModal from "../components/CreateMeetingModal";
 import RegisterStepModal from "../components/RegisterStepModal";
 import TeamCreateModal from "../components/TeamCreateForm";
+import Google from "../components/Googletest";
 import axios from "@/apis/axiosInstance";
 import { useState } from "react";
 
@@ -96,6 +97,7 @@ export default function ComponentTest() {
                 />
             </div>
             <br />
+            <Google/>
 
             <CreateMeetingModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
             <RegisterStepModal isOpen={isRegisterOpen} onClose={() => setIsRegisterOpen(false)} />

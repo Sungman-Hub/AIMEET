@@ -1,10 +1,13 @@
 import AppRoutes from './routes/index.jsx';
+import { AuthProvider } from './contexts/AuthContext.jsx';
 
 function App() {
   return (
-    <div className="App w-full">
-      <AppRoutes />
-    </div>
+    <AuthProvider>
+      <div className="App w-full">
+        <AppRoutes />
+      </div>
+    </AuthProvider>
   );
 }
 
