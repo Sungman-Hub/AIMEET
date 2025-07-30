@@ -51,6 +51,9 @@ export default function Home() {
     //       teamTag="취미"
     //       teamName="세계여행"
     //       teamDescription="세계여행 갈사람?"
+    //       width = "w-[900px]"
+    //       height = "h-[150px]"
+    //       imageStyle="w-[100px] h-[100px]"
     //     />
     //     <TeamList />
     //     <TeamList />
