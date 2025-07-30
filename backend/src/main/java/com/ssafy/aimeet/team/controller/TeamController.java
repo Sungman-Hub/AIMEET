@@ -3,7 +3,10 @@ package com.ssafy.aimeet.team.controller;
 import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.team.dto.*;
 import com.ssafy.aimeet.team.service.TeamService;
+import com.ssafy.aimeet.team.service.TeamMemberService;
 import com.ssafy.aimeet.user.domain.User;
+import com.ssafy.aimeet.meeting.dto.MeetingListResponse;
+import com.ssafy.aimeet.meeting.service.MeetingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -16,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -26,18 +30,32 @@ import java.util.Map;
 public class TeamController {
 
     private final TeamService teamService;
+    private final TeamMemberService teamMemberService;
+    private final MeetingService meetingService;
 
     @Operation(summary = "팀 생성", description = "새로운 팀을 생성합니다.")
     @PostMapping
-    public ResponseEntity<TeamResponseDto> createTeam(
+    public ResponseEntity<?> createTeam(
             @RequestBody @Valid TeamCreateRequestDto requestDto,
             @AuthenticationPrincipal User authenticatedUser) {
+        
+        if (authenticatedUser == null) {
+            log.error("Authentication failed - no authenticated user");
+            return ResponseEntity.status(   401)
+                    .body(Map.of("status", 401, "error", "로그인 정보가 없습니다."));
+        }
         
         log.info("Creating team with authenticated user: {} (userId: {})", 
                 authenticatedUser.getNickname(), authenticatedUser.getUserId());
         
-        TeamResponseDto response = teamService.createTeam(authenticatedUser.getUserId(), requestDto);
-        return ResponseEntity.ok(response);
+        try {
+            TeamResponseDto response = teamService.createTeam(authenticatedUser.getUserId(), requestDto);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            log.error("Error creating team: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
     }
 
     @Operation(summary = "팀 수정", description = "기존 팀 정보를 수정합니다. 팀장만 수정 가능하며, 팀장 변경도 가능합니다.")
@@ -47,10 +65,12 @@ public class TeamController {
             @RequestBody @Valid TeamUpdateRequestDto requestDto,
             @AuthenticationPrincipal User authenticatedUser) {
         
+        log.info("updateTeam called - teamId: {}, authenticatedUser: {}", teamId, authenticatedUser);
+        
         if (authenticatedUser == null) {
-            log.error("Authentication failed - no authenticated user");
+            log.error("Authentication failed - no authenticated user for teamId: {}", teamId);
             return ResponseEntity.status(401)
-                    .body(Map.of("error", "Authentication required", "message", "로그인이 필요합니다"));
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
         }
         
         log.info("Updating team {} with authenticated user: {} (userId: {})", 
@@ -62,54 +82,171 @@ public class TeamController {
         } catch (RuntimeException e) {
             log.error("Error updating team {}: {}", teamId, e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Update failed", "message", e.getMessage()));
+                    .body(Map.of("status", 400, "error", e.getMessage()));
         }
     }
 
     @Operation(summary = "팀 삭제", description = "팀을 삭제합니다.")
     @DeleteMapping("/{teamId}")
-    public ResponseEntity<Void> deleteTeam(
+    public ResponseEntity<?> deleteTeam(
             @PathVariable Long teamId,
             @AuthenticationPrincipal User authenticatedUser) {
         
         log.info("Deleting team {} with authenticated user: {} (userId: {})", 
                 teamId, authenticatedUser.getNickname(), authenticatedUser.getUserId());
         
-        teamService.deleteTeam(teamId, authenticatedUser.getUserId());
-        return ResponseEntity.ok().build();
+        try {
+            teamService.deleteTeam(teamId, authenticatedUser.getUserId());
+            return ResponseEntity.ok()
+                    .body(Map.of("status", 200, "message", "팀이 성공적으로 삭제되었습니다."));
+        } catch (RuntimeException e) {
+            log.error("팀 삭제 실패 - teamId: {}, userId: {}, error: {}", 
+                    teamId, authenticatedUser.getUserId(), e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
     }
 
-    @Operation(summary = "팀 목록 조회", description = "팀 목록을 페이지네이션으로 조회합니다.")
+    @Operation(summary = "팀 목록 조회", description = "팀 목록을 페이지네이션으로 조회합니다. 키워드, 검색 대상, 카테고리로 필터링 가능합니다.")
     @GetMapping
     public ResponseEntity<Page<TeamResponseDto>> getTeams(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) TeamSearchRequestDto.SearchTarget searchTarget,
             @RequestParam(required = false) TeamCategory category) {
+        
+        // 페이지네이션 파라미터 검증
+        if (page < 0) {
+            log.error("잘못된 페이지 번호 - page: {}", page);
+            return ResponseEntity.badRequest()
+                    .body(Page.empty(PageRequest.of(0, size)));
+        }
+        
+        if (size <= 0 || size > 100) {
+            log.error("잘못된 페이지 크기 - size: {}", size);
+            return ResponseEntity.badRequest()
+                    .body(Page.empty(PageRequest.of(page, 10)));
+        }
+        
+        log.info("팀 목록 조회 요청 - page: {}, size: {}, keyword: {}, searchTarget: {}, category: {}", 
+                page, size, keyword, searchTarget, category);
         
         Pageable pageable = PageRequest.of(page, size);
         Page<TeamResponseDto> teams;
         
-        if (category != null) {
+        // 검색 조건이 있는 경우
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            // 키워드 길이 검증
+            if (keyword.trim().length() > 100) {
+                log.error("키워드가 너무 깁니다 - keyword length: {}", keyword.trim().length());
+                return ResponseEntity.badRequest()
+                        .body(Page.empty(PageRequest.of(page, size)));
+            }
+            TeamSearchRequestDto searchRequest = new TeamSearchRequestDto();
+            searchRequest.setKeyword(keyword.trim());
+            searchRequest.setSearchTarget(searchTarget != null ? searchTarget : TeamSearchRequestDto.SearchTarget.ALL);
+            searchRequest.setCategory(category);
+            searchRequest.setPage(page);
+            searchRequest.setSize(size);
+            
+            teams = teamService.searchTeamsPublic(searchRequest, pageable);
+        } else if (category != null) {
+            // 카테고리만 있는 경우
             teams = teamService.getTeamsByCategory(category, pageable);
         } else {
+            // 기본 조회
             teams = teamService.getAllTeams(pageable);
         }
         
-        return ResponseEntity.ok(teams);
+        try {
+            log.info("팀 목록 조회 완료 - 총 팀 수: {}", teams.getTotalElements());
+            return ResponseEntity.ok(teams);
+        } catch (Exception e) {
+            log.error("팀 목록 조회 중 오류 발생 - error: {}", e.getMessage());
+            return ResponseEntity.status(500)
+                    .body(Page.empty(PageRequest.of(page, size)));
+        }
     }
 
     @Operation(summary = "팀 상세 조회", description = "특정 팀의 상세 정보를 조회합니다.")
     @GetMapping("/{teamId}")
-    public ResponseEntity<TeamResponseDto> getTeam(@PathVariable Long teamId) {
-        TeamResponseDto team = teamService.getTeamById(teamId);
-        return ResponseEntity.ok(team);
+    public ResponseEntity<?> getTeam(@PathVariable Long teamId) {
+        try {
+            TeamResponseDto team = teamService.getTeamById(teamId);
+            return ResponseEntity.ok(team);
+        } catch (RuntimeException e) {
+            log.error("팀 조회 실패 - teamId: {}, error: {}", teamId, e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
     }
 
-    @Operation(summary = "팀 검색", description = "키워드와 카테고리로 팀을 검색합니다.")
-    @GetMapping("/search")
-    public ResponseEntity<Page<TeamResponseDto>> searchTeams(@ModelAttribute TeamSearchRequestDto searchRequest) {
-        Pageable pageable = PageRequest.of(searchRequest.getPage(), searchRequest.getSize());
-        Page<TeamResponseDto> teams = teamService.searchTeamsPublic(searchRequest, pageable);
-        return ResponseEntity.ok(teams);
+    @Operation(summary = "팀 미팅 목록 조회", description = "특정 팀의 모든 미팅 목록을 조회합니다. 팀의 ACCEPTED 멤버만 조회 가능합니다.")
+    @GetMapping("/{teamId}/meetings")
+    public ResponseEntity<?> getTeamMeetings(
+            @PathVariable Long teamId,
+            @AuthenticationPrincipal User authenticatedUser) {
+        
+        if (authenticatedUser == null) {
+            log.error("Authentication failed - no authenticated user");
+            return ResponseEntity.status(401)
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
+        }
+
+        log.info("팀 미팅 목록 조회 요청. teamId: {}, userId: {}", teamId, authenticatedUser.getUserId());
+
+        try {
+            // 팀 존재 확인
+            teamService.getTeamById(teamId);
+            
+            // 팀 멤버 권한 확인
+            boolean isAcceptedMember = teamMemberService.isAcceptedTeamMember(teamId, authenticatedUser.getUserId());
+            
+            if (!isAcceptedMember) {
+                log.error("팀 멤버 권한이 없습니다 - teamId: {}, userId: {}", teamId, authenticatedUser.getUserId());
+                return ResponseEntity.status(403)
+                        .body(Map.of("status", 403, "error", "팀 멤버만 미팅 목록을 조회할 수 있습니다."));
+            }
+            
+            List<MeetingListResponse> meetings = meetingService.getMeetingsByTeam(teamId);
+            
+            log.info("팀 미팅 목록 조회 완료 - teamId: {}, userId: {}, 미팅 수: {}", 
+                    teamId, authenticatedUser.getUserId(), meetings.size());
+            return ResponseEntity.ok(meetings);
+        } catch (RuntimeException e) {
+            log.error("팀 미팅 목록 조회 실패 - teamId: {}, userId: {}, error: {}", 
+                    teamId, authenticatedUser.getUserId(), e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
+    }
+
+    @Operation(summary = "팀 탈퇴", description = "JWT 토큰을 통해 인증된 사용자가 해당 팀에서 탈퇴합니다.")
+    @DeleteMapping("/{teamId}/team-members")
+    public ResponseEntity<?> leaveTeam(
+            @PathVariable Long teamId,
+            @AuthenticationPrincipal User authenticatedUser) {
+
+        if (authenticatedUser == null) {
+            log.error("Authentication failed - no authenticated user");
+            return ResponseEntity.status(401)
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
+        }
+
+        log.info("팀 탈퇴 요청. teamId: {}, userId: {}", teamId, authenticatedUser.getUserId());
+
+        try {
+            teamMemberService.leaveTeam(teamId, authenticatedUser.getUserId());
+
+            log.info("팀 탈퇴 완료. teamId: {}, userId: {}", teamId, authenticatedUser.getUserId());
+            return ResponseEntity.ok()
+                    .body(Map.of("status", 200, "message", "팀에서 성공적으로 탈퇴했습니다."));
+        } catch (RuntimeException e) {
+            log.error("팀 탈퇴 실패. teamId: {}, userId: {}, error: {}",
+                    teamId, authenticatedUser.getUserId(), e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
     }
 } 

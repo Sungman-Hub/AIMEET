@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 @Slf4j
-@Service
+// @Service
 @RequiredArgsConstructor
 public class FileStorageService {
 

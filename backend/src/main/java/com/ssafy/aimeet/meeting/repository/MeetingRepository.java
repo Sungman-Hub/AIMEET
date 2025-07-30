@@ -10,4 +10,5 @@ import java.util.List;
 @Repository
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     List<Meeting> findByTeamOrderByStartTimeDesc(Team team);
+    List<Meeting> findByTeamOrderByStartTimeAsc(Team team);
 }

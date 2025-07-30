@@ -6,6 +6,7 @@ import com.ssafy.aimeet.team.dto.TeamMemberResponseDto;
 import com.ssafy.aimeet.team.dto.InviteLinkResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestListResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberPendingResponseDto;
+import com.ssafy.aimeet.team.dto.TeamMemberListResponseDto;
 import com.ssafy.aimeet.team.service.TeamMemberService;
 import com.ssafy.aimeet.user.domain.User;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,7 +40,7 @@ public class TeamMemberController {
         if (authenticatedUser == null) {
             log.error("Authentication failed - no authenticated user");
             return ResponseEntity.status(401)
-                    .body(Map.of("error", "Authentication required", "message", "로그인이 필요합니다"));
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
         }
 
         log.info("팀 가입 요청. teamId: {}, userId: {}", requestDto.getTeamId(), authenticatedUser.getUserId());
@@ -54,8 +55,16 @@ public class TeamMemberController {
         } catch (RuntimeException e) {
             log.error("팀 가입 요청 실패. teamId: {}, userId: {}, error: {}",
                     requestDto.getTeamId(), authenticatedUser.getUserId(), e.getMessage());
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Request failed", "message", e.getMessage()));
+            
+            // 정원 초과 메시지인지 확인
+            String errorMessage = e.getMessage();
+            if (errorMessage.contains("팀 정원이 가득 찼습니다")) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("status", 400, "error", errorMessage));
+            } else {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("status", 400, "error", errorMessage));
+            }
         }
     }
 
@@ -68,7 +77,7 @@ public class TeamMemberController {
         if (authenticatedUser == null) {
             log.error("Authentication failed - no authenticated user");
             return ResponseEntity.status(401)
-                    .body(Map.of("error", "Authentication required", "message", "로그인이 필요합니다"));
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
         }
 
         log.info("팀 가입 요청 수락. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
@@ -77,12 +86,21 @@ public class TeamMemberController {
             teamMemberService.acceptTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
 
             log.info("팀 가입 요청 수락 완료. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
-            return ResponseEntity.noContent().build();
+            return ResponseEntity.ok()
+                    .body(Map.of("status", 200, "message", "팀 가입 요청이 성공적으로 수락되었습니다."));
         } catch (RuntimeException e) {
             log.error("팀 가입 요청 수락 실패. teamMemberId: {}, userId: {}, error: {}",
                     teamMemberId, authenticatedUser.getUserId(), e.getMessage());
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Accept failed", "message", e.getMessage()));
+            
+            // 정원 초과 메시지인지 확인
+            String errorMessage = e.getMessage();
+            if (errorMessage.contains("팀 정원이 가득 찼습니다")) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("status", 400, "error", errorMessage));
+            } else {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("status", 400, "error", errorMessage));
+            }
         }
     }
 
@@ -95,7 +113,7 @@ public class TeamMemberController {
         if (authenticatedUser == null) {
             log.error("Authentication failed - no authenticated user");
             return ResponseEntity.status(401)
-                    .body(Map.of("error", "Authentication required", "message", "로그인이 필요합니다"));
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
         }
 
         log.info("팀 가입 요청 목록 조회. teamId: {}, userId: {}", teamId, authenticatedUser.getUserId());
@@ -110,7 +128,7 @@ public class TeamMemberController {
             log.error("팀 가입 요청 목록 조회 실패. teamId: {}, userId: {}, error: {}",
                     teamId, authenticatedUser.getUserId(), e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Request failed", "message", e.getMessage()));
+                    .body(Map.of("status", 400, "error", e.getMessage()));
         }
     }
 
@@ -123,21 +141,52 @@ public class TeamMemberController {
         if (authenticatedUser == null) {
             log.error("Authentication failed - no authenticated user");
             return ResponseEntity.status(401)
-                    .body(Map.of("error", "Authentication required", "message", "로그인이 필요합니다"));
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
         }
 
         log.info("팀 멤버 삭제 요청. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
 
         try {
-            teamMemberService.deleteTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
+            String status = teamMemberService.deleteTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
 
-            log.info("팀 멤버 삭제 완료. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
-            return ResponseEntity.noContent().build();
+            log.info("팀 멤버 삭제 완료. teamMemberId: {}, userId: {}, status: {}", teamMemberId, authenticatedUser.getUserId(), status);
+            
+            // 상태에 따라 다른 메시지 반환
+            String message;
+            if ("PENDING".equals(status)) {
+                message = "팀 요청 거절";
+            } else if ("ACCEPTED".equals(status)) {
+                message = "팀 강퇴 완료";
+            } else {
+                message = "팀 멤버 삭제 완료";
+            }
+            
+            return ResponseEntity.ok()
+                    .body(Map.of("status", 200, "message", message));
         } catch (RuntimeException e) {
             log.error("팀 멤버 삭제 실패. teamMemberId: {}, userId: {}, error: {}",
                     teamMemberId, authenticatedUser.getUserId(), e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Delete failed", "message", e.getMessage()));
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
+    }
+
+
+
+    @Operation(summary = "팀 멤버 목록 조회", description = "특정 팀의 멤버 목록을 조회합니다. (인증 불필요)")
+    @GetMapping("/{teamId}")
+    public ResponseEntity<?> getTeamMembers(@PathVariable Long teamId) {
+        log.info("팀 멤버 목록 조회 요청. teamId: {}", teamId);
+
+        try {
+            List<TeamMemberListResponseDto> members = teamMemberService.getTeamMembers(teamId);
+            
+            log.info("팀 멤버 목록 조회 완료. teamId: {}, count: {}", teamId, members.size());
+            return ResponseEntity.ok(members);
+        } catch (RuntimeException e) {
+            log.error("팀 멤버 목록 조회 실패. teamId: {}, error: {}", teamId, e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
         }
     }
 
