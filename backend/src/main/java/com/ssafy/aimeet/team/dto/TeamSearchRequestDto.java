@@ -14,6 +14,6 @@ public class TeamSearchRequestDto {
     private int size = 10;
 
     public enum SearchTarget {
-        TITLE, DESCRIPTION, ALL
+        TEAM_NAME, DESCRIPTION, ALL
     }
 } 
