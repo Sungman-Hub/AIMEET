@@ -93,4 +93,16 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
      */
     @Query("SELECT tm FROM TeamMember tm JOIN FETCH tm.team WHERE tm.user = :user AND tm.status = :status")
     List<TeamMember> findByUserAndStatusWithTeam(@Param("user") User user, @Param("status") MemberStatus status);
+
+    /**
+     * 팀의 모든 멤버 삭제 (PENDING, ACCEPTED 모든 상태)
+     */
+    @Query("DELETE FROM TeamMember tm WHERE tm.team = :team")
+    int deleteByTeam(@Param("team") Team team);
+
+    /**
+     * 팀의 총 멤버 수 조회 (수락된 멤버 + 대기 중인 요청)
+     */
+    @Query("SELECT COUNT(tm) FROM TeamMember tm WHERE tm.team = :team")
+    long countTotalMembersByTeam(@Param("team") Team team);
 }

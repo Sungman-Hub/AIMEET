@@ -17,7 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.*;
 
 @Slf4j
-@Service
+// @Service
 @RequiredArgsConstructor
 public class FileService {
 
