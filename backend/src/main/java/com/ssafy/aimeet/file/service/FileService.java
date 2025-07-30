@@ -5,6 +5,7 @@ import com.ssafy.aimeet.file.dto.FileResponse;
 import com.ssafy.aimeet.file.repository.FileRepository;
 import com.ssafy.aimeet.meeting.domain.Meeting;
 import com.ssafy.aimeet.meeting.repository.MeetingRepository;
+import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,13 +24,14 @@ public class FileService {
     private final FileRepository fileRepository;
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
+    private final TeamMemberRepository teamMemberRepository;
 
     private final FileStorageService fileStorageService;
 
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "pdf", "docx", "pptx", "xlsx", "zip", "txt", "csv", "mp4", "mp3");
     // 파일 크기 5MB 제한
-    private final long MAX_FILE_SIZE = 5 * 1024 * 1024;
+    private final long MAX_FILE_SIZE = 15 * 1024 * 1024;
 
     @Transactional
     public Optional<MeetingFile> uploadFile(Long meetingId, Long uploaderId, MultipartFile file) {
@@ -43,22 +45,31 @@ public class FileService {
             return Optional.empty();
         }
 
-        Optional<String> filePathOpt = fileStorageService.save(file, meetingId, uploaderId);
-        if (filePathOpt.isEmpty()) {
-            return Optional.empty();
-        }
-        String filePath = filePathOpt.get();
-
         Optional<User> uploaderOpt = userRepository.findById(uploaderId);
         Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
+
         if (uploaderOpt.isEmpty() || meetingOpt.isEmpty())
             return Optional.empty();
+
+        User uploader = uploaderOpt.get();
+        Meeting meeting = meetingOpt.get();
+
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(meeting.getTeam(), uploader)) {
+            log.warn("파일 업로드 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", uploaderId, meeting.getTeam().getTeamId());
+            return Optional.empty();
+        }
+
+        Optional<String> filePathOpt = fileStorageService.save(file, meetingId, uploaderId);
+        if (filePathOpt.isEmpty()) { // 파일 저장 실패
+            throw new IllegalStateException("파일 저장 실패");
+        }
 
         MeetingFile meetingFile = MeetingFile.builder()
                 .user(uploaderOpt.get())
                 .meeting(meetingOpt.get())
                 .fileName(file.getOriginalFilename())
-                .filePath(filePath)
+                .filePath(filePathOpt.get())
                 .build();
 
         fileRepository.save(meetingFile);
@@ -66,9 +77,25 @@ public class FileService {
     }
 
     @Transactional
-    public List<MeetingFile> uploadFiles(Long meetingId, Long uploaderId, List<MultipartFile> files) {
-        List<MeetingFile> result = new ArrayList<>();
+    public List<MeetingFile> uploadFiles(Long meetingId, User user, List<MultipartFile> files) {
+        Long uploaderId = user.getUserId();
+        Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
 
+        if (meetingOpt.isEmpty()) {
+            log.warn("파일 업로드 실패 - 미팅 없음. 미팅 ID: {}", meetingId);
+            return List.of();
+        }
+
+        Meeting meeting = meetingOpt.get();
+
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(meeting.getTeam(), user)) {
+            log.warn("파일 업로드 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", uploaderId, meeting.getTeam().getTeamId());
+            return List.of(); // 또는 throw new AccessDeniedException(...)
+        }
+
+        // 모든 파일 순회 업로드
+        List<MeetingFile> result = new ArrayList<>();
         for (MultipartFile file : files) {
             uploadFile(meetingId, uploaderId, file)
                     .ifPresent(result::add);
@@ -78,16 +105,19 @@ public class FileService {
     }
 
     @Transactional(readOnly = true)
-    public List<FileResponse> getFilesByMeetingId(Long meetingId) {
+    public List<FileResponse> getFilesByMeetingId(Long meetingId, User user) {
         Meeting meeting = meetingRepository.findById(meetingId).orElseThrow();
-        List<MeetingFile> meetingFiles = fileRepository.findByMeeting(meeting);
-        List<FileResponse> responses = new ArrayList<>();
 
-        for (MeetingFile file : meetingFiles) {
-            responses.add(FileResponse.from(file));
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(meeting.getTeam(), user)) {
+            log.warn("파일 목록 조회 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), meeting.getTeam().getTeamId());
+            return List.of();
         }
 
-        return responses;
+        List<MeetingFile> meetingFiles = fileRepository.findByMeeting(meeting);
+        return meetingFiles.stream()
+                .map(FileResponse::from)
+                .toList();
     }
 
     @Transactional

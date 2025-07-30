@@ -89,29 +89,45 @@ public class MeetingService {
 
     // 미팅 정보 상세 조회
     @Transactional(readOnly = true)
-    public Optional<MeetingResponse> getMeeting(Long meetingId) {
-        // 미팅을 찾을 수 없을 시 null 반환
-        return meetingRepository.findById(meetingId)
-                .map(this::toResponse);
-    }
-
-    // 미팅 정보 목록 조회
-    @Transactional(readOnly = true)
-    public List<MeetingListResponse> getMeetingsByTeam(Long teamId) {
-        Team team = teamRepository.findById(teamId).orElseThrow();
-        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeAsc(team); // startTime 기준 오름차순 정렬
-        List<MeetingListResponse> responseList = new ArrayList<>();
-
-        for (Meeting meeting : meetings) {
-            responseList.add(toListResponse(meeting));
+    public Optional<MeetingResponse> getMeeting(Long meetingId, User user) {
+        // 1. 미팅 조회
+        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
+        if (optionalMeeting.isEmpty()) {
+            return Optional.empty(); // 미팅이 존재하지 않음
         }
 
-        return responseList;
+        Meeting meeting = optionalMeeting.get();
+        Team team = meeting.getTeam();
+
+        // 2. 미팅 조회는 수락된 팀원만 가능
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("미팅 조회 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
+
+        // 3. 정상 조회
+        return Optional.of(toResponse(meeting));
+    }
+
+    // 미팅 정보 목록 조회 (시작 시간 기준 정렬된 목록)
+    @Transactional(readOnly = true)
+    public List<MeetingListResponse> getMeetingsByTeam(Long teamId, User user) {
+        Team team = teamRepository.findById(teamId).orElseThrow();
+
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("미팅 목록 조회 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return List.of();
+        }
+
+        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeDesc(team); // startTime 기준 정렬
+        return meetings.stream()
+                .map(this::toListResponse)
+                .toList();
     }
 
     // 미팅 종료
     @Transactional
-    public Optional<MeetingResponse> endMeeting(Long meetingId) {
+    public Optional<MeetingResponse> endMeeting(Long meetingId, User user) {
         Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
         // 미팅을 찾을 수 없을 시
         if (optionalMeeting.isEmpty()) {
@@ -120,6 +136,14 @@ public class MeetingService {
         }
 
         Meeting meeting = optionalMeeting.get();
+        Team team = meeting.getTeam();
+
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("회의 종료 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
+
         meeting.updateEndTime(Instant.now()); // UTC 기준
 
         // TODO: 출석 로그 계산해서 출석 테이블에 insert
@@ -130,7 +154,7 @@ public class MeetingService {
 
     // 미팅 요약
     @Transactional
-    public Optional<MeetingResponse> summarizeMeeting(Long meetingId) {
+    public Optional<MeetingResponse> summarizeMeeting(Long meetingId, User user) {
         Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
         // 미팅을 찾을 수 없을 시
         if (optionalMeeting.isEmpty()) {
@@ -139,6 +163,14 @@ public class MeetingService {
         }
 
         Meeting meeting = optionalMeeting.get();
+        Team team = meeting.getTeam();
+
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("회의 요약 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
+
         // TODO: STT 결과 통합 / 요약요청
 
         // 요약 저장 
