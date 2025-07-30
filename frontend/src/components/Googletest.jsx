@@ -8,7 +8,12 @@ const Google = ({ onClose }) => {
   /* ① 모달 열림 여부를 관리할 state */
   const [openRegisterModal, setOpenRegisterModal] = useState(false);
   const navigate = useNavigate();
-  const {login}= useAuth();
+  const { login } = useAuth();
+
+  const handleRegisterModalClose = () => {
+    setOpenRegisterModal(false);
+    onClose?.();
+  };
 
   useEffect(() => {
 
@@ -34,10 +39,6 @@ const Google = ({ onClose }) => {
           text: "signin_with",
           logo_alignment: "center",
           width,
-
-          click_listener: () => {
-            onClose?.();
-          },
         });
       }
     };
@@ -65,8 +66,9 @@ const Google = ({ onClose }) => {
           // ③ 가입 추가 정보가 필요하므로 모달 오픈
           setOpenRegisterModal(true);
         } else {
-          login(data.accessToken,data.user.userid)
-          // navigate("/");
+          login(data.accessToken, data.user.userid);
+          onClose?.();
+          navigate("/");
         }
       })
       .catch((err) => console.error("로그인 통신 오류:", err));
@@ -81,7 +83,7 @@ const Google = ({ onClose }) => {
       {openRegisterModal && (
         <RegisterStepModal
           isOpen={openRegisterModal}
-          onClose={() => setOpenRegisterModal(false)}
+          onClose={handleRegisterModalClose}
         />
       )}
     </div>

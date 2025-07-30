@@ -5,11 +5,15 @@ import TextField from "@/components/TextField";
 import Select from "@/components/Select";
 import { Button } from "@/components/Button";
 import Logo from "@/assets/icon/logo_purple.svg";
+import { useAuth } from "../contexts/AuthContext";
 import axios from "@/apis/axiosInstance";
+import { useNavigate } from "react-router-dom";
 
 const RegisterModal = ({ isOpen, onClose }) => {
     const [step, setStep] = useState(1);
     const [error, setError] = useState("");
+    const { login } = useAuth();
+    const navigate = useNavigate();
     const [nickStatus, setNickStatus] = useState(null);
     const [loading, setLoading] = useState(false);        // 닉네임 중복 확인 로딩
     const [submitting, setSubmitting] = useState(false);  // 최종 회원가입 로딩
@@ -117,7 +121,6 @@ const RegisterModal = ({ isOpen, onClose }) => {
                 gender: form.gender,
                 birth,
             });
-            // ⭐ 반드시 키 이름을 'user' 로
             fd.append("user", new Blob([userJson], { type: "application/json" }));
 
             if (form.profileImage) fd.append("profileImage", form.profileImage);
@@ -130,8 +133,8 @@ const RegisterModal = ({ isOpen, onClose }) => {
 
             console.log("회원가입 완료:", res.data);
             // TODO: accessToken 저장, 페이지 이동 등 원하는 후처리
-            login(data.accessToken, data.user.userid);
-            // navigate("/");
+            login(res.data.accessToken, res.data.user.userid);
+            navigate("/");
 
             // 성공 후 모달 닫기
             onClose?.();
