@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
 const TeamList = function ({
-  key = "",
+  teamId = "",
   teamImage = "",
   teamName = "",
   teamTag = "",
@@ -13,7 +13,7 @@ const TeamList = function ({
 }) {
   const navigate = useNavigate();
   const goTeamDetail = function () {
-    navigate(`/teams/${key}/detail`);
+    navigate(`/teams/${teamId}/detail`);
   };
 
   return (

@@ -21,7 +21,7 @@ const MyPage = function () {
     // User 정보 요청
     axios({
       method: "GET",
-      url: `users/${userId}`,
+      url: `/users/${userId}`,
     })
       .then((res) => {
         console.log("사용자 정보 : ", res.data);
@@ -82,7 +82,7 @@ const MyPage = function () {
         </div>
         {userTeam.map((team) => (
           <TeamList
-            key={team.teamId}
+            teamId={team.teamId}
             teamImage={team.profileImage}
             teamNAme={team.name}
             teamTag={team.category}
