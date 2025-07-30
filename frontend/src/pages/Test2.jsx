@@ -1,47 +1,19 @@
 import TeamList from "../components/TeamList";
-import axios from "axios";
-
-// Mount될 때 사용자 정보와 사용자의 팀 목록을 가져오기 위한 요청을 보낼 useEffect 함수 import
-// 서버로부터 받아온 데이터를 저장할 useState 함수 선언
-import { useState, useEffect } from "react";
+import { Button } from "../components/Button";
 
 const Test2 = function () {
-  const [userData, setUserData] = useState(null);
-  const [userTeam, setUserTeam] = useState(null);
+  const userData = {
+    birth: "1999-07-13",
+  };
+  const currentYear = new Date().getFullYear();
 
-  useEffect(() => {
-    const userId = localStorage.getItem("userId");
-
-    // User 정보 요청
-    axios({
-      method: "GET",
-      url: `users/${userId}`,
-    })
-      .then((res) => {
-        console.log("사용자 정보 : ", res.data);
-        setUserData(res.data);
-      })
-      .catch((err) => {
-        console.error("에러 발생 : ", err);
-      });
-
-    // User의 Team 정보 요청
-    axios({
-      method: "GET",
-      url: `/users/${userId}/teams`,
-    })
-      .then((res) => {
-        console.log("팀 정보 : ", res.data);
-        setUserTeam(res.data);
-      })
-      .catch((err) => {
-        console.error("에러 발생", err);
-      });
-  }, []);
+  const changeUserData = function () {
+    console.log("회원정보 수정");
+  };
 
   return (
     <div className="flex justify-center gap-[80px] mt-[50px]">
-      <div className="flex justify-center border-2 border-teamColor bg-white rounded-3xl w-[200px] h-[400px] shadow-xl">
+      <div className="flex justify-center border-2 border-teamColor bg-white rounded-3xl w-[225px] h-[440px] shadow-xl">
         <div className="">
           <img
             src="https://encrypted-tbn2.gstatic.com/images?q=tbn:ANd9GcRYWqi1MHeelUAeLAUISk-BlFhawx70r8e2oe0Od75Q74W8neh0vrI-IMEbxMoWoIwWFSGXr6PGHJaS3UA-yja18xskrz2DZxYn7xrghPwcfw"
@@ -54,13 +26,20 @@ const Test2 = function () {
             <p> email990@naver.com</p>
             <p> OO년 가입</p>
             <p> 남성</p>
-            <p> 27세</p>
+            <p> {currentYear - userData.birth.slice(0, 4) + 1}세</p>
+            <Button
+              variant="lavender"
+              onClick={changeUserData}
+              className="text-md"
+            >
+              회원 정보 수정
+            </Button>
           </div>
         </div>
       </div>
-      <div className="border-2 border-teamColor bg-white rounded-3xl w-[800px] h-[670px] flex flex-col items-center shadow-xl">
-        <div className="border-2 border-teamColor bg-white rounded-full w-[300px] h-[40px] shadow-lg mt-8 mb-4">
-          <p className="font-black text-xl text-center">내팀</p>
+      <div className="border-2 border-teamColor bg-white rounded-3xl w-[850px] h-[800px] flex flex-col items-center shadow-xl">
+        <div className="flex items-center justify-center border-2 border-teamColor bg-white rounded-full w-[250px] h-[40px] shadow-lg mt-8 mb-4">
+          <p className="font-black text-xl">내팀</p>
         </div>
         <TeamList
           teamImage="https://encrypted-tbn2.gstatic.com/images?q=tbn:ANd9GcRYWqi1MHeelUAeLAUISk-BlFhawx70r8e2oe0Od75Q74W8neh0vrI-IMEbxMoWoIwWFSGXr6PGHJaS3UA-yja18xskrz2DZxYn7xrghPwcfw"
