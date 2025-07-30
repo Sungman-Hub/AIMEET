@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.user.service;
 
 import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.file.service.FileStorageService;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
@@ -12,6 +13,7 @@ import com.ssafy.aimeet.user.dto.UserSignupRequest;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import com.ssafy.aimeet.user.dto.UserUpdateRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,13 +21,20 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
     private final UserRepository userRepository;
     private final TeamMemberRepository teamMemberRepository;
+
+    private final FileStorageService fileStorageService;
+
+    // 파일 업로드 확장자 제한
+    private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
 
     @Transactional(readOnly = true)
     public Optional<User> findUserByProviderId(String providerId) {
@@ -62,19 +71,35 @@ public class UserService {
 
     public User createSocialUser(UserSignupRequest dto, MultipartFile profileImage) {
 
-        if (!userRepository.existsByEmail(dto.getEmail())) { // 이메일 중복 검사
-            // 예외 처리 어떻게 할지?
-        } else if (!userRepository.existsByNickname(dto.getNickname())) { // 닉네임 중복 검사
-            // 예외 처리 어떻게 할지?
+        // 이메일 중복 검사
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            log.info("이미 존재하는 이메일: {}", dto.getEmail());
+            return null;
         }
 
+        // 닉네임 중복 검사
+        if (userRepository.existsByNickname(dto.getNickname())) {
+            log.info("이미 존재하는 닉네임: {}", dto.getNickname());
+            return null;
+        }
 
+        String imagePath = "/images/default_profile.png"; // 기본 경로
 
-        String imagePath = null;
-//        if (profileImage != null && !profileImage.isEmpty()) {
-//            // 파일 저장 처리 (예: 로컬 또는 S3 업로드)
-//            imagePath = fileService.saveProfileImage(profileImage); // 구현 필요
-//        }
+        // 프로필 이미지 저장
+        if (profileImage != null && !profileImage.isEmpty()) {
+            if (!isAllowedExtension(profileImage)) {
+                log.warn("허용되지 않은 확장자: {}", profileImage.getOriginalFilename());
+                return null;
+            }
+
+            Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
+            if (savedPath.isPresent()) {
+                imagePath = savedPath.get(); // 예: "/uploads/profile/profile_UUID.jpg"
+            } else {
+                log.error("프로필 이미지 저장 실패");
+                return null;
+            }
+        }
 
         User user = User.builder()
                 .providerId(dto.getProviderId())
@@ -101,6 +126,15 @@ public class UserService {
                             })
                             .toList();
                 });
+    }
+
+    // 파일 확장자 검토 함수
+    public boolean isAllowedExtension(MultipartFile file) {
+        String fileName = file.getOriginalFilename();
+        if (fileName == null || !fileName.contains(".")) return false;
+
+        String ext = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
+        return ALLOWED_EXTENSIONS.contains(ext);
     }
 
 }

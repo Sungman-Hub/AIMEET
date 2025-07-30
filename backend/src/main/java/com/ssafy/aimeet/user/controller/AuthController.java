@@ -38,7 +38,7 @@ public class AuthController {
     }
 
     @PostMapping(value = "/signup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<LoginResponse> signup(
+    public ResponseEntity<?> signup(
             @RequestPart("user") String userJson,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImage
     ) {
@@ -57,6 +57,10 @@ public class AuthController {
         }
 
         User user = userService.createSocialUser(request, profileImage);
+
+        if (user == null) {
+            return ResponseEntity.badRequest().body("회원가입 실패: 중복 또는 저장 오류");
+        }
 
         String accessToken = jwtProvider.generateAccessToken(user);
         String refreshToken = jwtProvider.generateRefreshToken(user);

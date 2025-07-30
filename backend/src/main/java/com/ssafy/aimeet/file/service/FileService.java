@@ -43,7 +43,7 @@ public class FileService {
             return Optional.empty();
         }
 
-        Optional<String> filePathOpt = fileStorageService.save(file, meetingId, uploaderId);
+        Optional<String> filePathOpt = fileStorageService.saveMeetingFile(file, meetingId);
         if (filePathOpt.isEmpty()) {
             return Optional.empty();
         }
