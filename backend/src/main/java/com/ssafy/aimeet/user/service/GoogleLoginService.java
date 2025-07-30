@@ -9,6 +9,8 @@ import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.GoogleLoginRequest;
 import com.ssafy.aimeet.user.dto.LoginResponse;
 import com.ssafy.aimeet.user.dto.UserDto;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 
@@ -24,7 +26,7 @@ public class GoogleLoginService {
     // 프론트 엔드에서도 동일한 CLIENT_ID로 사용해야함!!!
 //    private static final String CLIENT_ID = "407408718192.apps.googleusercontent.com";  // Google OAuth Playground용
 
-    public LoginResponse login(GoogleLoginRequest request) {
+    public ResponseEntity<?> login(GoogleLoginRequest request) {
         try {
             // 1. Google에서 제공하는 객체 생성
             GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
@@ -38,48 +40,56 @@ public class GoogleLoginService {
             GoogleIdToken idToken = verifier.verify(request.getIdToken());
 //            System.out.println("받은 idToken = " + request.getIdToken());
 
-            if (idToken != null) {
-                GoogleIdToken.Payload payload = idToken.getPayload();
+            if (idToken == null) {
+                // 401 Unauthorized
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body("유효하지 않은 토큰입니다.");
+            }
 
-                // 3. 사용자 정보 추출
-                String email = payload.getEmail();
-                String providerId = payload.getSubject(); // 고유 식별자
+            GoogleIdToken.Payload payload = idToken.getPayload();
+
+            // 3. 사용자 정보 추출
+            String email = payload.getEmail();
+            String providerId = payload.getSubject(); // 고유 식별자
 //                String name = (String) payload.get("name");
 //                String pictureUrl = (String) payload.get("picture");
 //                boolean emailVerified = Boolean.TRUE.equals(payload.getEmailVerified());
 
-                Optional<User> optionalUser = userService.findUserByProviderId(providerId);
+            Optional<User> optionalUser = userService.findUserByProviderId(providerId);
 
-                if (optionalUser.isEmpty()) { // 회원가입이 되어 있지 않은 경우
-                    return LoginResponse.builder()
-                            .accessToken(null)
-                            .refreshToken(null)
-                            .user(null)
-                            .needRegister(true)
-                            .providerId(providerId)
-                            .email(email)
-                            .build();
-                }
-
-                // 4. 사용자 DB 조회 or 생성 로직 (UserService에서)
-                User user = optionalUser.get();
-                String accessToken = jwtProvider.generateAccessToken(user);
-                String refreshToken = jwtProvider.generateRefreshToken(user);
-
-                return LoginResponse.builder()
-                        .accessToken(accessToken)
-                        .refreshToken(refreshToken)
-                        .user(UserDto.from(user))
-                        .needRegister(false)
-                        .providerId(null) // 이미 가입된 사용자는 providerId를 다시 줄 필요 없음
-                        .email(null)
+            if (optionalUser.isEmpty()) { // 회원가입이 되어 있지 않은 경우
+                LoginResponse response = LoginResponse.builder()
+                        .accessToken(null)
+                        .refreshToken(null)
+                        .user(null)
+                        .needRegister(true)
+                        .providerId(providerId)
+                        .email(email)
                         .build();
-            } else {
-                throw new RuntimeException("Invalid ID token");
+
+                return ResponseEntity.ok(response);
             }
 
+            // 4. 사용자 DB 조회 or 생성 로직 (UserService에서)
+            User user = optionalUser.get();
+            String accessToken = jwtProvider.generateAccessToken(user);
+            String refreshToken = jwtProvider.generateRefreshToken(user);
+
+            LoginResponse response = LoginResponse.builder()
+                    .accessToken(accessToken)
+                    .refreshToken(refreshToken)
+                    .user(UserDto.from(user))
+                    .needRegister(false)
+                    .providerId(null) // 이미 가입된 사용자는 providerId를 다시 줄 필요 없음
+                    .email(null)
+                    .build();
+
+            return ResponseEntity.ok(response);
+
+
         } catch (Exception e) {
-            throw new RuntimeException("Google 인증 실패: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Google 인증 실패: " + e.getMessage());
         }
     }
 }

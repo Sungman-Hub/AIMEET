@@ -33,21 +33,26 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public UserDto getUserById(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
-        return UserDto.from(user);
+    public Optional<UserDto> getUserById(Long userId) {
+        return userRepository.findById(userId)
+                .map(UserDto::from);
     }
 
     @Transactional
-    public UserDto updateUser(Long userId, UserUpdateRequest request) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
-        user.setNickname(request.getNickname());
-        user.setDel(request.isDel());
-        user.setUpdatedAt(java.time.Instant.now());
+    public Optional<UserDto> updateUser(Long userId, UserUpdateRequest request) {
+        Optional<User> optionalUser = userRepository.findById(userId);
 
-        return UserDto.from(user);
+        if (optionalUser.isPresent()) {
+            User user = optionalUser.get();
+            user.setNickname(request.getNickname());
+            user.setDel(request.isDel());
+            user.setUpdatedAt(java.time.Instant.now());
+
+            UserDto dto = UserDto.from(user);
+            return Optional.of(dto);
+        } else {
+            return Optional.empty();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +61,15 @@ public class UserService {
     }
 
     public User createSocialUser(UserSignupRequest dto, MultipartFile profileImage) {
+
+        if (!userRepository.existsByEmail(dto.getEmail())) { // 이메일 중복 검사
+            // 예외 처리 어떻게 할지?
+        } else if (!userRepository.existsByNickname(dto.getNickname())) { // 닉네임 중복 검사
+            // 예외 처리 어떻게 할지?
+        }
+
+
+
         String imagePath = null;
 //        if (profileImage != null && !profileImage.isEmpty()) {
 //            // 파일 저장 처리 (예: 로컬 또는 S3 업로드)
@@ -75,17 +89,18 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<TeamResponseDto> getUserTeams(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
-        List<TeamMember> memberships = teamMemberRepository.findByUserAndStatus(user, MemberStatus.ACCEPTED);
-        return memberships.stream()
-                .map(tm -> {
-                    Team team = tm.getTeam();
-                    int currentMembers = teamMemberRepository.countAcceptedMembersByTeam(team);
-                    return TeamResponseDto.from(team, currentMembers);
-                })
-                .toList();
+    public Optional<List<TeamResponseDto>> getUserTeams(Long userId) {
+        return userRepository.findById(userId)
+                .map(user -> {
+                    List<TeamMember> memberships = teamMemberRepository.findByUserAndStatus(user, MemberStatus.ACCEPTED);
+                    return memberships.stream()
+                            .map(tm -> {
+                                Team team = tm.getTeam();
+                                int currentMembers = teamMemberRepository.countAcceptedMembersByTeam(team);
+                                return TeamResponseDto.from(team, currentMembers);
+                            })
+                            .toList();
+                });
     }
 
 }
