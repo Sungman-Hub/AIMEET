@@ -18,7 +18,7 @@ import com.ssafy.aimeet.team.domain.Team;
 import java.util.*;
 
 @Slf4j
-@Service
+// @Service
 @RequiredArgsConstructor
 public class FileService {
 
