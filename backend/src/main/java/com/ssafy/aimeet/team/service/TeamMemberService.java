@@ -38,14 +38,25 @@ public class TeamMemberService {
      */
     @Transactional
     public TeamMemberResponseDto requestJoinTeam(Long userId, TeamMemberRequestDto requestDto) {
+        // 사용자 존재 확인
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
+        // 팀 존재 확인
         Team team = teamRepository.findById(requestDto.getTeamId())
                 .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
+        
 
-        // 팀 잠금 상태 확인
-        if (team.getLocked() || team.getAdminLocked()) {
+
+        // 1. 팀장이 요청을 받지 않는 상태 확인 (adminLocked 우선 확인)
+        if (team.getAdminLocked()) {
+            log.error("팀장이 요청을 받지 않는 상태입니다 - teamId: {}, adminLocked: {}", team.getTeamId(), team.getAdminLocked());
+            throw new RuntimeException("팀장이 현재 요청을 받지 않는 상태입니다.");
+        }
+        
+        // 2. 팀 잠금 상태 확인 (adminLocked가 false일 때만 확인)
+        if (team.getLocked()) {
+            log.error("팀이 잠겨있어 가입할 수 없습니다 - teamId: {}, locked: {}", team.getTeamId(), team.getLocked());
             throw new RuntimeException("팀이 잠겨있어 가입할 수 없습니다.");
         }
 
@@ -53,16 +64,21 @@ public class TeamMemberService {
         Optional<TeamMember> existingMember = teamMemberRepository.findByTeamAndUser(team, user);
         if (existingMember.isPresent()) {
             if (existingMember.get().getStatus() == MemberStatus.ACCEPTED) {
-                throw new RuntimeException("이미 팀의 멤버입니다.");
+                throw new RuntimeException("이미 팀의 멤버입니다. 중복 가입 요청이 불가능합니다.");
             } else {
-                throw new RuntimeException("이미 가입 요청이 존재합니다.");
+                throw new RuntimeException("이미 가입 요청이 존재합니다. 대기 중인 요청을 확인해주세요.");
             }
         }
 
-        // 팀 정원 확인
-        long currentMemberCount = teamMemberRepository.countAcceptedMembersByTeam(team);
-        if (currentMemberCount >= team.getMaxMembers()) {
-            throw new RuntimeException("팀 정원이 가득 찼습니다.");
+        // 3. 팀 정원 확인 (currentMember < maxMember)
+        long currentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
+        
+        log.info("팀 정원 확인 - teamId: {}, maxMembers: {}, currentAccepted: {}", 
+                team.getTeamId(), team.getMaxMembers(), currentAcceptedCount);
+        
+        if (currentAcceptedCount >= team.getMaxMembers()) {
+            String message = String.format("팀 정원이 가득 찼습니다. (최대: %d명, 현재: %d명)", team.getMaxMembers(), currentAcceptedCount);
+            throw new RuntimeException(message);
         }
 
         // 팀 멤버 요청 생성
@@ -73,7 +89,8 @@ public class TeamMemberService {
                 .build();
         TeamMember savedTeamMember = teamMemberRepository.save(teamMember);
 
-        log.info("팀 가입 요청 완료. 팀 ID: {}, 사용자 ID: {}", requestDto.getTeamId(), userId);
+        log.info("팀 가입 요청 완료. 팀 ID: {}, 사용자 ID: {}, 현재 수락된 멤버 수: {}", 
+                requestDto.getTeamId(), userId, currentAcceptedCount);
 
         return TeamMemberResponseDto.from(savedTeamMember);
     }
@@ -150,10 +167,12 @@ public class TeamMemberService {
     }
 
     /**
-     * 팀 탈퇴
+     * 팀 탈퇴 (사용자 본인이 탈퇴)
      */
     @Transactional
     public void leaveTeam(Long teamId, Long userId) {
+        log.info("팀 탈퇴 요청. teamId: {}, userId: {}", teamId, userId);
+        
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
 
@@ -162,15 +181,39 @@ public class TeamMemberService {
 
         // 팀장은 탈퇴할 수 없음
         if (team.getLeader().getUserId().equals(userId)) {
+            log.error("팀장은 탈퇴할 수 없습니다 - teamId: {}, userId: {}", teamId, userId);
             throw new RuntimeException("팀장은 탈퇴할 수 없습니다. 팀장을 위임하거나 팀을 삭제해주세요.");
         }
 
+        // 팀 멤버 조회 및 ACCEPTED 상태 확인
         TeamMember teamMember = teamMemberRepository.findByTeamAndUser(team, user)
-                .orElseThrow(() -> new RuntimeException("팀 멤버를 찾을 수 없습니다."));
+                .orElseThrow(() -> {
+                    log.error("팀 멤버를 찾을 수 없습니다 - teamId: {}, userId: {}", teamId, userId);
+                    return new RuntimeException("해당 팀의 멤버가 아닙니다.");
+                });
 
+        // ACCEPTED 상태가 아니면 탈퇴 불가
+        if (teamMember.getStatus() != MemberStatus.ACCEPTED) {
+            log.error("ACCEPTED 상태가 아닌 멤버는 탈퇴할 수 없습니다 - teamId: {}, userId: {}, status: {}", 
+                    teamId, userId, teamMember.getStatus());
+            throw new RuntimeException("팀에 정식으로 가입된 멤버만 탈퇴할 수 있습니다.");
+        }
+
+        // 팀 멤버 삭제
         teamMemberRepository.delete(teamMember);
+        
+        // 탈퇴 후 현재 멤버 수 확인
+        long newCurrentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
+        
+        // 팀이 잠겨있고, 현재 멤버 수가 최대 멤버 수보다 적으면 잠금 해제
+        if (team.getLocked() && newCurrentAcceptedCount < team.getMaxMembers()) {
+            log.info("팀 멤버가 줄어들어 잠금을 해제합니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
+                    team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
+            team.unlockTeam();
+        }
 
-        log.info("팀 탈퇴 완료. 팀 ID: {}, 사용자 ID: {}", teamId, userId);
+        log.info("팀 탈퇴 완료. teamId: {}, userId: {}, 현재 멤버 수: {}, 팀 잠금 상태: {}", 
+                teamId, userId, newCurrentAcceptedCount, team.getLocked());
     }
 
     /**
@@ -244,6 +287,26 @@ public class TeamMemberService {
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
         return teamMemberRepository.existsByTeamAndUserAndAccepted(team, user);
+    }
+
+    /**
+     * 팀의 ACCEPTED 멤버 여부 확인
+     */
+    public boolean isAcceptedTeamMember(Long teamId, Long userId) {
+        log.info("팀 ACCEPTED 멤버 확인. teamId: {}, userId: {}", teamId, userId);
+        
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+
+        boolean isAccepted = teamMemberRepository.existsByTeamAndUserAndAccepted(team, user);
+        
+        log.info("팀 ACCEPTED 멤버 확인 결과. teamId: {}, userId: {}, isAccepted: {}", 
+                teamId, userId, isAccepted);
+        
+        return isAccepted;
     }
 
     /**
@@ -326,7 +389,7 @@ public class TeamMemberService {
      * 팀장 권한으로 팀 멤버 삭제
      */
     @Transactional
-    public void deleteTeamMemberByLeader(Long teamMemberId, Long leaderId) {
+    public String deleteTeamMemberByLeader(Long teamMemberId, Long leaderId) {
         log.info("팀장 권한으로 팀 멤버 삭제. teamMemberId: {}, leaderId: {}", teamMemberId, leaderId);
         
         TeamMember teamMember = teamMemberRepository.findById(teamMemberId)
@@ -349,11 +412,26 @@ public class TeamMemberService {
             throw new RuntimeException("팀장은 자신을 삭제할 수 없습니다.");
         }
 
+        // 삭제 전 상태 저장
+        String status = teamMember.getStatus().toString();
+        
         // 팀 멤버 삭제
         teamMemberRepository.delete(teamMember);
         
-        log.info("팀 멤버 삭제 완료. teamMemberId: {}, 팀 ID: {}, 삭제된 사용자 ID: {}, 팀장 ID: {}", 
-                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId);
+        // 삭제 후 현재 멤버 수 확인
+        long newCurrentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
+        
+        // 팀이 잠겨있고, 현재 멤버 수가 최대 멤버 수보다 적으면 잠금 해제
+        if (team.getLocked() && newCurrentAcceptedCount < team.getMaxMembers()) {
+            log.info("팀 멤버가 줄어들어 잠금을 해제합니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
+                    team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
+            team.unlockTeam();
+        }
+        
+        log.info("팀 멤버 삭제 완료. teamMemberId: {}, 팀 ID: {}, 삭제된 사용자 ID: {}, 팀장 ID: {}, 상태: {}, 현재 멤버 수: {}, 팀 잠금 상태: {}", 
+                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId, status, newCurrentAcceptedCount, team.getLocked());
+        
+        return status;
     }
 
     /**
@@ -384,19 +462,51 @@ public class TeamMemberService {
             throw new RuntimeException("처리할 수 있는 요청이 아닙니다.");
         }
 
-        // 승인 전 팀 정원 재확인
-        long currentMemberCount = teamMemberRepository.countAcceptedMembersByTeam(team);
-        if (currentMemberCount >= team.getMaxMembers()) {
-            log.error("팀 정원이 가득 찼습니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
-                    team.getTeamId(), currentMemberCount, team.getMaxMembers());
-            throw new RuntimeException("팀 정원이 가득 찼습니다.");
+        // 승인 전 팀 정원 재확인 (수락된 멤버만 확인)
+        long currentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
+        if (currentAcceptedCount >= team.getMaxMembers()) {
+            log.error("팀 정원이 가득 찼습니다 - teamId: {}, currentAccepted: {}, maxMembers: {}", 
+                    team.getTeamId(), currentAcceptedCount, team.getMaxMembers());
+            String message = String.format("팀 정원이 가득 찼습니다. (최대: %d명, 현재: %d명)", team.getMaxMembers(), currentAcceptedCount);
+            throw new RuntimeException(message);
         }
 
         // 상태를 ACCEPTED로 변경
         teamMember.accept();
         
-        log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}", 
-                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId);
+        // 수락 후 현재 멤버 수 확인
+        long newCurrentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
+        
+        // 팀 정원이 가득 찼는지 확인하고 자동으로 잠금
+        if (newCurrentAcceptedCount >= team.getMaxMembers()) {
+            log.info("팀 정원이 가득 찼습니다. 팀을 자동으로 잠급니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
+                    team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
+            team.lockTeam();
+        }
+        
+        log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}, 현재 수락된 멤버 수: {}, 팀 잠금 상태: {}", 
+                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId, newCurrentAcceptedCount, team.getLocked());
+    }
+
+    /**
+     * 팀 멤버 목록 조회 (ACCEPTED 상태만)
+     */
+    public List<TeamMemberListResponseDto> getTeamMembers(Long teamId) {
+        log.info("팀 멤버 목록 조회. teamId: {}", teamId);
+        
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> {
+                    log.error("팀을 찾을 수 없습니다 - teamId: {}", teamId);
+                    return new RuntimeException("해당하는 팀이 없습니다.");
+                });
+
+        List<TeamMember> acceptedMembers = teamMemberRepository.findByTeamAndStatusWithUser(team, MemberStatus.ACCEPTED);
+        
+        log.info("팀 멤버 목록 조회 완료. teamId: {}, count: {}", teamId, acceptedMembers.size());
+        
+        return acceptedMembers.stream()
+                .map(TeamMemberListResponseDto::from)
+                .toList();
     }
 
     public InviteLinkResponseDto generateInviteLink(Long teamId, Long userId) {
