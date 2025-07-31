@@ -2,6 +2,7 @@ package com.ssafy.aimeet.meeting.service;
 
 import com.ssafy.aimeet.meeting.dto.MeetingListResponse;
 import com.ssafy.aimeet.meeting.dto.MeetingUpdateRequest;
+import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,10 +30,11 @@ public class MeetingService {
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
     private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
 
     // 미팅 생성
     @Transactional
-    public Optional<Long> createMeeting(MeetingCreateRequest request) {
+    public Optional<MeetingResponse> createMeeting(MeetingCreateRequest request, User user) {
         Instant start = request.getStartTime();
         Instant end = request.getEndTime();
         Instant now = Instant.now();
@@ -49,14 +51,23 @@ public class MeetingService {
             return Optional.empty();
         }
 
+        // 미팅 생성자
         Optional<User> creatorTmp = userRepository.findById(request.getCreatorId());
         if (creatorTmp.isEmpty())
             return Optional.empty();
         User creator = creatorTmp.get();
+
+        // 미팅 생성한 팀
         Optional<Team> teamTmp = teamRepository.findById(request.getTeamId());
         if (teamTmp.isEmpty())
             return Optional.empty();
         Team team = teamTmp.get();
+
+        // 미팅 생성은 팀원들만 가능
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("미팅 생성 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
 
         Meeting meeting = Meeting.builder()
                 .creator(creator)
@@ -72,82 +83,186 @@ public class MeetingService {
         log.info("미팅 생성 완료. 미팅 ID: {}, 팀 ID: {}, 생성자 ID: {}",
                 savedMeeting.getMeetingId(), savedMeeting.getTeam().getTeamId(), savedMeeting.getCreator().getUserId());
 
-        return Optional.of(savedMeeting.getMeetingId());
+        MeetingResponse response = MeetingResponse.from(savedMeeting);
+        return Optional.of(response);
     }
 
     // 미팅 정보 상세 조회
     @Transactional(readOnly = true)
-    public Optional<MeetingResponse> getMeeting(Long meetingId) {
-        // 미팅을 찾을 수 없을 시 null 반환
-        return meetingRepository.findById(meetingId)
-                .map(this::toResponse);
-    }
-
-    // 미팅 정보 목록 조회
-    @Transactional(readOnly = true)
-    public List<MeetingListResponse> getMeetingsByTeam(Long teamId) {
-        Team team = teamRepository.findById(teamId).orElseThrow();
-        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeDesc(team); // startTime 기준 정렬
-        List<MeetingListResponse> responseList = new ArrayList<>();
-
-        for (Meeting meeting : meetings) {
-            responseList.add(toListResponse(meeting));
+    public Optional<MeetingResponse> getMeeting(Long meetingId, User user) {
+        // 1. 미팅 조회
+        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
+        if (optionalMeeting.isEmpty()) {
+            return Optional.empty(); // 미팅이 존재하지 않음
         }
 
-        return responseList;
+        Meeting meeting = optionalMeeting.get();
+        Team team = meeting.getTeam();
+
+        // 2. 미팅 조회는 수락된 팀원만 가능
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("미팅 조회 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
+
+        // 3. 정상 조회
+        return Optional.of(toResponse(meeting));
+    }
+
+    // 미팅 정보 목록 조회 (시작 시간 기준 정렬된 목록)
+    @Transactional(readOnly = true)
+    public List<MeetingListResponse> getMeetingsByTeam(Long teamId, User user) {
+        Team team = teamRepository.findById(teamId).orElseThrow();
+
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("미팅 목록 조회 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return List.of();
+        }
+
+        List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeDesc(team); // startTime 기준 정렬
+        return meetings.stream()
+                .map(this::toListResponse)
+                .toList();
     }
 
     // 미팅 종료
     @Transactional
-    public boolean endMeeting(Long meetingId, String summary) {
+    public Optional<MeetingResponse> endMeeting(Long meetingId, User user) {
         Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
-        // 미팅을 찾을 수 없을 시 false 반환
-        if (optionalMeeting.isEmpty())
-            return false;
+        // 미팅을 찾을 수 없을 시
+        if (optionalMeeting.isEmpty()) {
+            log.warn("회의 종료 실패 - 미팅 ID {} 없음", meetingId);
+            return Optional.empty();
+        }
 
         Meeting meeting = optionalMeeting.get();
-        meeting.updateEndTime(Instant.now());
-        
-        // TODO: STT 결과 통합, 요약 요청, 출석 로그 계산해서 출석 테이블에 insert
-        meeting.updateSummary(summary);
+        Team team = meeting.getTeam();
+
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("회의 종료 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
+
+        meeting.updateEndTime(Instant.now()); // UTC 기준
+
+        // TODO: 출석 로그 계산해서 출석 테이블에 insert
+
         log.info("미팅 종료 완료. 미팅 ID: {}", meetingId);
-        return true;
+        return Optional.of(MeetingResponse.from(meeting));
+    }
+
+    // 미팅 요약
+    @Transactional
+    public Optional<MeetingResponse> summarizeMeeting(Long meetingId, User user) {
+        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
+        // 미팅을 찾을 수 없을 시
+        if (optionalMeeting.isEmpty()) {
+            log.warn("회의 요약 실패 - 미팅 ID {} 없음", meetingId);
+            return Optional.empty();
+        }
+
+        Meeting meeting = optionalMeeting.get();
+        Team team = meeting.getTeam();
+
+        // 팀원 권한 확인
+        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
+            log.warn("회의 요약 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+            return Optional.empty();
+        }
+
+        // TODO: STT 결과 통합 / 요약요청
+
+        // 요약 저장 
+        String summary = "테스트 수정 요약 글";
+        meeting.updateSummary(summary);
+
+        log.info("미팅 요약 완료. 미팅 ID: {}", meetingId);
+        return Optional.of(MeetingResponse.from(meeting));
     }
 
     // 미팅 수정
     @Transactional
-    public boolean updateMeeting(Long meetingId, Long userId, MeetingUpdateRequest request) {
+    public Optional<MeetingResponse> updateMeeting(Long meetingId, Long userId, MeetingUpdateRequest request) {
         Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
-        // 미팅을 찾을 수 없을 시 false 반환
         if (optionalMeeting.isEmpty())
-            return false;
+            return Optional.empty();
+
         Meeting meeting = optionalMeeting.get();
 
-        // 팀장/미팅 생성자 권한 확인
+        // 권한 확인 (팀장 또는 생성자)
         Optional<Team> optionalTeam = teamRepository.findByIdWithLeader(meeting.getTeam().getTeamId());
         boolean isTeamLeader = optionalTeam
                 .map(team -> team.getLeader().getUserId().equals(userId))
                 .orElse(false);
         if (!meeting.getCreator().getUserId().equals(userId) && !isTeamLeader) {
-            return false;
+            log.warn("미팅 수정 실패 - 권한 없음. 미팅 ID: {}, 사용자 ID: {}", meetingId, userId);
+            return Optional.empty();
         }
 
-        // 미팅 시작 시 수정 불가
-        if (meeting.getStartTime().isBefore(Instant.now()))
-            return false;
+        // 시간 변수
+        Instant now = Instant.now();
+        Instant start = meeting.getStartTime();
+        Instant end = meeting.getEndTime();
 
-        if (request.getTitle() != null)
-            meeting.updateTitle(request.getTitle());
-        if (request.getStartTime() != null)
-            meeting.updateStartTime(request.getStartTime());
-        if (request.getEndTime() != null)
-            meeting.updateEndTime(request.getEndTime());
-        if (request.getSummary() != null)
-            meeting.updateSummary(request.getSummary());
+        // 요청값 변수
+        String title = request.getTitle();
+        String summary = request.getSummary();
+        Instant reqStart = request.getStartTime();
+        Instant reqEnd = request.getEndTime();
+
+        // 상태 분기
+        if (now.isBefore(start)) {
+            // 상태: BEFORE
+            if ((reqStart != null && reqStart.isBefore(now)) || (reqEnd != null && reqEnd.isBefore(now))) {
+                log.warn("미팅 수정 실패 - 과거 시간으로 수정 불가. 미팅 ID: {}, 상태: BEFORE", meetingId);
+                return Optional.empty();
+            }
+
+            // 시간 간의 논리 검증
+            if (reqStart != null && reqEnd == null && reqStart.isAfter(end)) {
+                log.warn("미팅 수정 실패 - 시작 시간이 기존 종료 시간보다 늦음. 미팅 ID: {}, 상태: BEFORE", meetingId);
+                return Optional.empty();
+            }
+            if (reqStart == null && reqEnd != null && start.isAfter(reqEnd)) {
+                log.warn("미팅 수정 실패 - 기존 시작 시간이 종료 시간보다 늦음. 미팅 ID: {}, 상태: BEFORE", meetingId);
+                return Optional.empty();
+            }
+            if (reqStart != null && reqEnd != null && reqStart.isAfter(reqEnd)) {
+                log.warn("미팅 수정 실패 - 시작 시간이 종료 시간보다 늦음. 미팅 ID: {}, 상태: BEFORE", meetingId);
+                return Optional.empty();
+            }
+
+            // 요약은 수정 불가
+            if (summary != null) {
+                log.warn("미팅 수정 실패 - 요약은 시작 전 수정 불가. 미팅 ID: {}, 상태: BEFORE", meetingId);
+                return Optional.empty();
+            }
+
+            // 수정 적용
+            if (title != null) meeting.updateTitle(title);
+            if (reqStart != null) meeting.updateStartTime(reqStart);
+            if (reqEnd != null) meeting.updateEndTime(reqEnd);
+        }
+        else if (!now.isBefore(start) && !now.isAfter(end)) {
+            // 상태: ONGOING
+            log.warn("미팅 수정 실패 - 진행 중에는 수정 불가. 미팅 ID: {}, 상태: ONGOING", meetingId);
+            return Optional.empty();
+        }
+        else {
+            // 상태: AFTER
+            if (reqStart != null || reqEnd != null) {
+                log.warn("미팅 수정 실패 - 종료 후에는 시간 수정 불가. 미팅 ID: {}, 상태: AFTER", meetingId);
+                return Optional.empty();
+            }
+
+            if (title != null) meeting.updateTitle(title);
+            if (summary != null) meeting.updateSummary(summary);
+        }
+
         log.info("미팅 정보 수정 완료. 미팅 ID: {}, 수정자 ID: {}", meetingId, userId);
-        return true;
+        return Optional.of(MeetingResponse.from(meeting));
     }
-
 
     // 미팅 삭제
     @Transactional

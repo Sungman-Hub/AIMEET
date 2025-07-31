@@ -25,15 +25,13 @@ public class UserController {
     @Operation(summary = "회원 정보 조회")
     @GetMapping("/{userId}")
     public ResponseEntity<UserDto> getUser(@PathVariable Long userId) {
-        UserDto userDto = userService.getUserById(userId);
-        return ResponseEntity.ok(userDto);
+        return ResponseEntity.of(userService.getUserById(userId));
     }
 
     @Operation(summary = "회원 정보 수정 (닉네임 / 탈퇴 여부)")
     @PatchMapping("/{userId}")
     public ResponseEntity<UserDto> updateUser(@PathVariable Long userId, @RequestBody UserUpdateRequest request) {
-        UserDto userDto = userService.updateUser(userId, request);
-        return ResponseEntity.ok(userDto);
+        return ResponseEntity.of(userService.updateUser(userId, request));
     }
 
     @Operation(summary = "닉네임 중복 검사")
@@ -46,7 +44,7 @@ public class UserController {
     @Operation(summary = "내가 속한 팀 목록 조회")
     @GetMapping("/{userId}/teams")
     public ResponseEntity<List<TeamResponseDto>> getUserTeams(@PathVariable Long userId) {
-        return ResponseEntity.ok(userService.getUserTeams(userId));
+        return ResponseEntity.of(userService.getUserTeams(userId));
     }
 
 }
