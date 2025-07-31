@@ -385,6 +385,11 @@ public class TeamService {
             if (newAdminLocked != currentAdminLocked) {
                 if (newAdminLocked) {
                     team.adminLockTeam();
+                    // adminLocked가 false에서 true로 변환될 때 locked도 true로 설정
+                    if (!team.getLocked()) {
+                        team.lockTeam();
+                        log.info("adminLocked가 true로 설정되어 locked도 true로 설정 - teamId: {}", team.getTeamId());
+                    }
                     log.info("팀장이 요청을 받지 않도록 설정 - teamId: {}", team.getTeamId());
                 } else {
                     team.adminUnlockTeam();
