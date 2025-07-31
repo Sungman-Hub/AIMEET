@@ -31,6 +31,14 @@ public class AttendanceLogService {
             return false;  // 존재하지 않는 사용자 or 회의
         }
 
+        Meeting meeting = meetingOpt.get();
+
+        if (Instant.now().isBefore(meeting.getStartTime())) {
+            System.out.println("startTime" + meeting.getStartTime());
+            System.out.println("now" + Instant.now());
+            return false; // 회의 시작 전
+        }
+
         AttendanceLog log = AttendanceLog.builder()
                 .user(userOpt.get())
                 .meeting(meetingOpt.get())
