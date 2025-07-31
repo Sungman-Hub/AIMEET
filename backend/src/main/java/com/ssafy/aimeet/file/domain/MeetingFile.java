@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.file.domain;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ssafy.aimeet.meeting.domain.Meeting;
 import com.ssafy.aimeet.user.domain.User;
 import jakarta.persistence.*;
@@ -30,8 +31,8 @@ public class MeetingFile {
     @Column(name = "file_path", nullable = false, length = 500)
     private String filePath;
 
-    @Column(name = "upload_time", updatable = false, insertable = false,
-            columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    @Column(name = "upload_time", updatable = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant uploadTime;
 
     @Builder
@@ -40,5 +41,6 @@ public class MeetingFile {
         this.meeting = meeting;
         this.fileName = fileName;
         this.filePath = filePath;
+        this.uploadTime = Instant.now();
     }
 }

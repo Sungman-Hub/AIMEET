@@ -2,6 +2,7 @@ package com.ssafy.aimeet.team.service;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
@@ -17,6 +18,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -49,11 +52,12 @@ public class TeamService {
 
         Team savedTeam = teamRepository.save(team);
 
-        // 팀장을 team_members 테이블에 추가 (ACCEPTED 상태)
+        // 팀장을 team_members 테이블에 추가 (ACCEPTED 상태, 현재 시간으로 joined_at 설정)
         TeamMember teamMember = TeamMember.builder()
                 .team(savedTeam)
                 .user(leader)
                 .status(MemberStatus.ACCEPTED)
+                .joinedAt(Instant.now())
                 .build();
 
         teamMemberRepository.save(teamMember);
@@ -70,33 +74,29 @@ public class TeamService {
     public TeamResponseDto getTeam(Long teamId) {
         log.info("팀 조회 시작 - teamId: {}", teamId);
 
-        try {
-            // fetch join을 사용하여 N+1 문제 해결
-            Team team = teamRepository.findByIdWithLeader(teamId)
-                    .orElseThrow(() -> {
-                        log.error("팀을 찾을 수 없습니다 - teamId: {}", teamId);
-                        return new RuntimeException("팀을 찾을 수 없습니다.");
-                    });
+        // fetch join을 사용하여 N+1 문제 해결
+        Team team = teamRepository.findByIdWithLeader(teamId)
+                .orElse(null);
 
-            log.info("팀 조회 성공 - teamId: {}, 팀명: {}, 팀장: {}",
-                    teamId, team.getName(), team.getLeader().getNickname());
-
-            // 팀장의 상태 확인
-            User leader = team.getLeader();
-            log.info("팀장 정보 - userId: {}, nickname: {}, isDel: {}",
-                    leader.getUserId(), leader.getNickname(), leader.isDel());
-
-            int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
-            log.info("팀 멤버 수 계산 완료 - teamId: {}, currentMembers: {}", teamId, currentMembers);
-
-            TeamResponseDto response = TeamResponseDto.from(team, currentMembers);
-            log.info("TeamResponseDto 생성 성공 - teamId: {}", teamId);
-            return response;
-
-        } catch (Exception e) {
-            log.error("팀 조회 중 예외 발생 - teamId: {}, error: {}", teamId, e.getMessage(), e);
-            throw new RuntimeException("팀 조회 중 오류가 발생했습니다: " + e.getMessage(), e);
+        if (team == null) {
+            log.error("팀을 찾을 수 없습니다 - teamId: {}", teamId);
+            throw new RuntimeException("해당하는 team_id가 없습니다.");
         }
+
+        log.info("팀 조회 성공 - teamId: {}, 팀명: {}, 팀장: {}",
+                teamId, team.getName(), team.getLeader().getNickname());
+
+        // 팀장의 상태 확인
+        User leader = team.getLeader();
+        log.info("팀장 정보 - userId: {}, nickname: {}, isDel: {}",
+                leader.getUserId(), leader.getNickname(), leader.isDel());
+
+        int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+        log.info("팀 멤버 수 계산 완료 - teamId: {}, currentMembers: {}", teamId, currentMembers);
+
+        TeamResponseDto response = TeamResponseDto.from(team, currentMembers);
+        log.info("TeamResponseDto 생성 성공 - teamId: {}", teamId);
+        return response;
     }
 
     /**
@@ -219,14 +219,27 @@ public class TeamService {
      */
     @Transactional
     public void deleteTeam(Long teamId, Long userId) {
+        // 1. 팀 존재 여부 확인
         Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
+                .orElse(null);
 
-        // 팀장 권한 확인
-        if (!team.getLeader().getUserId().equals(userId)) {
-            throw new RuntimeException("팀장만 삭제할 수 있습니다.");
+        if (team == null) {
+            log.error("존재하지 않는 팀 삭제 시도 - teamId: {}", teamId);
+            throw new RuntimeException("해당하는 team_id가 없습니다.");
         }
 
+        // 2. 팀장 권한 확인
+        if (!team.getLeader().getUserId().equals(userId)) {
+            log.error("팀장이 아닌 사용자의 팀 삭제 시도 - teamId: {}, userId: {}", teamId, userId);
+            throw new RuntimeException("삭제 요청한 팀의 리더가 아닙니다.");
+        }
+
+        // 3. 팀 삭제 (CASCADE로 관련 데이터 자동 삭제)
+        log.info("팀 삭제 시작 - teamId: {}, CASCADE로 관련 데이터 자동 삭제 예정", teamId);
+        
+        // 삭제될 관련 데이터 로그
+        log.info("삭제될 데이터: team_members, meeting, attendance, attendance_log, meeting_files, stt_logs");
+        
         teamRepository.delete(team);
 
         log.info("팀 삭제 완료. 팀 ID: {}, 삭제자 ID: {}", teamId, userId);
@@ -278,26 +291,46 @@ public class TeamService {
 
         // 키워드 + 카테고리 검색
         if (category != null) {
-            if (searchTarget == TeamSearchRequestDto.SearchTarget.TITLE) {
+            if (searchTarget == TeamSearchRequestDto.SearchTarget.TEAM_NAME) {
                 return teamRepository.findByCategoryAndNameContaining(category, keyword, pageable);
             } else if (searchTarget == TeamSearchRequestDto.SearchTarget.DESCRIPTION) {
                 return teamRepository.findByCategoryAndDescriptionContaining(category, keyword, pageable);
-            } else { // ALL 또는 null
+            } else if (searchTarget == TeamSearchRequestDto.SearchTarget.ALL) {
                 return teamRepository.findByCategoryAndNameOrDescriptionContaining(category, keyword, pageable);
+            } else {
+                // searchTarget이 null인 경우 기본값으로 TEAM_NAME 사용
+                return teamRepository.findByCategoryAndNameContaining(category, keyword, pageable);
             }
         }
 
         // 키워드만 검색
-        if (searchTarget == TeamSearchRequestDto.SearchTarget.TITLE) {
+        if (searchTarget == TeamSearchRequestDto.SearchTarget.TEAM_NAME) {
             return teamRepository.findByNameContaining(keyword, pageable);
         } else if (searchTarget == TeamSearchRequestDto.SearchTarget.DESCRIPTION) {
             return teamRepository.findByDescriptionContaining(keyword, pageable);
-        } else { // ALL 또는 null
+        } else if (searchTarget == TeamSearchRequestDto.SearchTarget.ALL) {
             return teamRepository.findByNameOrDescriptionContaining(keyword, pageable);
+        } else {
+            // searchTarget이 null인 경우 기본값으로 TEAM_NAME 사용
+            return teamRepository.findByNameContaining(keyword, pageable);
         }
     }
 
     private void updateTeamFields(Team team, TeamUpdateRequestDto requestDto) {
+        // category 유효성 검증
+        if (requestDto.getCategory() != null) {
+            try {
+                // TeamCategory.fromValue()를 사용하여 유효성 검증
+                TeamCategory.fromValue(requestDto.getCategory().getValue());
+                log.info("category 유효성 검증 통과 - teamId: {}, category: {}", 
+                        team.getTeamId(), requestDto.getCategory().getValue());
+            } catch (IllegalArgumentException e) {
+                log.error("유효하지 않은 category 값 - teamId: {}, category: {}, error: {}", 
+                        team.getTeamId(), requestDto.getCategory().getValue(), e.getMessage());
+                throw new RuntimeException("유효하지 않은 팀 카테고리입니다. (SELF-DEV, HOBBY, BUSINESS, SOCIAL 중 선택해주세요)");
+            }
+        }
+
         if (requestDto.getName() != null || requestDto.getCategory() != null ||
                 requestDto.getDescription() != null) {
             team.updateTeamInfo(
@@ -308,22 +341,60 @@ public class TeamService {
         }
 
         if (requestDto.getMaxMembers() != null) {
-            team.updateMaxMembers(requestDto.getMaxMembers());
-        }
-
-        if (requestDto.getLocked() != null) {
-            if (requestDto.getLocked()) {
-                team.lockTeam();
-            } else {
+            int newMaxMembers = requestDto.getMaxMembers();
+            int currentMaxMembers = team.getMaxMembers();
+            int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+            
+            log.info("maxMembers 수정 요청 - teamId: {}, 현재 maxMembers: {}, 새 maxMembers: {}, 현재 멤버 수: {}", 
+                    team.getTeamId(), currentMaxMembers, newMaxMembers, currentMembers);
+            
+            // 1. maxMembers가 2 이상 10 이하인지 검증
+            if (newMaxMembers < 2) {
+                log.error("maxMembers는 2 이상이어야 합니다 - teamId: {}, 요청된 값: {}", team.getTeamId(), newMaxMembers);
+                throw new RuntimeException("최대 인원수는 2명 이상이어야 합니다.");
+            }
+            
+            if (newMaxMembers > 10) {
+                log.error("maxMembers는 10을 초과할 수 없습니다 - teamId: {}, 요청된 값: {}", team.getTeamId(), newMaxMembers);
+                throw new RuntimeException("최대 인원수는 10명을 초과할 수 없습니다.");
+            }
+            
+            // 2. maxMembers가 현재 멤버 수보다 작지 않도록 검증
+            if (newMaxMembers < currentMembers) {
+                log.error("maxMembers는 현재 멤버 수보다 작을 수 없습니다 - teamId: {}, 요청된 값: {}, 현재 멤버 수: {}", 
+                        team.getTeamId(), newMaxMembers, currentMembers);
+                throw new RuntimeException(String.format("최대 인원수는 현재 멤버 수(%d명)보다 작을 수 없습니다.", currentMembers));
+            }
+            
+            // 3. maxMembers 업데이트
+            team.updateMaxMembers(newMaxMembers);
+            log.info("maxMembers 수정 완료 - teamId: {}, 새 maxMembers: {}", team.getTeamId(), newMaxMembers);
+            
+            // 4. 팀이 잠겨있고, 새로운 maxMembers가 현재 멤버 수보다 크면 잠금 해제
+            if (team.getLocked() && newMaxMembers > currentMembers) {
+                log.info("팀 인원이 늘어나서 잠금을 해제합니다 - teamId: {}, 현재 멤버: {}, 새 maxMembers: {}", 
+                        team.getTeamId(), currentMembers, newMaxMembers);
                 team.unlockTeam();
             }
         }
 
         if (requestDto.getAdminLocked() != null) {
-            if (requestDto.getAdminLocked()) {
-                team.adminLockTeam();
-            } else {
-                team.adminUnlockTeam();
+            boolean newAdminLocked = requestDto.getAdminLocked();
+            boolean currentAdminLocked = team.getAdminLocked();
+            
+            if (newAdminLocked != currentAdminLocked) {
+                if (newAdminLocked) {
+                    team.adminLockTeam();
+                    // adminLocked가 false에서 true로 변환될 때 locked도 true로 설정
+                    if (!team.getLocked()) {
+                        team.lockTeam();
+                        log.info("adminLocked가 true로 설정되어 locked도 true로 설정 - teamId: {}", team.getTeamId());
+                    }
+                    log.info("팀장이 요청을 받지 않도록 설정 - teamId: {}", team.getTeamId());
+                } else {
+                    team.adminUnlockTeam();
+                    log.info("팀장이 요청을 받도록 설정 - teamId: {}", team.getTeamId());
+                }
             }
         }
     }
