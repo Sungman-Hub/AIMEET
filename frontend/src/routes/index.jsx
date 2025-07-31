@@ -5,6 +5,7 @@ import ComponentTest from "../pages/CompnentTest.jsx";
 import Test2 from "@/pages/Test2";
 import MyPage from "@/pages/MyPage";
 import TeamDetail from "@/pages/TeamDetail";
+import TeamList from "@/pages/TeamList.jsx";
 
 const AppRoutes = () => {
   return (
@@ -17,6 +18,7 @@ const AppRoutes = () => {
           <Route path="/test2" element={<Test2 />} />
           <Route path="/mypage/:userId" element={<MyPage />} />
           <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
+          <Route path="/teams" element={<TeamList />} />
         </Routes>
       </div>
     </div>

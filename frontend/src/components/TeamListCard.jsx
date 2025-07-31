@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 
-const TeamList = function ({
+const TeamListCard = function ({
   teamId = "",
   teamImage = "",
   teamName = "",
@@ -19,7 +19,7 @@ const TeamList = function ({
   return (
     <div
       onClick={goTeamDetail}
-      className="flex items-center w-[700px] border border-teamColor rounded-3xl shadow-lg m-2 cursor-pointer"
+      className="flex items-center w-[700px] border bg-white border-teamColor rounded-3xl shadow-lg m-2 cursor-pointer"
     >
       {/* ▶ 프로필 이미지 */}
       <img
@@ -62,4 +62,4 @@ const TeamList = function ({
   );
 };
 
-export default TeamList;
+export default TeamListCard;

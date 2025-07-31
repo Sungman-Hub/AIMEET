@@ -1,4 +1,4 @@
-import TeamList from "../components/TeamList";
+import TeamListCard from "../components/TeamListCard";
 import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
 
@@ -81,16 +81,13 @@ const MyPage = function () {
           <p className="font-black text-xl">내팀</p>
         </div>
         {userTeam.map((team) => (
-          <TeamList
+          <TeamListCard
             teamId={team.teamId}
             teamImage={team.profileImage}
             teamNAme={team.name}
             teamTag={team.category}
             teamLeader={team.leaderNickname}
             teamDescription={team.description}
-            width="w-[700px]"
-            height="h-[100px]"
-            imageStyle="rounded-full w-[80px] h-[80px]"
           />
         ))}
       </div>

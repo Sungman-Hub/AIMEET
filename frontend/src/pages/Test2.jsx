@@ -1,4 +1,4 @@
-import TeamList from "../components/TeamList";
+import TeamListCard from "../components/TeamListCard";
 import { Button } from "../components/Button";
 
 const Test2 = function () {
@@ -41,7 +41,7 @@ const Test2 = function () {
         <div className="flex items-center justify-center border-2 border-teamColor bg-white rounded-full w-[250px] h-[40px] shadow-lg mt-8 mb-4">
           <p className="font-black text-xl">내팀</p>
         </div>
-        <TeamList
+        <TeamListCard
           teamImage="https://encrypted-tbn2.gstatic.com/images?q=tbn:ANd9GcRYWqi1MHeelUAeLAUISk-BlFhawx70r8e2oe0Od75Q74W8neh0vrI-IMEbxMoWoIwWFSGXr6PGHJaS3UA-yja18xskrz2DZxYn7xrghPwcfw"
           teamName="세계일주"
           teamTag="취미"
@@ -51,7 +51,7 @@ const Test2 = function () {
           height="h-[100px]"
           imageStyle="rounded-full w-[80px] h-[80px]"
         />
-        <TeamList
+        <TeamListCard
           teamImage="https://encrypted-tbn2.gstatic.com/images?q=tbn:ANd9GcRYWqi1MHeelUAeLAUISk-BlFhawx70r8e2oe0Od75Q74W8neh0vrI-IMEbxMoWoIwWFSGXr6PGHJaS3UA-yja18xskrz2DZxYn7xrghPwcfw"
           teamName="세계일주"
           teamTag="취미"
