@@ -33,42 +33,48 @@ public class FileStorageService {
             Files.createDirectories(this.fileStorageLocation);
         } catch (IOException ex) {
             log.error("업로드 디렉토리 생성 실패: {}", uploadDir, ex);
-            this.fileStorageLocation = null;
+            throw new RuntimeException("파일 저장소 초기화 실패", ex);
         }
     }
 
     /**
-     * 파일 저장
-     * 경로 : uploads/meeting-files/{meetingId}/UUID.확장자
-     * 이미지 파일만 손실 압축, 나머지는 비손실 원본 저장
+     * 범용 파일 저장 메서드
      */
-    /**
-     * 파일 저장
-     * 경로 : uploads/meeting-files/{meetingId}/UUID.확장자
-     * 이미지 파일만 손실 압축, 나머지는 비손실 원본 저장
-     */
-    public Optional<String> save(MultipartFile file, Long meetingId, Long userId) {
-        if (fileStorageLocation == null) return Optional.empty();
+    public Optional<String> save(MultipartFile file, String subDir, String prefix) {
+        if (file.isEmpty()) return Optional.empty();
 
-        String origName = StringUtils.cleanPath(file.getOriginalFilename());
-        String ext = getExtension(origName).toLowerCase();
+        String originalName = StringUtils.cleanPath(file.getOriginalFilename());
+        String ext = getExtension(originalName).toLowerCase();
+        String uuidName = prefix + "_" + UUID.randomUUID() + "." + ext;
 
         try {
-            BufferedImage image = ImageIO.read(file.getInputStream());
-            Path dir = fileStorageLocation.resolve("meeting-files/" + meetingId);
+            Path dir = fileStorageLocation.resolve(subDir);
             Files.createDirectories(dir);
 
-            String resultFileName = UUID.randomUUID() + "." + ext;
-            Path target = dir.resolve(resultFileName);
+            Path target = dir.resolve(uuidName);
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
-            long size = Files.size(target);
-            log.info("Saved {} ({} bytes)", target, size);
-            return Optional.of(target.toString());
-        } catch (IOException ex) {
-            log.error("Failed to save file", ex);
+            log.info("Saved file: {} ({} bytes)", target, Files.size(target));
+            return Optional.of("/uploads/" + subDir + "/" + uuidName); // 웹 경로 반환
+        } catch (IOException e) {
+            log.error("파일 저장 실패", e);
             return Optional.empty();
         }
+    }
+
+
+    /**
+     * 프로필 이미지 저장 (예: /uploads/profile/profile_UUID.jpg)
+     */
+    public Optional<String> saveProfileImage(MultipartFile file) {
+        return save(file, "profile", "profile");
+    }
+
+    /**
+     * 회의 파일 저장 (예: /uploads/meeting-files/42/file_UUID.pdf)
+     */
+    public Optional<String> saveMeetingFile(MultipartFile file, Long meetingId) {
+        return save(file, "meeting-files/" + meetingId, "file");
     }
 
     /**
@@ -81,7 +87,13 @@ public class FileStorageService {
         }
 
         try {
-            Path target = Paths.get(filePath).toAbsolutePath().normalize();
+            // 1. 웹 경로에서 /uploads/ 접두사 제거
+            String relativePath = filePath.replaceFirst("^/uploads/", "");
+
+            // 2. 실제 파일 경로를 만들기
+            Path target = this.fileStorageLocation.resolve(relativePath).normalize();
+
+            // 3. 삭제 시도
             return Files.deleteIfExists(target);
         } catch (IOException ex) {
             log.error("파일 삭제 실패: {}", filePath, ex);

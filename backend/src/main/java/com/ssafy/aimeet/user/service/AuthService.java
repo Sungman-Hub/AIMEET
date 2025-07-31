@@ -14,15 +14,15 @@ public class AuthService {
     private final RedisTemplate<String, String> redisTemplate;
     private final JwtProvider jwtProvider; // JWT 유효성 검사, 만료시간 추출
 
-    public void logout(String accessToken) {
+    public boolean logout(String accessToken) {
         if (!jwtProvider.validateToken(accessToken)) {
-            throw new IllegalArgumentException("유효하지 않은 토큰입니다.");
+            return false;
         }
 
         long expiration = jwtProvider.getExpiration(accessToken);
         String key = "logout:" + accessToken;
-
         redisTemplate.opsForValue().set(key, "logout", Duration.ofMillis(expiration));
+        return true;
     }
 
 }
