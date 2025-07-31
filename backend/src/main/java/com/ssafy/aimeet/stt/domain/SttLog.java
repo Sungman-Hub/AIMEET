@@ -1,5 +1,6 @@
 package com.ssafy.aimeet.stt.domain;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ssafy.aimeet.meeting.domain.Meeting;
 import com.ssafy.aimeet.user.domain.User;
 import jakarta.persistence.*;
@@ -28,8 +29,8 @@ public class SttLog {
     @Column(name = "stt_text", nullable = false)
     private String sttText;
 
-    @Column(name = "created_at", updatable = false, insertable = false,
-            columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    @Column(name = "created_at", updatable = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant createdAt;
 
     @Builder
@@ -37,5 +38,6 @@ public class SttLog {
         this.sttText = sttText;
         this.user = user;
         this.meeting = meeting;
+        this.createdAt = Instant.now();
     }
 }

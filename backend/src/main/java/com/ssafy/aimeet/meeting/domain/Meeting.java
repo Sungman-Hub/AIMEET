@@ -40,8 +40,8 @@ public class Meeting {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant endTime;
 
-    @Column(name = "created_at", updatable = false, insertable = false,
-            columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    @Column(name = "created_at", updatable = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant createdAt;
 
     @Lob
@@ -56,6 +56,7 @@ public class Meeting {
         this.startTime = startTime;
         this.endTime = endTime;
         this.summary = summary;
+        this.createdAt = Instant.now();
     }
 
     public void updateSummary(String summary) {
