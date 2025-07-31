@@ -17,7 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.*;
 
 @Slf4j
-// @Service
+@Service
 @RequiredArgsConstructor
 public class FileService {
 
@@ -123,8 +123,9 @@ public class FileService {
     @Transactional
     public boolean deleteFile(Long fileId, Long requesterId) {
         Optional<MeetingFile> file = fileRepository.findById(fileId);
-        if (file.isEmpty()) // 파일이 존재하지 않을 시 false 반환
+        if (file.isEmpty())  // 파일이 존재하지 않을 시 false 반환
             return false;
+
         MeetingFile meetingfile = file.get();
 
         // 권한 확인
@@ -141,9 +142,11 @@ public class FileService {
         if (!isUploader && !isMeetingCreator && !isTeamLeader)
             return false;
 
+
         boolean deleted = fileStorageService.delete(meetingfile.getFilePath());
         if (!deleted)
             return false;
+
         fileRepository.delete(meetingfile);
         return true;
     }

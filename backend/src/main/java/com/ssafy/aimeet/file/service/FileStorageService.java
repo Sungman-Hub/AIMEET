@@ -87,7 +87,13 @@ public class FileStorageService {
         }
 
         try {
-            Path target = Paths.get(filePath).toAbsolutePath().normalize();
+            // 1. 웹 경로에서 /uploads/ 접두사 제거
+            String relativePath = filePath.replaceFirst("^/uploads/", "");
+
+            // 2. 실제 파일 경로를 만들기
+            Path target = this.fileStorageLocation.resolve(relativePath).normalize();
+
+            // 3. 삭제 시도
             return Files.deleteIfExists(target);
         } catch (IOException ex) {
             log.error("파일 삭제 실패: {}", filePath, ex);
