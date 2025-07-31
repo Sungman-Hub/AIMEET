@@ -1,0 +1,39 @@
+:root {
+    --brand: #A593E0;
+}
+
+/* .wrapper {
+    width: 80%;
+    max-width: 1400px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .06);
+} */
+
+.wrapper :global(.react-calendar) {
+    width: 100% !important;
+    border-radius: 8px;
+    border-color: #A593E0
+    /* ← 화면 가로폭 전부 사용 */
+}
+
+:root { --brand: #A593E0; }
+
+.wrapper :global(.react-calendar__tile) {
+  min-height: 90px;
+  padding: 4px 2px;
+  align-items: flex-start;
+}
+
+.eventList { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.eventBar  { font-size: 10px; color: #333; border-radius: 2px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more      { font-size: 10px; color: #888; }
+
+.wrapper :global(.react-calendar__tile--active),
+.wrapper :global(.react-calendar__tile:focus) {
+  background: rgba(165,147,224,0.18); /* 연보라 배경만 */
+  color: inherit;                     /* 글씨색 유지 */
+  border-radius: 4px;
+}
+.wrapper :global(.react-calendar__tile--now)   { background: transparent; color: var(--brand); font-weight: 600; }

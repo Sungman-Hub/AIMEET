@@ -26,6 +26,11 @@ const RegisterModal = ({ isOpen, onClose }) => {
         profileImage: null,
     });
 
+    function getDaysInMonth(year, month) {
+        // month: 1 ~ 12
+        return new Date(year, month, 0).getDate();
+    }
+
     /* ---------------- 공통 유틸 ---------------- */
     const handleChange = (field, value) => {
         setForm((prev) => ({ ...prev, [field]: value }));
@@ -133,7 +138,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
 
             console.log("회원가입 완료:", res.data);
             // TODO: accessToken 저장, 페이지 이동 등 원하는 후처리
-            login(res.data.accessToken, res.data.user.userid);
+            login(res.data.accessToken, res.data.user.userId);
             navigate("/");
 
             // 성공 후 모달 닫기
@@ -233,7 +238,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
                                 label="생년"
                                 value={form.birthYear}
                                 onValueChange={(v) => handleChange("birthYear", v)}
-                                options={Array.from({ length: 100 }, (_, i) => {
+                                options={Array.from({ length: 150 }, (_, i) => {
                                     const year = 2025 - i;
                                     return { label: `${year}년`, value: year };
                                 })}
@@ -256,10 +261,17 @@ const RegisterModal = ({ isOpen, onClose }) => {
                                     handleChange("birthDay", v);
                                     setStep(4);
                                 }}
-                                options={Array.from({ length: 31 }, (_, i) => ({
-                                    label: `${i + 1}일`,
-                                    value: i + 1,
-                                }))}
+                                options={
+                                    form.birthYear && form.birthMonth
+                                        ? Array.from(
+                                            { length: getDaysInMonth(form.birthYear, form.birthMonth) },
+                                            (_, i) => ({
+                                                label: `${i + 1}일`,
+                                                value: i + 1,
+                                            })
+                                        )
+                                        : []
+                                }
                                 placeholder="일"
                             />
                         </div>
