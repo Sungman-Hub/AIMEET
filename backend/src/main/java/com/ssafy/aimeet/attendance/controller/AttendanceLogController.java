@@ -27,7 +27,7 @@ public class AttendanceLogController {
         if (!result) {
             return ResponseEntity
                     .badRequest()
-                    .body("존재하지 않는 사용자 또는 회의입니다.");
+                    .body("존재하지 않는 사용자 또는 회의입니다. / 또는 회의 시작 전입니다.");
         }
 
         return ResponseEntity
