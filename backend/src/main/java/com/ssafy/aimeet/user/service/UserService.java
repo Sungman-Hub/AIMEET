@@ -92,7 +92,7 @@ public class UserService {
                 return null;
             }
 
-            Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
+                    Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
             if (savedPath.isPresent()) {
                 imagePath = savedPath.get(); // 예: "/uploads/profile/profile_UUID.jpg"
             } else {
