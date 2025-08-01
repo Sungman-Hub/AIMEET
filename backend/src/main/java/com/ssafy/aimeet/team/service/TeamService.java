@@ -3,6 +3,7 @@ package com.ssafy.aimeet.team.service;
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.common.enums.TeamCategory;
+import com.ssafy.aimeet.file.service.FileStorageService;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
@@ -18,8 +19,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -30,12 +34,18 @@ public class TeamService {
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
+    private final FileStorageService fileStorageService;
+
+    // 파일 업로드 확장자 제한
+    private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
+    // 팀 프로필 이미지 크기 제한 (5MB)
+    private final long MAX_TEAM_IMAGE_SIZE = 50 * 1024 * 1024;
 
     /**
      * 팀 생성
      */
     @Transactional
-    public TeamResponseDto createTeam(Long leaderId, TeamCreateRequestDto requestDto) {
+    public TeamResponseDto createTeam(Long leaderId, TeamCreateRequestDto requestDto, MultipartFile teamImage) {
         // 팀장 조회
         User leader = userRepository.findById(leaderId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
@@ -52,6 +62,34 @@ public class TeamService {
 
         Team savedTeam = teamRepository.save(team);
 
+        // 팀 이미지 저장
+        if (teamImage != null && !teamImage.isEmpty()) {
+            if (!isAllowedExtension(teamImage)) {
+                log.warn("허용되지 않은 확장자: {}", teamImage.getOriginalFilename());
+                throw new RuntimeException("허용되지 않은 파일 형식입니다. (jpg, jpeg, png만 가능)");
+            }
+
+            if (!isAllowedSize(teamImage)) {
+                log.warn("파일 크기 초과: {} ({} bytes)", teamImage.getOriginalFilename(), teamImage.getSize());
+                throw new RuntimeException("파일 크기가 너무 큽니다. (최대 5MB)");
+            }
+
+            Optional<String> savedPath = fileStorageService.saveTeamImage(teamImage, savedTeam.getTeamId());
+            if (savedPath.isPresent()) {
+                savedTeam.setProfileImage(savedPath.get());
+                teamRepository.save(savedTeam);
+                log.info("팀 이미지 저장 완료: {}", savedPath.get());
+            } else {
+                log.error("팀 이미지 저장 실패");
+                throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
+            }
+        } else {
+            // 이미지가 없으면 기본 이미지로 설정
+            savedTeam.setProfileImage("/uploads/team-profile/team_default.img");
+            teamRepository.save(savedTeam);
+            log.info("팀 기본 이미지 설정: {}", savedTeam.getProfileImage());
+        }
+
         // 팀장을 team_members 테이블에 추가 (ACCEPTED 상태, 현재 시간으로 joined_at 설정)
         TeamMember teamMember = TeamMember.builder()
                 .team(savedTeam)
@@ -66,6 +104,14 @@ public class TeamService {
                 savedTeam.getTeamId(), leaderId, requestDto.getName());
 
         return TeamResponseDto.from(savedTeam, 1); // 팀장 1명 포함
+    }
+
+    /**
+     * 팀 생성 (이미지 없이)
+     */
+    @Transactional
+    public TeamResponseDto createTeam(Long leaderId, TeamCreateRequestDto requestDto) {
+        return createTeam(leaderId, requestDto, null);
     }
 
     /**
@@ -162,6 +208,14 @@ public class TeamService {
      */
     @Transactional
     public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto) {
+        return updateTeam(teamId, userId, requestDto, null);
+    }
+
+    /**
+     * 팀 정보 수정 (이미지 포함)
+     */
+    @Transactional
+    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto, MultipartFile teamImage, String deleteImage) {
         log.info("팀 수정 시작 - teamId: {}, userId: {}", teamId, userId);
 
         Team team = teamRepository.findById(teamId)
@@ -177,6 +231,43 @@ public class TeamService {
         if (!team.getLeader().getUserId().equals(userId)) {
             log.error("권한 없음 - 팀장 ID: {}, 요청자 ID: {}", team.getLeader().getUserId(), userId);
             throw new RuntimeException("팀장만 수정할 수 있습니다.");
+        }
+
+        // 이미지 삭제 요청 처리
+        if (deleteImage != null && "true".equals(deleteImage.trim())) {
+            if (team.getProfileImage() != null) {
+                fileStorageService.delete(team.getProfileImage());
+                team.setProfileImage("/uploads/team-profile/team_default.img"); // 기본 이미지로 설정
+                log.info("팀 이미지 삭제 완료, 기본 이미지로 설정: {}", team.getProfileImage());
+            }
+        }
+        // 새 이미지 업로드 처리
+        else if (teamImage != null && !teamImage.isEmpty()) {
+            if (!isAllowedExtension(teamImage)) {
+                log.warn("허용되지 않은 확장자: {}", teamImage.getOriginalFilename());
+                throw new RuntimeException("허용되지 않은 파일 형식입니다. (jpg, jpeg, png만 가능)");
+            }
+
+            if (!isAllowedSize(teamImage)) {
+                log.warn("파일 크기 초과: {} ({} bytes)", teamImage.getOriginalFilename(), teamImage.getSize());
+                throw new RuntimeException("파일 크기가 너무 큽니다. (최대 5MB)");
+            }
+
+            // 기존 이미지 삭제
+            if (team.getProfileImage() != null && !team.getProfileImage().equals("/uploads/team-profile/team_default.img")) {
+                fileStorageService.delete(team.getProfileImage());
+                log.info("기존 팀 이미지 삭제: {}", team.getProfileImage());
+            }
+
+            // 새 이미지 저장
+            Optional<String> savedPath = fileStorageService.saveTeamImage(teamImage, teamId);
+            if (savedPath.isPresent()) {
+                team.setProfileImage(savedPath.get());
+                log.info("팀 이미지 업데이트 완료: {}", savedPath.get());
+            } else {
+                log.error("팀 이미지 저장 실패");
+                throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
+            }
         }
 
         // 팀장 변경 처리
@@ -212,6 +303,14 @@ public class TeamService {
 
         int currentMemberCount = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
         return TeamResponseDto.from(team, currentMemberCount);
+    }
+
+    /**
+     * 팀 정보 수정 (이미지 포함)
+     */
+    @Transactional
+    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto, MultipartFile teamImage) {
+        return updateTeam(teamId, userId, requestDto, teamImage, null);
     }
 
     /**
@@ -397,5 +496,19 @@ public class TeamService {
                 }
             }
         }
+    }
+
+    // 파일 확장자 검토 함수
+    public boolean isAllowedExtension(MultipartFile file) {
+        String fileName = file.getOriginalFilename();
+        if (fileName == null || !fileName.contains(".")) return false;
+
+        String ext = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
+        return ALLOWED_EXTENSIONS.contains(ext);
+    }
+
+    // 파일 크기 검증 함수
+    public boolean isAllowedSize(MultipartFile file) {
+        return file.getSize() <= MAX_TEAM_IMAGE_SIZE;
     }
 }
