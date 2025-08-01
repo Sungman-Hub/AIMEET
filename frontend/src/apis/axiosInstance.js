@@ -12,7 +12,7 @@ const axiosInstance = axios.create({
 /* 2. 요청 인터셉터 */
 axiosInstance.interceptors.request.use((config) => {
   const token = localStorage.getItem("accessToken");
-  const meta  = config[META_KEY] || {};          // meta = { authRequired: false? }
+  const meta = config[META_KEY] || {};          // meta = { authRequired: false? }
 
   /* 2-A. 토큰 자동 포함 */
   if (token && meta.authRequired !== false) {
@@ -23,7 +23,8 @@ axiosInstance.interceptors.request.use((config) => {
   /* 2-B. FormData일 때 Content-Type 제거 → axios가 boundary 포함해 재설정 */
   if (config.data instanceof FormData) {
     if (config.headers?.["Content-Type"]) {
-      delete config.headers["Content-Type"];
+      delete config.headers?.["Content-Type"];
+      delete config.headers?.["content-type"];
     }
   }
 

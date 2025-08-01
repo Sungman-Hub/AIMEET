@@ -1,6 +1,7 @@
 import TeamListCard from "../components/TeamListCard";
 import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
+import defaultProfile from "@/assets/icon/logo_purple.svg";
 
 // Mount될 때 사용자 정보와 사용자의 팀 목록을 가져오기 위한 요청을 보낼 useEffect 함수 import
 // 서버로부터 받아온 데이터를 저장할 useState 함수 선언
@@ -49,13 +50,18 @@ const MyPage = function () {
     console.log("회원정보 수정");
   };
 
+  if (!userData || !userTeam) {
+    return <div className="text-center mt-20">로딩 중...</div>;
+  }
+
   return (
     <div className="flex justify-center gap-[80px] mt-[50px]">
       <div className="flex justify-center border-2 border-teamColor bg-white rounded-3xl w-[225px] h-[440px] shadow-xl">
         <div className="">
           <img
-            src={userData.profileImage}
+            src={userData.profileImage || defaultProfile}
             alt="프로필 사진"
+            onError={(e) => { e.currentTarget.src = defaultProfile; }}
             className="rounded-full w-[125px] h-[125px] m-4"
           />
           <div className="flex flex-col gap-4">
@@ -81,14 +87,7 @@ const MyPage = function () {
           <p className="font-black text-xl">내팀</p>
         </div>
         {userTeam.map((team) => (
-          <TeamListCard
-            teamId={team.teamId}
-            teamImage={team.profileImage}
-            teamNAme={team.name}
-            teamTag={team.category}
-            teamLeader={team.leaderNickname}
-            teamDescription={team.description}
-          />
+          <TeamListCard key={team.teamId} team={team}/>
         ))}
       </div>
     </div>

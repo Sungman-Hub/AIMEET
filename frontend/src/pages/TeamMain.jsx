@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import MeetingCalendar from '@/components/Calender';
 import { Button } from '@/components/Button';
 import MeetingList from '@/components/MeetingList';
+import { useParams } from 'react-router-dom';
 
 const tabs = [
     { key: 'schedule', label: '일정' },
@@ -14,10 +15,11 @@ const tabs = [
 export default function TeamSchedulePage() {
     const [activeTab, setActiveTab] = useState('schedule');
     const [meetings, setMeetings] = useState([]);
+    const { teamId } = useParams();
 
     // 1) fetchMeetings 함수 정의
     const fetchMeetings = () => {
-        const teamId = Number(localStorage.getItem('teamId'));
+        // const teamId = Number(localStorage.getItem('teamId'));
         if (!teamId) return;
 
         axios
