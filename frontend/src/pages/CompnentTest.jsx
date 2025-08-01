@@ -9,8 +9,9 @@ import CreateMeetingModal from "../components/CreateMeetingModal";
 import RegisterStepModal from "../components/RegisterStepModal";
 import TeamCreateModal from "../components/TeamCreateForm";
 import Google from "../components/Googletest";
+import MeetingCalendar from "../components/Calender";
 import axios from "@/apis/axiosInstance";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function ComponentTest() {
     const [selected, setSelected] = useState("");
@@ -20,12 +21,41 @@ export default function ComponentTest() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isRegisterOpen, setIsRegisterOpen] = useState(false);
     const [isTeamOpen, setIsTeamOpen] = useState(false);
+    const [meetings, setMeetings] = useState([]);
+
+    // 1) fetchMeetings 함수 정의
+    const fetchMeetings = () => {
+        const teamId = Number(localStorage.getItem("teamId"));
+        if (!teamId) return;
+
+        axios
+            .get(`/teams/${teamId}/meetings`)
+            .then((res) => {
+                const mapped = res.data.map((m) => ({
+                    id: m.meetingId,
+                    title: m.title,
+                    start: new Date(m.startTime).getTime(),
+                }));
+                setMeetings(mapped);
+            })
+            .catch((err) => console.error("미팅 불러오기 실패:", err));
+    };
+
+    // 2) 마운트 시 한 번 실행
+    useEffect(fetchMeetings, []);
 
 
     const dateOptions = [
         { value: "2025-07-28", label: "2025년 7월 28일" },
         { value: "2025-07-29", label: "2025년 7월 29일" },
         { value: "2025-07-30", label: "2025년 7월 30일" },
+    ];
+
+    const dummyMeetings = [
+        { "id": 1, "title": "데모1", "start": 1753898400000 },
+        { "id": 2, "title": "데모2", "start": 1753898400000 },
+        { "id": 3, "title": "데모3", "start": 1753898400000 },
+        { "id": 4, "title": "데모4", "start": 1753898400000 },
     ];
 
     const handleSubmit = () => {
@@ -65,8 +95,6 @@ export default function ComponentTest() {
             <br />
             <Button onClick={() => handleSubmit2()} variant="gray">선택 못하는 버튼</Button>
             <br />
-            <PlusButton onClick={() => setIsModalOpen(true)} />
-            <br />
             <PlusButton onClick={() => setIsRegisterOpen(true)} />
             <br />
             <PlusButton onClick={() => setIsTeamOpen(true)} />
@@ -75,6 +103,12 @@ export default function ComponentTest() {
                 label="테스트"
                 placeholder="테스트"
                 className="w-[400px] h-[300px]"
+            />
+            <br />
+            <MeetingCalendar
+                meetings={meetings}
+                onDateSelect={(d) => console.log('선택한 날짜 →', d)}
+                onCreated={fetchMeetings}
             />
             <br />
             <div className="max-w-md mx-auto mt-10">
@@ -97,9 +131,7 @@ export default function ComponentTest() {
                 />
             </div>
             <br />
-            <Google/>
-
-            <CreateMeetingModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+            <Google />
             <RegisterStepModal isOpen={isRegisterOpen} onClose={() => setIsRegisterOpen(false)} />
             <TeamCreateModal isOpen={isTeamOpen} onClose={() => setIsTeamOpen(false)} />
         </div>

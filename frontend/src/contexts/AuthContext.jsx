@@ -24,7 +24,7 @@ export const AuthProvider = ({ children }) => {
     /* 로그인 / 로그아웃 헬퍼 */
     const login = (token, userid) => {
         localStorage.setItem("accessToken", token);
-        localStorage.setItem("userid", userid);
+        localStorage.setItem("userId", userid);
         setIsLoggedIn(true);
         window.dispatchEvent(new Event("storage")); // 같은 탭에서도 즉시 반영
     };
