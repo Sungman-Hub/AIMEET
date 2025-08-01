@@ -1,4 +1,7 @@
-const TeamList = function ({
+import { useNavigate } from "react-router-dom";
+
+const TeamListCard = function ({
+  teamId = "",
   teamImage = "",
   teamName = "",
   teamTag = "",
@@ -7,12 +10,17 @@ const TeamList = function ({
   teamMaxMember = "20",
   teamCurMember = "13",
   teamCreatedAt = "25.07.29",
-  width = "",
-  height = "",
-  imageStyle = "",
 }) {
+  const navigate = useNavigate();
+  const goTeamDetail = function () {
+    navigate(`/teams/${teamId}/detail`);
+  };
+
   return (
-    <div className="flex items-center w-[700px] border border-teamColor rounded-3xl shadow-lg m-2">
+    <div
+      onClick={goTeamDetail}
+      className="flex items-center w-[700px] border bg-white border-teamColor rounded-3xl shadow-lg m-2 cursor-pointer"
+    >
       {/* ▶ 프로필 이미지 */}
       <img
         src={teamImage}
@@ -28,7 +36,7 @@ const TeamList = function ({
             #{teamTag}
           </span>
           <span className="text-sm text-gray-700">{teamLeader}</span>
-          <p className="text-xs text-gray-500 ml-auto">
+          <p className="text-xs text-gray-500 ml-auto mr-4">
             생성일 : {teamCreatedAt}
           </p>
         </div>
@@ -38,7 +46,7 @@ const TeamList = function ({
 
         {/* 설명 */}
         <p className="text-sm text-gray-600">{teamDescription}</p>
-        <p className="text-xs ml-auto">
+        <p className="text-xs ml-auto mr-4">
           {teamCurMember}/{teamMaxMember}
         </p>
       </div>
@@ -54,4 +62,4 @@ const TeamList = function ({
   );
 };
 
-export default TeamList;
+export default TeamListCard;

@@ -4,6 +4,8 @@ import Home from "../pages/home/Home.jsx";
 import ComponentTest from "../pages/CompnentTest.jsx";
 import Test2 from "@/pages/Test2";
 import MyPage from "@/pages/MyPage";
+import TeamDetail from "@/pages/TeamDetail";
+import TeamList from "@/pages/TeamList.jsx";
 import TeamMain from "../pages/TeamMain.jsx";
 
 const AppRoutes = () => {
@@ -16,6 +18,8 @@ const AppRoutes = () => {
           <Route path="/test" element={<ComponentTest />} />
           <Route path="/test2" element={<Test2 />} />
           <Route path="/mypage/:userId" element={<MyPage />} />
+          <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
+          <Route path="/teams" element={<TeamList />} />
           <Route path="/team/:teamId" element={<TeamMain />} />
         </Routes>
       </div>
