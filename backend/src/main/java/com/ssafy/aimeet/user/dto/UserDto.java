@@ -9,6 +9,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Getter
@@ -35,6 +36,9 @@ public class UserDto {
     @Schema(description = "프로필 이미지 URL")
     private String profileImage;
 
+    @Schema(description = "가입일", example = "2025-07-31")
+    private Instant createdAt;
+
     @Schema(description = "탈퇴 상태 여부", example = "true")
     private boolean isDel;
 
@@ -46,6 +50,7 @@ public class UserDto {
                 .gender(user.getGender())
                 .birth(user.getBirth())
                 .profileImage(user.getProfileImage())
+                .createdAt(user.getCreatedAt())
                 .isDel(user.isDel())
                 .build();
     }
