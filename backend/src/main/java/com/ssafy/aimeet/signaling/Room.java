@@ -10,13 +10,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Getter
 public class Room {
-    private final String name;
+    private final String roomId;
     private final MediaPipeline pipeline;
     private final Composite composite;
     private final Map<String, UserSession> participants = new ConcurrentHashMap<>();
 
-    public Room(String name, MediaPipeline pipeline) {
-        this.name = name;
+    public Room(String roomId, MediaPipeline pipeline) {
+        this.roomId = roomId;
         this.pipeline = pipeline;
         this.composite = new Composite.Builder(pipeline).build(); // 생성 시 같이 생성
     }

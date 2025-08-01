@@ -31,4 +31,8 @@ public class AttendanceLog {
 
     @Column(name = "left_at")
     private Instant leftAt;
+
+    public void setLeftAt(Instant leftAt) {
+        this.leftAt = leftAt;
+    }
 }
