@@ -78,6 +78,13 @@ public class FileStorageService {
     }
 
     /**
+     * 팀 이미지 저장 (예: /uploads/team-profile/42/teamImage_1.jpg)
+     */
+    public Optional<String> saveTeamImage(MultipartFile file, Long teamId) {
+        return save(file, "team-profile/" + teamId, "teamImage");
+    }
+
+    /**
      * 파일 삭제
      */
     public boolean delete(String filePath) {
