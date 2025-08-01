@@ -3,6 +3,14 @@ package com.ssafy.aimeet.signaling;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.ssafy.aimeet.attendance.domain.AttendanceLog;
+import com.ssafy.aimeet.attendance.repository.AttendanceLogRepository;
+import com.ssafy.aimeet.common.security.JwtProvider;
+import com.ssafy.aimeet.meeting.domain.Meeting;
+import com.ssafy.aimeet.meeting.repository.MeetingRepository;
+import com.ssafy.aimeet.user.domain.User;
+import com.ssafy.aimeet.user.repository.UserRepository;
+import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
 import org.kurento.client.HubPort;
 import org.kurento.client.IceCandidate;
@@ -11,14 +19,26 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+import java.net.URI;
+import java.time.Instant;
+import java.util.Optional;
+
 @Slf4j
 @Component
 public class GroupCallHandler extends TextWebSocketHandler {
 
     private final RoomManager roomManager;
+    private final JwtProvider jwtProvider;
+    private final UserRepository userRepository;
+    private final MeetingRepository meetingRepository;
+    private final AttendanceLogRepository attendanceLogRepository;
 
-    public GroupCallHandler(RoomManager roomManager) {
+    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository) {
         this.roomManager = roomManager;
+        this.jwtProvider = jwtProvider;
+        this.userRepository = userRepository;
+        this.meetingRepository = meetingRepository;
+        this.attendanceLogRepository = attendanceLogRepository;
     }
 
     @Override
@@ -47,12 +67,40 @@ public class GroupCallHandler extends TextWebSocketHandler {
     // Kurento와 연결을 생성하고, SDP offer를 처리해 SDP answer로 응답하는 핵심 동작
     private void handleJoinRoom(WebSocketSession session, JsonObject message) {
         try {
-            String roomName = message.get("room").getAsString();
-            String userName = message.get("name").getAsString();
+            // 사용자 정보
+            Long userId = (Long) session.getAttributes().get("userId");
+
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자"));
+
+            String userName = user.getNickname(); // nickname으로 통일
+
+            // 회의방 식별
+            Long meetingId = message.get("meetingId").getAsLong();
+            String roomId = String.valueOf(meetingId);
+
+            // SDP
             String sdpOffer = message.get("sdpOffer").getAsString();
 
+            // meetingId로 DB에서 회의 정보 가져오기
+            Meeting meeting = meetingRepository.findById(meetingId)
+                    .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회의입니다."));
+
+            // 방이 이미 존재하는지 확인
+            boolean roomExists = roomManager.hasRoom(roomId);
+
+            // 6. 방이 없는데 내가 생성자가 아니라면 → 생성 거절
+            if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
+                log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
+                JsonObject error = new JsonObject();
+                error.addProperty("id", "error");
+                error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
+                session.sendMessage(new TextMessage(error.toString()));
+                return;
+            }
+
             // 방 객체 가져오기 (없으면 생성됨)
-            Room room = roomManager.getRoom(roomName);
+            Room room = roomManager.getRoom(roomId);
 
             // Kurento용 WebRTC endpoint 생성
             WebRtcEndpoint endpoint = new WebRtcEndpoint.Builder(room.getPipeline()).build();
@@ -88,10 +136,18 @@ public class GroupCallHandler extends TextWebSocketHandler {
             endpoint.gatherCandidates();
 
             // 참가자 세션 등록
-            UserSession user = new UserSession(userName, session, endpoint, hubPort);
-            room.join(user);
+            UserSession userSession = new UserSession(userName, session, endpoint, hubPort);
+            room.join(userSession);
 
-            log.info("{} 님이 {} 방에 입장했습니다!", userName, roomName);
+            attendanceLogRepository.save(
+                    AttendanceLog.builder()
+                            .meeting(meeting)
+                            .user(user)
+                            .joinedAt(Instant.now())
+                            .build()
+            );
+
+            log.info("{} 님이 {} 방에 입장했습니다!", userName, roomId);
 
         } catch (Exception e) {
             log.error("joinRoom 처리 중 예외 발생", e);
@@ -109,27 +165,13 @@ public class GroupCallHandler extends TextWebSocketHandler {
             // IceCandidate 객체 생성
             IceCandidate candidate = new IceCandidate(candidateStr, sdpMid, sdpMLineIndex);
 
-            // 현재 세션 ID로 참가자 찾기
-            UserSession targetUser = null;
-            Room targetRoom = null;
-
-            for (Room room : roomManager.getRooms().values()) {
-                for (UserSession user : room.getParticipants().values()) {
-                    if (user.getSession().getId().equals(session.getId())) {
-                        targetUser = user;
-                        targetRoom = room;
-                        break;
-                    }
-                }
-                if (targetUser != null) break;
-            }
-
-            // WebRtcEndpoint에 ICE candidate 추가
-            if (targetUser != null) {
-                targetUser.addIceCandidate(candidate);
-                log.debug("ICE candidate 등록 완료: {}", candidateStr);
+            // 세션 기반으로 유저 찾기
+            UserSession user = roomManager.findUserSession(session);
+            if (user != null) {
+                user.addIceCandidate(candidate);
+                log.debug("ICE candidate 등록 완료 for {}: {}", user.getUserName(), candidateStr);
             } else {
-                log.warn("ICE candidate 처리 실패 - UserSession을 찾을 수 없음");
+                log.warn("ICE candidate 처리 실패 - UserSession 찾을 수 없음");
             }
 
         } catch (Exception e) {
@@ -137,36 +179,82 @@ public class GroupCallHandler extends TextWebSocketHandler {
         }
     }
 
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+        URI uri = session.getUri();
+        if (uri == null) {
+            session.close(CloseStatus.BAD_DATA);
+            return;
+        }
+
+        // 1. 쿼리스트링에서 token 추출
+        String query = uri.getQuery(); // ex: token=xxxxx
+        String token = null;
+
+        if (query != null) {
+            for (String param : query.split("&")) {
+                String[] pair = param.split("=");
+                if (pair.length == 2 && pair[0].equals("token")) {
+                    token = pair[1];
+                    break;
+                }
+            }
+        }
+
+        // 2. 토큰이 없거나 유효하지 않으면 연결 종료
+        if (token == null || !jwtProvider.validateToken(token)) {
+            log.warn("유효하지 않은 토큰으로 WebSocket 연결 시도");
+            session.close(CloseStatus.NOT_ACCEPTABLE.withReason("Invalid JWT"));
+            return;
+        }
+
+        // 3. JWT에서 사용자 정보 꺼내기
+        Claims claims = jwtProvider.parseClaims(token);
+        Long userId = Long.valueOf(claims.getSubject());
+        String email = claims.get("email", String.class);
+
+        // 4. 세션에 사용자 정보 저장
+        session.getAttributes().put("userId", userId);
+        session.getAttributes().put("email", email);
+
+        log.info("WebSocket 인증 성공 - userId: {}, email: {}", userId, email);
+    }
+
+
     private void handleLeaveRoom(WebSocketSession session) {
         try {
-            String userName = null;
-            Room roomToLeave = null;
+            // 세션 기반으로 사용자, 방 찾기
+            UserSession user = roomManager.findUserSession(session);
+            Room room = roomManager.findRoomBySession(session);
 
-            // 참가자 탐색 (세션 ID로)
-            for (Room room : roomManager.getRooms().values()) {
-                for (UserSession user : room.getParticipants().values()) {
-                    if (user.getSession().getId().equals(session.getId())) {
-                        userName = user.getUserName();
-                        roomToLeave = room;
-                        break;
-                    }
+            if (user != null && room != null) {
+                room.leave(user.getUserName());
+                log.info("{} 님이 {} 방에서 퇴장했습니다.", user.getUserName(), room.getRoomId());
+
+                // 출석 로그 left_at 업데이트
+                Long userId = (Long) session.getAttributes().get("userId");
+                Long meetingId = Long.parseLong(room.getRoomId()); // roomName = meetingId
+
+                Optional<User> userOpt = userRepository.findById(userId);
+                Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
+
+                if (userOpt.isPresent() && meetingOpt.isPresent()) {
+                    attendanceLogRepository.findByMeetingAndUser(meetingOpt.get(), userOpt.get())
+                            .ifPresent(attendanceLog -> {
+                                attendanceLog.setLeftAt(Instant.now());
+                                attendanceLogRepository.save(attendanceLog);
+                                log.debug("출석 로그 leftAt 업데이트 완료 (userId: {}, meetingId: {})", userId, meetingId);
+                            });
                 }
-                if (userName != null) break;
-            }
 
-            if (roomToLeave != null && userName != null) {
-                // 참가자 제거 및 리소스 해제
-                roomToLeave.leave(userName);
-                log.info("{} 님이 {} 방에서 퇴장했습니다.", userName, roomToLeave.getName());
-
-                // 방에 아무도 안 남으면 방 자체를 제거
-                if (roomToLeave.getParticipants().isEmpty()) {
-                    roomToLeave.close(); // Composite + MediaPipeline 해제
-                    roomManager.removeRoom(roomToLeave.getName());
-                    log.info("{} 방이 비어서 삭제되었습니다.", roomToLeave.getName());
+                // 방 비었으면 리소스 해제
+                if (room.getParticipants().isEmpty()) {
+                    room.close(); // Composite, MediaPipeline 해제
+                    roomManager.removeRoom(room.getRoomId());
+                    log.info("{} 방이 비어서 삭제되었습니다.", room.getRoomId());
                 }
             } else {
-                log.warn("퇴장 처리 실패: 세션에 해당하는 사용자를 찾지 못함");
+                log.warn("퇴장 실패 - 세션 기반 사용자 또는 방 찾기 실패");
             }
 
         } catch (Exception e) {
@@ -174,8 +262,17 @@ public class GroupCallHandler extends TextWebSocketHandler {
         }
 
         // 향후 확장 예시...
-        // 퇴장 시 DB에 left_at 저장 (attendance_log.update(...))
-        // 알림 전송 (SSE) 또는 다른 참가자에게 퇴장 메시지 전송
+        // attendance_log 테이블에 left_at 저장 (attendance_log.update(...))
+        // SSE 알림 전송
+        // “○○님이 퇴장했습니다” 브로드캐스트
+        // 현재 참가자 목록 실시간 갱신 (브라우저에서 제거 등)
+    }
+
+    // 클라이언트가 브라우저를 닫거나, 연결이 끊겼을 때 WebSocket 연결이 끊어짐
+    // Spring이 자동으로 afterConnectionClosed() 실행
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        handleLeaveRoom(session); // 자발적이든 비자발적이든 동일 로직 재사용
     }
 
 }
