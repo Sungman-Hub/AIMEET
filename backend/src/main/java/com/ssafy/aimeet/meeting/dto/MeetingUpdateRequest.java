@@ -10,4 +10,5 @@ public class MeetingUpdateRequest {
     private Instant startTime;
     private Instant endTime;
     private String summary;
+    private Boolean isRecording;
 }

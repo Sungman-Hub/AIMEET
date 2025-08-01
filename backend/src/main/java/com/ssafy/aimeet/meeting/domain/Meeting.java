@@ -33,16 +33,13 @@ public class Meeting {
     private boolean isRecording = false;
 
     @Column(name = "start_time", nullable = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant startTime;
 
     @Column(name = "end_time", nullable = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private Instant endTime;
 
     @Column(name = "created_at", updatable = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
-    private Instant createdAt;
+   private Instant createdAt;
 
     @Lob
     private String summary;
@@ -73,5 +70,11 @@ public class Meeting {
 
     public void updateEndTime(Instant endTime) {
         this.endTime = endTime;
+    }
+
+    public void setRecording(Boolean isRecording) {
+        if (isRecording != null) {
+            this.isRecording = isRecording;
+        }
     }
 }
