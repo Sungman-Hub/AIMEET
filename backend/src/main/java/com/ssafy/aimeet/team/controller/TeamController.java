@@ -1,5 +1,9 @@
 package com.ssafy.aimeet.team.controller;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.team.dto.*;
 import com.ssafy.aimeet.team.service.TeamService;
@@ -15,10 +19,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -34,14 +41,15 @@ public class TeamController {
     private final MeetingService meetingService;
 
     @Operation(summary = "팀 생성", description = "새로운 팀을 생성합니다.")
-    @PostMapping
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createTeam(
-            @RequestBody @Valid TeamCreateRequestDto requestDto,
+            @RequestPart("team") String teamJson,
+            @RequestPart(value = "teamImage", required = false) MultipartFile teamImage,
             @AuthenticationPrincipal User authenticatedUser) {
         
         if (authenticatedUser == null) {
             log.error("Authentication failed - no authenticated user");
-            return ResponseEntity.status(   401)
+            return ResponseEntity.status(401)
                     .body(Map.of("status", 401, "error", "로그인 정보가 없습니다."));
         }
         
@@ -49,7 +57,20 @@ public class TeamController {
                 authenticatedUser.getNickname(), authenticatedUser.getUserId());
         
         try {
-            TeamResponseDto response = teamService.createTeam(authenticatedUser.getUserId(), requestDto);
+            // JSON 파싱
+            ObjectMapper mapper = new ObjectMapper();
+            mapper.registerModule(new JavaTimeModule());
+            mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+            TeamCreateRequestDto requestDto;
+            try {
+                requestDto = mapper.readValue(teamJson, TeamCreateRequestDto.class);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("요청 형식이 잘못되었습니다.");
+            }
+            
+            TeamResponseDto response = teamService.createTeam(authenticatedUser.getUserId(), requestDto, teamImage);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             log.error("Error creating team: {}", e.getMessage());
@@ -59,10 +80,12 @@ public class TeamController {
     }
 
     @Operation(summary = "팀 수정", description = "기존 팀 정보를 수정합니다. 팀장만 수정 가능하며, 팀장 변경도 가능합니다.")
-    @PatchMapping("/{teamId}")
+    @PatchMapping(value = "/{teamId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateTeam(
             @PathVariable Long teamId,
-            @RequestBody @Valid TeamUpdateRequestDto requestDto,
+            @RequestPart("team") String teamJson,
+            @RequestPart(value = "teamImage", required = false) MultipartFile teamImage,
+            @RequestPart(value = "deleteImage", required = false) String deleteImage,
             @AuthenticationPrincipal User authenticatedUser) {
         
         log.info("updateTeam called - teamId: {}, authenticatedUser: {}", teamId, authenticatedUser);
@@ -77,7 +100,20 @@ public class TeamController {
                 teamId, authenticatedUser.getNickname(), authenticatedUser.getUserId());
         
         try {
-            TeamResponseDto response = teamService.updateTeam(teamId, authenticatedUser.getUserId(), requestDto);
+            // JSON 파싱
+            ObjectMapper mapper = new ObjectMapper();
+            mapper.registerModule(new JavaTimeModule());
+            mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+            TeamUpdateRequestDto requestDto;
+            try {
+                requestDto = mapper.readValue(teamJson, TeamUpdateRequestDto.class);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("요청 형식이 잘못되었습니다.");
+            }
+            
+            TeamResponseDto response = teamService.updateTeam(teamId, authenticatedUser.getUserId(), requestDto, teamImage, deleteImage);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             log.error("Error updating team {}: {}", teamId, e.getMessage());
