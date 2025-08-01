@@ -1,12 +1,18 @@
 package com.ssafy.aimeet.meeting.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.ssafy.aimeet.attendance.dto.AttendanceResponse;
 import com.ssafy.aimeet.meeting.domain.Meeting;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Builder
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class MeetingResponse {
     private Long meetingId;
 
@@ -16,14 +22,17 @@ public class MeetingResponse {
 
     private String title;
     private boolean isRecording;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
     private Instant startTime;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
     private Instant endTime;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
     private Instant createdAt;
     private String summary;
 
-//    private List<AttendanceDto> attendance;
+    private List<AttendanceResponse> attendance;
 
-    public static MeetingResponse from(Meeting meeting) { //  , List<AttendanceDto> attendance) {
+    public static MeetingResponse from(Meeting meeting, List<AttendanceResponse> attendanceList) {
         return MeetingResponse.builder()
                 .meetingId(meeting.getMeetingId())
                 .creatorId(meeting.getCreator().getUserId())
@@ -35,7 +44,11 @@ public class MeetingResponse {
                 .endTime(meeting.getEndTime())
                 .createdAt(meeting.getCreatedAt())
                 .summary(meeting.getSummary())
-                //  .attendance(attendance)
+                .attendance(attendanceList)
                 .build();
+    }
+
+    public static MeetingResponse from(Meeting meeting) {
+        return from(meeting, List.of()); // 출석 빈 리스트 전달
     }
 }
