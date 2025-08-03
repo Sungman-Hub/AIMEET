@@ -48,20 +48,56 @@ public class UserService {
     }
 
     @Transactional
-    public Optional<UserDto> updateUser(Long userId, UserUpdateRequest request) {
+    public Optional<UserDto> updateUser(Long userId, UserUpdateRequest request, MultipartFile profileImage) {
         Optional<User> optionalUser = userRepository.findById(userId);
 
-        if (optionalUser.isPresent()) {
-            User user = optionalUser.get();
-            user.setNickname(request.getNickname());
-            user.setDel(request.isDel());
-            user.setUpdatedAt(java.time.Instant.now());
-
-            UserDto dto = UserDto.from(user);
-            return Optional.of(dto);
-        } else {
+        if (optionalUser.isEmpty())
             return Optional.empty();
+
+        User user = optionalUser.get();
+
+        if (request.getNickname() != null) { // 닉네임을 넘겨 받은 경우에만 수정
+            String newNickname = request.getNickname();
+            // 본인의 닉네임과 다를 때만 중복 검사
+            if (!user.getNickname().equals(newNickname)) {
+                if (userRepository.existsByNickname(newNickname)) {
+                    return Optional.empty(); // 닉네임 중복
+                }
+            }
+            user.setNickname(newNickname);
         }
+
+        if (request.getIsDel() != null) {
+            user.setDel(request.getIsDel()); // Boolean -> boolean 자동 언박싱
+            System.out.println("탈퇴 상태 반영됨: " + request.getIsDel());
+        }
+
+        // 프로필 이미지 새로 업로드한 경우
+        if (profileImage != null && !profileImage.isEmpty()) {
+            if (!isAllowedExtension(profileImage)) {
+                log.warn("허용되지 않은 확장자: {}", profileImage.getOriginalFilename());
+                return Optional.empty();
+            }
+
+            Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
+            if (savedPath.isPresent()) {
+                user.setProfileImage(savedPath.get());
+            } else {
+                log.error("프로필 이미지 저장 실패");
+                return Optional.empty();
+            }
+        }
+
+        // 프로필 이미지 삭제 요청
+        if (Boolean.TRUE.equals(request.getDeleteProfileImage())) {
+            user.setProfileImage("/uploads/profile/default-profile.png"); // 기본 이미지 URL
+        }
+
+        user.setUpdatedAt(java.time.Instant.now());
+
+        UserDto dto = UserDto.from(user);
+        return Optional.of(dto);
+
     }
 
     @Transactional(readOnly = true)
@@ -83,7 +119,7 @@ public class UserService {
             return null;
         }
 
-        String imagePath = "/images/default_profile.png"; // 기본 경로
+        String imagePath = "/uploads/profile/default-profile.png"; // 기본 경로
 
         // 프로필 이미지 저장
         if (profileImage != null && !profileImage.isEmpty()) {
@@ -92,7 +128,8 @@ public class UserService {
                 return null;
             }
 
-                    Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
+            Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
+
             if (savedPath.isPresent()) {
                 imagePath = savedPath.get(); // 예: "/uploads/profile/profile_UUID.jpg"
             } else {
