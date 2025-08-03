@@ -19,6 +19,13 @@ public class AuthService {
             return false;
         }
 
+        // userId 추출
+        Long userId = jwtProvider.getUserIdFromToken(accessToken);
+
+        // Redis에서 refreshToken 삭제
+        String redisKey = "RT:" + userId;
+        redisTemplate.delete(redisKey);
+
         long expiration = jwtProvider.getExpiration(accessToken);
         String key = "logout:" + accessToken;
         redisTemplate.opsForValue().set(key, "logout", Duration.ofMillis(expiration));
