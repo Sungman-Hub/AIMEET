@@ -17,13 +17,13 @@ public class RoomManager {
         this.kurentoClient = kurentoClient;
     }
 
-    public Room getRoom(String roomName) {
-        return rooms.computeIfAbsent(roomName, name ->
+    public Room getRoom(String roomId) {
+        return rooms.computeIfAbsent(roomId, name ->
                 new Room(name, kurentoClient.createMediaPipeline()));
     }
 
-    public void removeRoom(String roomName) {
-        rooms.remove(roomName);
+    public void removeRoom(String roomId) {
+        rooms.remove(roomId);
     }
 
     public Map<String, Room> getRooms() {
@@ -49,8 +49,8 @@ public class RoomManager {
         return null;
     }
 
-    public boolean hasRoom(String roomName) {
-        return rooms.containsKey(roomName);
+    public boolean hasRoom(String roomId) {
+        return rooms.containsKey(roomId);
     }
 
     // 추후에 findRoomByUserName() 같은 메서드가 필요할 수 있음 (퇴장 처리용)

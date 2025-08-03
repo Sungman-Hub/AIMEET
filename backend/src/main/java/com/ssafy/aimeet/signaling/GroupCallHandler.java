@@ -57,6 +57,12 @@ public class GroupCallHandler extends TextWebSocketHandler {
             case "leaveRoom":
                 handleLeaveRoom(session);
                 break;
+            case "startRecording":
+                handleStartRecording(session, jsonMessage);
+                break;
+            case "stopRecording":
+                handleStopRecording(session, jsonMessage);
+                break;
             default:
                 log.warn("Unknown message ID: {}", id); // 정의되지 않은 메시지가 들어오면 경고를 출력
                 break;
@@ -89,7 +95,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             // 방이 이미 존재하는지 확인
             boolean roomExists = roomManager.hasRoom(roomId);
 
-            // 6. 방이 없는데 내가 생성자가 아니라면 → 생성 거절
+            // 6. 방이 없는데 내가 회의 생성자가 아니라면 → 생성 거절
             if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
                 log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
                 JsonObject error = new JsonObject();
@@ -262,7 +268,6 @@ public class GroupCallHandler extends TextWebSocketHandler {
         }
 
         // 향후 확장 예시...
-        // attendance_log 테이블에 left_at 저장 (attendance_log.update(...))
         // SSE 알림 전송
         // “○○님이 퇴장했습니다” 브로드캐스트
         // 현재 참가자 목록 실시간 갱신 (브라우저에서 제거 등)
@@ -273,6 +278,85 @@ public class GroupCallHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         handleLeaveRoom(session); // 자발적이든 비자발적이든 동일 로직 재사용
+    }
+
+    private void handleStartRecording(WebSocketSession session, JsonObject message) {
+        try {
+            Long meetingId = message.get("meetingId").getAsLong();
+            String roomId = String.valueOf(meetingId);
+
+            Room room = roomManager.getRoom(roomId);
+            if (room == null) {
+                log.warn("녹음 시작 요청 실패 - 존재하지 않는 방: {}", roomId);
+                return;
+            }
+
+            // 호스트 검증
+            Long userId = (Long) session.getAttributes().get("userId");
+            Meeting meeting = meetingRepository.findById(meetingId)
+                    .orElseThrow(() -> new IllegalArgumentException("회의 없음"));
+            if (!meeting.getCreator().getUserId().equals(userId)) {
+                log.warn("녹음 시작 권한 없음 - 요청자: {}, 호스트: {}", userId, meeting.getCreator().getUserId());
+                return;
+            }
+
+            // DB에 녹음 상태 업데이트
+            meeting.setRecording(true);
+            meetingRepository.save(meeting);
+
+            // 회의방 참가자 모두에게 메시지 전송
+            JsonObject notify = new JsonObject();
+            notify.addProperty("id", "recordingStarted");
+
+            for (UserSession participant : room.getParticipants().values()) {
+                participant.getSession().sendMessage(new TextMessage(notify.toString()));
+            }
+
+            log.info("녹음 시작 - 모든 참여자에게 전파 완료");
+
+        } catch (Exception e) {
+            log.error("녹음 시작 처리 중 예외 발생", e);
+        }
+    }
+
+    private void handleStopRecording(WebSocketSession session, JsonObject message) {
+        try {
+            Long meetingId = message.get("meetingId").getAsLong();
+            String roomId = String.valueOf(meetingId);
+
+            Room room = roomManager.getRoom(roomId);
+            if (room == null) {
+                log.warn("녹음 종료 요청 실패 - 존재하지 않는 방: {}", roomId);
+                return;
+            }
+
+            // 호스트 검증
+            Long userId = (Long) session.getAttributes().get("userId");
+            Meeting meeting = meetingRepository.findById(meetingId)
+                    .orElseThrow(() -> new IllegalArgumentException("회의 없음"));
+
+            if (!meeting.getCreator().getUserId().equals(userId)) {
+                log.warn("녹음 종료 권한 없음 - 요청자: {}, 호스트: {}", userId, meeting.getCreator().getUserId());
+                return;
+            }
+
+            // DB 상태 갱신
+            meeting.setRecording(false);
+            meetingRepository.save(meeting);
+
+            // 모든 참여자에게 녹음 종료 메시지 브로드캐스트
+            JsonObject notify = new JsonObject();
+            notify.addProperty("id", "recordingStopped");
+
+            for (UserSession participant : room.getParticipants().values()) {
+                participant.getSession().sendMessage(new TextMessage(notify.toString()));
+            }
+
+            log.info("녹음 종료 - 모든 참여자에게 전파 완료");
+
+        } catch (Exception e) {
+            log.error("녹음 종료 처리 중 예외 발생", e);
+        }
     }
 
 }
