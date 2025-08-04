@@ -215,35 +215,6 @@ public class MeetingService {
         return result;
     }
 
-    // 미팅 요약
-    @Transactional
-    public Optional<MeetingResponse> summarizeMeeting(Long meetingId, User user) {
-        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
-        // 미팅을 찾을 수 없을 시
-        if (optionalMeeting.isEmpty()) {
-            log.warn("회의 요약 실패 - 미팅 ID {} 없음", meetingId);
-            return Optional.empty();
-        }
-
-        Meeting meeting = optionalMeeting.get();
-        Team team = meeting.getTeam();
-
-        // 팀원 권한 확인
-        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
-            log.warn("회의 요약 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
-            return Optional.empty();
-        }
-
-        // TODO: STT 결과 통합 / 요약요청
-
-        // 요약 저장 
-        String summary = "테스트 수정 요약 글";
-        meeting.updateSummary(summary);
-
-        log.info("미팅 요약 완료. 미팅 ID: {}", meetingId);
-        return Optional.of(MeetingResponse.from(meeting));
-    }
-
     // 미팅 수정
     @Transactional
     public Optional<MeetingResponse> updateMeeting(Long meetingId, Long userId, MeetingUpdateRequest request) {
