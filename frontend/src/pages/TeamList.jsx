@@ -1,6 +1,6 @@
 // 정보를 받아오기 위해 useState import
 import { useRef, useState, useEffect } from "react";
-//서버로 요청을 보내기위해 axios import
+// 서버로 요청을 보내기 위해 axios import
 import axios from "@/apis/axiosInstance";
 
 // Component import
@@ -10,17 +10,22 @@ import TeamListPurple from "@/assets/icon/team_list_purple.svg";
 import TeamListBlack from "@/assets/icon/team_list_black.svg";
 import TeamBoxPurple from "@/assets/icon/team_box_purple.svg";
 import TeamBoxBlack from "@/assets/icon/team_box_black.svg";
-
-// TeamList를 보여주기 위한 TeamBoxCard, TeamListCard import
+import PlusButton from "@/components/PlusButton";          // ★ 추가
 import TeamBoxCard from "@/components/TeamBoxCard";
 import TeamListCard from "@/components/TeamListCard";
+import TeamInfoModal from "@/components/TeamInfoModal";
+import TeamCreateModal from "@/components/TeamCreateModal";       // ★ 추가
 
 const TeamList = function () {
   // TeamList를 보여주는 형태를 알기 위한 isBox 변수 선언
   const [isBox, setIsBox] = useState(true);
 
-  // TeamList를 받아오는 변수 teamList변수 선언
+  // TeamList를 받아오는 변수 teamList 변수 선언
   const [teamList, setTeamList] = useState(null);
+  const [selected, setSelected] = useState(null);
+
+  // ★ 플러스 버튼으로 여는 팀 생성 모달
+  const [openCreate, setOpenCreate] = useState(false);
 
   // 가져올 팀 목록에 대한 정보를 관리하는 변수 그룹화하여 선언
   const userSearch = useRef("");
@@ -53,7 +58,7 @@ const TeamList = function () {
     searchTargetRef.current = value; // 검색 요청용
   };
 
-  // category의 값을 바꾸는 함수 handleCategroy 함수 선언
+  // category의 값을 바꾸는 함수 handleCategory 함수 선언
   const handleCategory = function (value) {
     setSearchParams((preState) => ({
       ...preState,
@@ -62,15 +67,12 @@ const TeamList = function () {
   };
 
   // onMounted일 때 서버로 TeamList를 받아오기 위해 useEffect 함수
-
   useEffect(() => {
     axios({
       method: "GET",
-      url: `/teams?keyword=${userSearch.current}&searchTarget=${
-        searchTargetRef.current
-      }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${
-        searchParams.size
-      }`,
+      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current
+        }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${searchParams.size
+        }`,
     })
       .then((res) => {
         setTeamList(res.data.content);
@@ -78,10 +80,8 @@ const TeamList = function () {
       .catch((err) => {
         console.log("에러 발생", err);
         console.log(
-          `/teams?keyword=${userSearch.current}&searchTarget=${
-            searchTargetRef.current
-          }&category=${searchParams.category}&page=${
-            searchParams.page - 1
+          `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current
+          }&category=${searchParams.category}&page=${searchParams.page - 1
           }&size=${searchParams.size}`
         );
       });
@@ -135,9 +135,8 @@ const TeamList = function () {
           <p
             key={option.value}
             onClick={() => handleCategory(option.value)} // 클릭 시 선택된 카테고리로 업데이트
-            className={`mx-12 cursor-pointer ${
-              searchParams.category === option.value ? "font-bold" : ""
-            }`} // 선택된 카테고리만 bold 처리
+            className={`mx-12 cursor-pointer ${searchParams.category === option.value ? "font-bold" : ""
+              }`} // 선택된 카테고리만 bold 처리
           >
             {option.label}
           </p>
@@ -148,26 +147,16 @@ const TeamList = function () {
           isBox ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-[100px] gap-y-6 justify-items-center">
               {teamList.map((team) => (
-                <TeamBoxCard
-                  key={team.teamId} // key 속성 추가
-                  teamId={team.teamId}
-                  teamImage={team.profileImage}
-                  teamName={team.name}
-                  teamTag={team.category}
-                />
+                <TeamBoxCard key={team.teamId} team={team} onCardClick={(t) => setSelected(t)} />
               ))}
             </div>
           ) : (
             <div className="flex flex-col justify-center items-center">
               {teamList.map((team) => (
                 <TeamListCard
-                  key={team.teamid} // key 속성 추가
-                  teamId={team.teamid}
-                  teamImage={team.profileImage}
-                  teamLeader={team.leaderNickname}
-                  teamTag={team.category}
-                  teamName={team.name}
-                  teamDescription={team.description}
+                  key={team.teamId}
+                  team={team}
+                  onCardClick={(t) => setSelected(t)}
                 />
               ))}
             </div>
@@ -176,6 +165,25 @@ const TeamList = function () {
           <p>팀이 없습니다.</p>
         )}
       </div>
+      <TeamInfoModal
+        open={!!selected}
+        team={selected}
+        onClose={() => setSelected(null)}
+        onRequestJoin={(id) => {
+          console.log("참여 요청:", id);
+          setSelected(null);
+        }}
+      />
+
+      {/* ▼▼▼ 플러스 버튼 & 팀 생성 모달 ▼▼▼ */}
+      <div className="absolute bottom-4 right-4">
+        <PlusButton onClick={() => setOpenCreate(true)} />
+      </div>
+      <TeamCreateModal
+        isOpen={openCreate}
+        onClose={() => setOpenCreate(false)}
+      /* 필요하다면 다른 props 전달 */
+      />
     </div>
   );
 };

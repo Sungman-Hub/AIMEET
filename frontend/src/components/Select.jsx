@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const Select = ({
     value,
     onValueChange,
+    label,
     options = [],
     placeholder = "선택하세요",
     className,
@@ -32,6 +33,7 @@ const Select = ({
                         "w-[--radix-select-trigger-width] mt-1 bg-white rounded-md border border-[#C9BFFB] shadow-lg overflow-hidden z-50"
                     )}
                 >
+
                     <RadixSelect.Viewport
                         className="p-1 max-h-48 overflow-y-auto" // ✅ 높이 제한 + 스크롤 추가
                     >

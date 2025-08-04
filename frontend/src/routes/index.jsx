@@ -17,10 +17,10 @@ const AppRoutes = () => {
           <Route path="/" element={<Home />} />
           <Route path="/test" element={<ComponentTest />} />
           <Route path="/test2" element={<Test2 />} />
-          <Route path="/mypage/:userId" element={<MyPage />} />
+          <Route path="/mypage" element={<MyPage />} />
           <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
           <Route path="/teams" element={<TeamList />} />
-          <Route path="/team/:teamId" element={<TeamMain />} />
+          <Route path="/teams/:teamId" element={<TeamMain />} />
         </Routes>
       </div>
     </div>

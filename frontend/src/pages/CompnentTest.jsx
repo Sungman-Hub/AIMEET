@@ -7,7 +7,7 @@ import DateSelect from "../components/DateSelect";
 import TimeSelect from "../components/TimeSelect";
 import CreateMeetingModal from "../components/CreateMeetingModal";
 import RegisterStepModal from "../components/RegisterStepModal";
-import TeamCreateModal from "../components/TeamCreateForm";
+import TeamCreateModal from "../components/TeamCreateModal";
 import Google from "../components/Googletest";
 import MeetingCalendar from "../components/Calender";
 import axios from "@/apis/axiosInstance";

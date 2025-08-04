@@ -7,12 +7,14 @@ import logoutIcon from "@/assets/icon/logout_icon.svg";
 import loginIcon from "@/assets/icon/login_icon.svg";
 import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
+import { Navigate, useNavigate } from "react-router-dom";
 
 const Header = () => {
   const { isLoggedIn, logout } = useAuth();
   const [hasNotification, setHasNotification] = useState(false);
   // 로그인 모달을 띄울 변수 설정
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const navigate = useNavigate();
 
   const handleLogoClick = () => {
     console.log("로고 클릭");
@@ -24,6 +26,7 @@ const Header = () => {
 
   const handleUserClick = () => {
     console.log("마이페이지 클릭");
+    navigate("/mypage");
   };
 
   const handleLoginClick = () => {
