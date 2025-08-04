@@ -10,12 +10,12 @@ import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.Optional;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -71,4 +71,18 @@ public class STTService {
         return true;
     }
 
+    // 매일 새벽 3시에 30일 지난 stt log 삭제
+    @Scheduled(cron = "0 0 3 * * ?")
+    public void deleteOldSttLogs() {
+        Instant cutoff = Instant.now().minus(30, ChronoUnit.DAYS);
+        List<SttLog> oldLogs = sttRepository.findByCreatedAtBefore(cutoff);
+
+        if (oldLogs.isEmpty()) {
+            log.info("STT 로그 없어 삭제 불가");
+            return;
+        }
+
+        sttRepository.deleteAll(oldLogs);
+        log.info("{}개의 STT 로그 삭제 완료", oldLogs.size());
+    }
 }
