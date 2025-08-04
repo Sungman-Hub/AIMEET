@@ -38,7 +38,7 @@ public class TeamService {
 
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
-    // 팀 프로필 이미지 크기 제한 (5MB)
+    // 팀 프로필 이미지 크기 제한 (50MB)
     private final long MAX_TEAM_IMAGE_SIZE = 50 * 1024 * 1024;
 
     /**
@@ -85,7 +85,7 @@ public class TeamService {
             }
         } else {
             // 이미지가 없으면 기본 이미지로 설정
-            savedTeam.setProfileImage("/uploads/team-profile/team_default.img");
+            savedTeam.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg");
             teamRepository.save(savedTeam);
             log.info("팀 기본 이미지 설정: {}", savedTeam.getProfileImage());
         }
@@ -237,7 +237,7 @@ public class TeamService {
         if (deleteImage != null && "true".equals(deleteImage.trim())) {
             if (team.getProfileImage() != null) {
                 fileStorageService.delete(team.getProfileImage());
-                team.setProfileImage("/uploads/team-profile/team_default.img"); // 기본 이미지로 설정
+                team.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg"); // 기본 이미지로 설정
                 log.info("팀 이미지 삭제 완료, 기본 이미지로 설정: {}", team.getProfileImage());
             }
         }
@@ -254,7 +254,7 @@ public class TeamService {
             }
 
             // 기존 이미지 삭제
-            if (team.getProfileImage() != null && !team.getProfileImage().equals("/uploads/team-profile/team_default.img")) {
+            if (team.getProfileImage() != null && !team.getProfileImage().equals("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg")) {
                 fileStorageService.delete(team.getProfileImage());
                 log.info("기존 팀 이미지 삭제: {}", team.getProfileImage());
             }
