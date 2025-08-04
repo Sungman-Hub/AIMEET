@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.signaling;
 
 import org.kurento.client.KurentoClient;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
+@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class RoomManager {
 
     private final KurentoClient kurentoClient;
