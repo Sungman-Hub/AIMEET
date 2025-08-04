@@ -38,7 +38,7 @@ public class TeamService {
 
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
-    // 팀 프로필 이미지 크기 제한 (5MB)
+    // 팀 프로필 이미지 크기 제한 (50MB)
     private final long MAX_TEAM_IMAGE_SIZE = 50 * 1024 * 1024;
 
     /**
@@ -74,18 +74,18 @@ public class TeamService {
                 throw new RuntimeException("파일 크기가 너무 큽니다. (최대 5MB)");
             }
 
-            Optional<String> savedPath = fileStorageService.saveTeamImage(teamImage, savedTeam.getTeamId());
-            if (savedPath.isPresent()) {
-                savedTeam.setProfileImage(savedPath.get());
+            Optional<String> savedImageUrl = fileStorageService.saveTeamImage(teamImage, savedTeam.getTeamId());
+            if (savedImageUrl.isPresent()) {
+                savedTeam.setProfileImage(savedImageUrl.get());
                 teamRepository.save(savedTeam);
-                log.info("팀 이미지 저장 완료: {}", savedPath.get());
+                log.info("팀 이미지 저장 완료: {}", savedImageUrl.get());
             } else {
                 log.error("팀 이미지 저장 실패");
                 throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
             }
         } else {
             // 이미지가 없으면 기본 이미지로 설정
-            savedTeam.setProfileImage("/uploads/team-profile/team_default.img");
+            savedTeam.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg");
             teamRepository.save(savedTeam);
             log.info("팀 기본 이미지 설정: {}", savedTeam.getProfileImage());
         }
@@ -237,7 +237,7 @@ public class TeamService {
         if (deleteImage != null && "true".equals(deleteImage.trim())) {
             if (team.getProfileImage() != null) {
                 fileStorageService.delete(team.getProfileImage());
-                team.setProfileImage("/uploads/team-profile/team_default.img"); // 기본 이미지로 설정
+                team.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg"); // 기본 이미지로 설정
                 log.info("팀 이미지 삭제 완료, 기본 이미지로 설정: {}", team.getProfileImage());
             }
         }
@@ -254,16 +254,16 @@ public class TeamService {
             }
 
             // 기존 이미지 삭제
-            if (team.getProfileImage() != null && !team.getProfileImage().equals("/uploads/team-profile/team_default.img")) {
+            if (team.getProfileImage() != null && !team.getProfileImage().equals("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg")) {
                 fileStorageService.delete(team.getProfileImage());
                 log.info("기존 팀 이미지 삭제: {}", team.getProfileImage());
             }
 
             // 새 이미지 저장
-            Optional<String> savedPath = fileStorageService.saveTeamImage(teamImage, teamId);
-            if (savedPath.isPresent()) {
-                team.setProfileImage(savedPath.get());
-                log.info("팀 이미지 업데이트 완료: {}", savedPath.get());
+            Optional<String> savedImageUrl = fileStorageService.saveTeamImage(teamImage, teamId);
+            if (savedImageUrl.isPresent()) {
+                team.setProfileImage(savedImageUrl.get());
+                log.info("팀 이미지 업데이트 완료: {}", savedImageUrl.get());
             } else {
                 log.error("팀 이미지 저장 실패");
                 throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
