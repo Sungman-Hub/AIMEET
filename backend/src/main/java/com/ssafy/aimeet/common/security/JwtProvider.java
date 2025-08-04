@@ -142,7 +142,7 @@ public class JwtProvider {
         return expiration.getTime() - System.currentTimeMillis();
     }
 
-    public long getRefreshTokenExpirationSeconds() {
-        return REFRESH_TOKEN_EXPIRATION / 1000L; // → 밀리초 → 초 단위로 변환
+    public long getRefreshTokenExpirationMillis() {
+        return REFRESH_TOKEN_EXPIRATION;
     }
 }
