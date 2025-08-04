@@ -14,21 +14,22 @@ public class AuthService {
     private final RedisTemplate<String, String> redisTemplate;
     private final JwtProvider jwtProvider; // JWT 유효성 검사, 만료시간 추출
 
-    public boolean logout(String accessToken) {
+    public boolean logout(String accessToken, String handle) {
         if (!jwtProvider.validateToken(accessToken)) {
             return false;
         }
 
-        // userId 추출
-        Long userId = jwtProvider.getUserIdFromToken(accessToken);
+        // Redis에서 handle → refreshToken 제거
+        if (handle != null && !handle.isBlank()) {
+            String redisKey = "handle:" + handle;
+            redisTemplate.delete(redisKey);
+        }
 
-        // Redis에서 refreshToken 삭제
-        String redisKey = "RT:" + userId;
-        redisTemplate.delete(redisKey);
-
+        // accessToken 만료 시간만큼 블랙리스트 등록
         long expiration = jwtProvider.getExpiration(accessToken);
         String key = "logout:" + accessToken;
         redisTemplate.opsForValue().set(key, "logout", Duration.ofMillis(expiration));
+
         return true;
     }
 
