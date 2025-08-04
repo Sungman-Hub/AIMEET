@@ -73,7 +73,7 @@ public class UserService {
         }
 
         // 프로필 이미지 새로 업로드한 경우
-        if (profileImage != null && !profileImage.isEmpty()) {
+        if (profileImage != null && !profileImage.isEmpty() && !request.getDeleteProfileImage()) {
             if (!isAllowedExtension(profileImage)) {
                 log.warn("허용되지 않은 확장자: {}", profileImage.getOriginalFilename());
                 return Optional.empty();
@@ -81,7 +81,7 @@ public class UserService {
 
             Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
             if (savedPath.isPresent()) {
-                user.setProfileImage(savedPath.get());
+                user.setProfileImage("https://i13a503.p.ssafy.io:3001" + savedPath.get());
             } else {
                 log.error("프로필 이미지 저장 실패");
                 return Optional.empty();
@@ -90,7 +90,7 @@ public class UserService {
 
         // 프로필 이미지 삭제 요청
         if (Boolean.TRUE.equals(request.getDeleteProfileImage())) {
-            user.setProfileImage("/uploads/profile/default-profile.png"); // 기본 이미지 URL
+            user.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/profile/default-profile.png"); // 기본 이미지 URL
         }
 
         user.setUpdatedAt(java.time.Instant.now());
@@ -119,7 +119,7 @@ public class UserService {
             return null;
         }
 
-        String imagePath = "/uploads/profile/default-profile.png"; // 기본 경로
+        String imagePath = "https://i13a503.p.ssafy.io:3001/uploads/profile/default-profile.png"; // 기본 경로
 
         // 프로필 이미지 저장
         if (profileImage != null && !profileImage.isEmpty()) {
@@ -131,7 +131,7 @@ public class UserService {
             Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
 
             if (savedPath.isPresent()) {
-                imagePath = savedPath.get(); // 예: "/uploads/profile/profile_UUID.jpg"
+                imagePath = "https://i13a503.p.ssafy.io:3001" + savedPath.get(); // 예: "/uploads/profile/profile_UUID.jpg"
             } else {
                 log.error("프로필 이미지 저장 실패");
                 return null;
