@@ -8,10 +8,9 @@ import WhiteBoard from "@/assets/icon/whiteboard_icon.svg";
 import NoWhiteBoard from "@/assets/icon/no_whiteboard_icon.svg";
 import { useState } from "react";
 
-const MeetingTools = () => {
+const MeetingTools = ({ sharing, setSharing }) => {
   const [onMic, setOnMic] = useState(true);
   const [onCamera, setOnCamera] = useState(true);
-  const [onScreen, setOnScreen] = useState(true);
   const [onWhiteBoard, setOnWhiteBoard] = useState(true);
 
   const handleMic = function () {
@@ -25,8 +24,7 @@ const MeetingTools = () => {
   };
 
   const handleScreen = function () {
-    setOnScreen(!onScreen);
-    console.log("Screen 클릭");
+    setSharing(!sharing);
   };
 
   const handleWhiteBoard = function () {
@@ -49,7 +47,7 @@ const MeetingTools = () => {
           onClick={handleCamera}
         />
         <img
-          src={onScreen ? Screen : NoScreen}
+          src={sharing ? Screen : NoScreen}
           alt="Screen"
           className="w-6 h-6"
           onClick={handleScreen}
