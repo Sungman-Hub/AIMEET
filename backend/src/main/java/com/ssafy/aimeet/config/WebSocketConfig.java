@@ -2,12 +2,14 @@ package com.ssafy.aimeet.config;
 
 import com.ssafy.aimeet.signaling.GroupCallHandler;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.*;
 
 @Configuration
 @EnableWebSocket
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class WebSocketConfig implements WebSocketConfigurer {
 
     private final GroupCallHandler groupCallHandler;
