@@ -25,6 +25,8 @@ repositories {
 }
 
 dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	implementation 'com.google.code.gson:gson:2.10.1'
 	implementation 'org.kurento:kurento-client:6.18.0'
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'

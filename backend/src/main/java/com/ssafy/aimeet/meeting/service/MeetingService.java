@@ -6,8 +6,14 @@ import com.ssafy.aimeet.attendance.dto.AttendanceResponse;
 import com.ssafy.aimeet.attendance.repository.AttendanceLogRepository;
 import com.ssafy.aimeet.attendance.repository.AttendanceRepository;
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
+import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.email.dto.EmailRequest;
+import com.ssafy.aimeet.email.service.EmailService;
 import com.ssafy.aimeet.meeting.dto.MeetingListResponse;
 import com.ssafy.aimeet.meeting.dto.MeetingUpdateRequest;
+import com.ssafy.aimeet.notification.domain.EmailNotification;
+import com.ssafy.aimeet.notification.repository.EmailNotificationRepository;
+import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.user.domain.User;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +27,11 @@ import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.team.domain.Team;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.TemplateEngine;
 
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 
@@ -34,12 +44,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MeetingService {
 
+    private final EmailService emailService;
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
     private final AttendanceRepository attendanceRepository;
     private final AttendanceLogRepository attendanceLogRepository;
+    private final EmailNotificationRepository emailNotificationRepository;
+    private final TemplateEngine templateEngine;
 
     // 출석률 설정
     private static final double ATTENDANCE_RATE = 0.9;
@@ -92,6 +105,44 @@ public class MeetingService {
                 .build();
 
         Meeting savedMeeting = meetingRepository.save(meeting);
+
+        // 팀원 목록 조회
+        List<TeamMember> members = teamMemberRepository.findByTeamAndStatus(team, MemberStatus.ACCEPTED);
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                .withZone(ZoneId.of("Asia/Seoul")); // KST
+
+        String formattedStartTime = formatter.format(meeting.getStartTime());
+
+        // 메일 전송 + 알림 예약
+        for (TeamMember member : members) {
+            Context context = new Context();
+            context.setVariable("title", meeting.getTitle());
+            context.setVariable("startTime", formattedStartTime);
+            context.setVariable("meetingId", meeting.getMeetingId());
+
+            String html = templateEngine.process("email/meeting_reminder", context);
+
+            // 1) 즉시 메일 전송
+            emailService.sendHtmlMail(EmailRequest.builder()
+                    .to(member.getUser().getEmail())
+                    .subject("AIMeet - 새로운 회의가 등록되었습니다.")
+                    .content(html)
+                    .build());
+
+            // 2) 이메일 알림 예약 저장
+            EmailNotification noti = EmailNotification.builder()
+                    .user(member.getUser())
+                    .meeting(savedMeeting)
+                    .eventTime(meeting.getStartTime())
+                    .notifyTime(meeting.getStartTime().minus(30, ChronoUnit.MINUTES))
+                    .isSent(false)
+                    .build();
+
+            emailNotificationRepository.save(noti);
+        }
+
+
         log.info("미팅 생성 완료. 미팅 ID: {}, 팀 ID: {}, 생성자 ID: {}",
                 savedMeeting.getMeetingId(), savedMeeting.getTeam().getTeamId(), savedMeeting.getCreator().getUserId());
 

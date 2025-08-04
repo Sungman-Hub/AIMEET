@@ -1,0 +1,41 @@
+<!-- meeting_reminder.html -->
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="UTF-8">
+    <title>회의 알림</title>
+</head>
+<body style="font-family: Arial, sans-serif; background-color: #f7f7f7; padding: 20px;">
+
+<div style="max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+    <h2 style="color: #2a9d8f;">📢 회의가 곧 시작됩니다!</h2>
+
+    <p style="font-size: 16px;">안녕하세요,</p>
+    <p style="font-size: 16px;">아래 회의가 곧 시작될 예정입니다.</p>
+
+    <table style="width: 100%; margin-top: 20px; font-size: 15px;">
+        <tr>
+            <td style="font-weight: bold;">회의 제목:</td>
+            <td th:text="${title}">AI 회의 프로젝트 킥오프</td>
+        </tr>
+        <tr>
+            <td style="font-weight: bold;">시작 시간:</td>
+            <td th:text="${startTime}">2025-08-04 18:00</td>
+        </tr>
+    </table>
+
+    <div style="margin-top: 30px; text-align: center;">
+        <a th:href="@{https://aimeet.com/meeting/{id}(id=${meetingId})}"
+           style="display: inline-block; padding: 12px 24px; background-color: #2a9d8f; color: white; border-radius: 5px; text-decoration: none;">
+            👉 회의 참가하기
+        </a>
+    </div>
+
+    <p style="margin-top: 40px; font-size: 12px; color: gray;">
+        이 메일은 Aimeet 시스템에 등록된 일정에 따라 발송되었습니다.<br>
+        문의: aimeet.support@example.com
+    </p>
+</div>
+
+</body>
+</html>
