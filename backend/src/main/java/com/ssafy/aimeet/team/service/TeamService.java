@@ -74,11 +74,11 @@ public class TeamService {
                 throw new RuntimeException("파일 크기가 너무 큽니다. (최대 5MB)");
             }
 
-            Optional<String> savedPath = fileStorageService.saveTeamImage(teamImage, savedTeam.getTeamId());
-            if (savedPath.isPresent()) {
-                savedTeam.setProfileImage(savedPath.get());
+            Optional<String> savedImageUrl = fileStorageService.saveTeamImage(teamImage, savedTeam.getTeamId());
+            if (savedImageUrl.isPresent()) {
+                savedTeam.setProfileImage(savedImageUrl.get());
                 teamRepository.save(savedTeam);
-                log.info("팀 이미지 저장 완료: {}", savedPath.get());
+                log.info("팀 이미지 저장 완료: {}", savedImageUrl.get());
             } else {
                 log.error("팀 이미지 저장 실패");
                 throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
@@ -260,10 +260,10 @@ public class TeamService {
             }
 
             // 새 이미지 저장
-            Optional<String> savedPath = fileStorageService.saveTeamImage(teamImage, teamId);
-            if (savedPath.isPresent()) {
-                team.setProfileImage(savedPath.get());
-                log.info("팀 이미지 업데이트 완료: {}", savedPath.get());
+            Optional<String> savedImageUrl = fileStorageService.saveTeamImage(teamImage, teamId);
+            if (savedImageUrl.isPresent()) {
+                team.setProfileImage(savedImageUrl.get());
+                log.info("팀 이미지 업데이트 완료: {}", savedImageUrl.get());
             } else {
                 log.error("팀 이미지 저장 실패");
                 throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
