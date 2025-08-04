@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
 import java.util.Collections;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -49,9 +50,11 @@ public class GoogleLoginService {
 //            System.out.println("받은 idToken = " + request.getIdToken());
 
             if (idToken == null) {
-                // 401 Unauthorized
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body("유효하지 않은 토큰입니다.");
+                        .body(Map.of(
+                                "success", false,
+                                "message", "유효하지 않은 토큰입니다."
+                        ));
             }
 
             GoogleIdToken.Payload payload = idToken.getPayload();
@@ -115,7 +118,10 @@ public class GoogleLoginService {
 
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Google 인증 실패: " + e.getMessage());
+                    .body(Map.of(
+                            "success", false,
+                            "message", "Google 인증 실패: " + e.getMessage()
+                    ));
         }
     }
 }
