@@ -13,6 +13,7 @@ const MeetingTools = ({ sharing, setSharing }) => {
   const [onCamera, setOnCamera] = useState(true);
   const [onWhiteBoard, setOnWhiteBoard] = useState(true);
 
+  // 수정해야할 부분
   const handleMic = function () {
     setOnMic(!onMic);
     console.log("Mic 클릭");
