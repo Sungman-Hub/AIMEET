@@ -78,7 +78,7 @@ public class FileStorageService {
     }
 
     /**
-     * 팀 이미지 저장 (예: /uploads/team-profile/42/teamImage_UUID.jpg)
+     * 팀 이미지 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/team-profile/42/teamImage_UUID.jpg)
      */
     public Optional<String> saveTeamImage(MultipartFile file, Long teamId) {
         return save(file, "team-profile/" + teamId, "teamImage");
