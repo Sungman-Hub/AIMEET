@@ -104,4 +104,8 @@ public class Team {
     public void changeLeader(User newLeader) {
         this.leader = newLeader;
     }
+
+    public void setProfileImage(String profileImage) {
+        this.profileImage = profileImage;
+    }
 } 
