@@ -5,6 +5,7 @@ import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
+import com.ssafy.aimeet.team.dto.TeamJoinRequestResult;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.user.domain.User;
@@ -93,6 +94,25 @@ public class TeamMemberService {
                 requestDto.getTeamId(), userId, currentAcceptedCount);
 
         return TeamMemberResponseDto.from(savedTeamMember);
+    }
+
+    /**
+     * 팀 가입 요청 정보 조회 (알림 생성용)
+     */
+    public TeamJoinRequestResult getJoinRequestInfo(Long requesterId, Long teamId) {
+        log.info("팀 가입 요청 정보 조회. requesterId: {}, teamId: {}", requesterId, teamId);
+        
+        User requester = userRepository.findById(requesterId)
+                .orElseThrow(() -> new RuntimeException("요청자를 찾을 수 없습니다."));
+        
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> new RuntimeException("팀을 찾을 수 없습니다."));
+        
+        return new TeamJoinRequestResult(
+            team.getLeader().getUserId(),
+            requester.getNickname(),
+            team.getName()
+        );
     }
 
     /**
@@ -389,7 +409,7 @@ public class TeamMemberService {
      * 팀장 권한으로 팀 멤버 삭제
      */
     @Transactional
-    public String deleteTeamMemberByLeader(Long teamMemberId, Long leaderId) {
+    public TeamMemberDeletionResult deleteTeamMemberByLeader(Long teamMemberId, Long leaderId) {
         log.info("팀장 권한으로 팀 멤버 삭제. teamMemberId: {}, leaderId: {}", teamMemberId, leaderId);
         
         TeamMember teamMember = teamMemberRepository.findById(teamMemberId)
@@ -412,8 +432,10 @@ public class TeamMemberService {
             throw new RuntimeException("팀장은 자신을 삭제할 수 없습니다.");
         }
 
-        // 삭제 전 상태 저장
+        // 삭제 전 정보 저장
         String status = teamMember.getStatus().toString();
+        Long deletedUserId = teamMember.getUser().getUserId();
+        String teamName = team.getName();
         
         // 팀 멤버 삭제
         teamMemberRepository.delete(teamMember);
@@ -429,16 +451,16 @@ public class TeamMemberService {
         }
         
         log.info("팀 멤버 삭제 완료. teamMemberId: {}, 팀 ID: {}, 삭제된 사용자 ID: {}, 팀장 ID: {}, 상태: {}, 현재 멤버 수: {}, 팀 잠금 상태: {}", 
-                teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId, status, newCurrentAcceptedCount, team.getLocked());
+                teamMemberId, team.getTeamId(), deletedUserId, leaderId, status, newCurrentAcceptedCount, team.getLocked());
         
-        return status;
+        return new TeamMemberDeletionResult(status, deletedUserId, teamName);
     }
 
     /**
      * 팀장 권한으로 팀 가입 요청 수락
      */
     @Transactional
-    public void acceptTeamMemberByLeader(Long teamMemberId, Long leaderId) {
+    public TeamAcceptanceResult acceptTeamMemberByLeader(Long teamMemberId, Long leaderId) {
         log.info("팀장 권한으로 팀 가입 요청 수락. teamMemberId: {}, leaderId: {}", teamMemberId, leaderId);
         
         TeamMember teamMember = teamMemberRepository.findById(teamMemberId)
@@ -484,8 +506,20 @@ public class TeamMemberService {
             team.lockTeam();
         }
         
+        // 알림 생성을 위한 결과 객체 생성
+        TeamAcceptanceResult result = TeamAcceptanceResult.builder()
+                .acceptedUserId(teamMember.getUser().getUserId())
+                .acceptedUserNickname(teamMember.getUser().getNickname())
+                .teamId(team.getTeamId())
+                .teamName(team.getName())
+                .leaderId(team.getLeader().getUserId())
+                .leaderNickname(team.getLeader().getNickname())
+                .build();
+        
         log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}, 현재 수락된 멤버 수: {}, 팀 잠금 상태: {}", 
                 teamMemberId, team.getTeamId(), teamMember.getUser().getUserId(), leaderId, newCurrentAcceptedCount, team.getLocked());
+        
+        return result;
     }
 
     /**
