@@ -7,7 +7,7 @@ import MyPage from "@/pages/MyPage";
 import TeamDetail from "@/pages/TeamDetail";
 import TeamList from "@/pages/TeamList.jsx";
 import TeamMain from "../pages/TeamMain.jsx";
-
+import TeamManager from "../pages/TeamManager.jsx";
 const AppRoutes = () => {
   return (
     <div className="min-h-screen flex flex-col">
@@ -21,6 +21,7 @@ const AppRoutes = () => {
           <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
           <Route path="/teams" element={<TeamList />} />
           <Route path="/teams/:teamId" element={<TeamMain />} />
+          <Route path="/teams/:teamId/manager" element={<TeamManager />} />
         </Routes>
       </div>
     </div>

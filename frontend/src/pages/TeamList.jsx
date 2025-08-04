@@ -10,11 +10,11 @@ import TeamListPurple from "@/assets/icon/team_list_purple.svg";
 import TeamListBlack from "@/assets/icon/team_list_black.svg";
 import TeamBoxPurple from "@/assets/icon/team_box_purple.svg";
 import TeamBoxBlack from "@/assets/icon/team_box_black.svg";
-import PlusButton from "@/components/PlusButton";          // ★ 추가
+import PlusButton from "@/components/PlusButton"; // ★ 추가
 import TeamBoxCard from "@/components/TeamBoxCard";
 import TeamListCard from "@/components/TeamListCard";
 import TeamInfoModal from "@/components/TeamInfoModal";
-import TeamCreateModal from "@/components/TeamCreateModal";       // ★ 추가
+import TeamCreateModal from "@/components/TeamCreateModal"; // ★ 추가
 
 const TeamList = function () {
   // TeamList를 보여주는 형태를 알기 위한 isBox 변수 선언
@@ -70,9 +70,11 @@ const TeamList = function () {
   useEffect(() => {
     axios({
       method: "GET",
-      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current
-        }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${searchParams.size
-        }`,
+      url: `/teams?keyword=${userSearch.current}&searchTarget=${
+        searchTargetRef.current
+      }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${
+        searchParams.size
+      }`,
     })
       .then((res) => {
         setTeamList(res.data.content);
@@ -80,8 +82,10 @@ const TeamList = function () {
       .catch((err) => {
         console.log("에러 발생", err);
         console.log(
-          `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current
-          }&category=${searchParams.category}&page=${searchParams.page - 1
+          `/teams?keyword=${userSearch.current}&searchTarget=${
+            searchTargetRef.current
+          }&category=${searchParams.category}&page=${
+            searchParams.page - 1
           }&size=${searchParams.size}`
         );
       });
@@ -135,8 +139,9 @@ const TeamList = function () {
           <p
             key={option.value}
             onClick={() => handleCategory(option.value)} // 클릭 시 선택된 카테고리로 업데이트
-            className={`mx-12 cursor-pointer ${searchParams.category === option.value ? "font-bold" : ""
-              }`} // 선택된 카테고리만 bold 처리
+            className={`mx-12 cursor-pointer ${
+              searchParams.category === option.value ? "font-bold" : ""
+            }`} // 선택된 카테고리만 bold 처리
           >
             {option.label}
           </p>
@@ -147,7 +152,11 @@ const TeamList = function () {
           isBox ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-[100px] gap-y-6 justify-items-center">
               {teamList.map((team) => (
-                <TeamBoxCard key={team.teamId} team={team} onCardClick={(t) => setSelected(t)} />
+                <TeamBoxCard
+                  key={team.teamId}
+                  team={team}
+                  onCardClick={(t) => setSelected(t)}
+                />
               ))}
             </div>
           ) : (
@@ -182,7 +191,7 @@ const TeamList = function () {
       <TeamCreateModal
         isOpen={openCreate}
         onClose={() => setOpenCreate(false)}
-      /* 필요하다면 다른 props 전달 */
+        /* 필요하다면 다른 props 전달 */
       />
     </div>
   );
