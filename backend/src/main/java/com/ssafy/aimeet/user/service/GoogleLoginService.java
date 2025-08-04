@@ -91,7 +91,7 @@ public class GoogleLoginService {
             // Redis에 key : handle(UUID), value : refreshToken 저장
             String redisKey = "handle:" + handle;
             long expirationMillis = jwtProvider.getRefreshTokenExpirationMillis();
-            redisTemplate.opsForValue().set(redisKey, refreshToken, Duration.ofMillis(expirationMillis));
+//            redisTemplate.opsForValue().set(redisKey, refreshToken, Duration.ofMillis(expirationMillis));
 
             // 쿠키에 httpOnly로 handle 저장
             ResponseCookie cookie = ResponseCookie.from("refresh_handle", handle)
