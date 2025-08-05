@@ -34,7 +34,7 @@ export async function ensureMyTeams(userId, { ttl = DEFAULT_TTL } = {}) {
     const cached = loadMyTeams(userId);
     if (isFresh(cached, ttl)) return cached.teams;
 
-    const { data } = await axios.get(`/users/${userId}/teams`);
+    const { data } = await axios.get(`/team-members/my-teams`);
     saveMyTeams(userId, data);
     return data;
 }

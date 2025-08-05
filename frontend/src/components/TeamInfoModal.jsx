@@ -23,11 +23,11 @@ const TeamInfoModal = ({ open, onClose, team }) => {
         const item = myTeams?.find(
             (t) => Number(t.teamId ?? t.id ?? t.team_id) === curTeamId
         );
-        const s = item?.state;
+        const s = item?.status;
         return typeof s === "string" ? s.toUpperCase() : s; // 'joined' -> 'JOINED'
     }, [myTeams, curTeamId]);
 
-    const isJoined = myState === "JOINED";
+    const isJoined = myState === "ACCEPTED";
     const isPending = myState === "PENDING";
     const disabled = isJoined || isPending;
 
