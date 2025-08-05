@@ -30,7 +30,7 @@ export function useGroupCall(roomId, userName) {
         const stream = await navigator.mediaDevices
             .getUserMedia({ video: true, audio: true });
 
-        /* 1-C. Send-only Peer */
+        /* 1-C. Send-only Peer  */
         const sendPeer = WebRtcPeer.WebRtcPeerSendonly(
             { localVideo: localVideoElem, mediaStream: stream },
             (err) => err && console.error(err)
