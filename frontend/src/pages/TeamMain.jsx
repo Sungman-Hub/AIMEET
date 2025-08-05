@@ -26,12 +26,13 @@ export default function TeamSchedulePage() {
             .get(`/teams/${teamId}/meetings`)
             .then((res) => {
                 const data = res.data;
+                console.log(res.data);
                 // calendar 컴포넌트에서 사용하는 형태 유지(id, title, start) + creatorName 추가
                 const mapped = data.map((m) => ({
-                    id: m.meetingId,
+                    id: m.meeting_id,
                     title: m.title,
-                    start: new Date(m.startTime).getTime(),
-                    creatorName: m.creatorName,
+                    start: new Date(m.start_time).getTime(),
+                    creatorName: m.creator_name,
                 }));
                 setMeetings(mapped);
             })

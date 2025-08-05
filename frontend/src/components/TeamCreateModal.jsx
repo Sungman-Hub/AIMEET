@@ -41,29 +41,23 @@ const TeamCreateModal = ({ isOpen, onClose }) => {
         if (!isFilled) return;
 
         try {
-            /* 1) 파일 없는 경우 → JSON */
-            if (!form.profileImage) {
-                const payload = {
-                    name: form.name,
-                    category: form.category,
-                    description: form.description,
-                    maxMembers: Number(form.maxMembers),
-                };
-                await axios.post("/teams", payload);
-            }
-            /* 2) 파일 있는 경우 → FormData */
-            else {
-                const fd = new FormData();
-                fd.append("name", form.name);
-                fd.append("category", form.category);
-                fd.append("description", form.description);
-                fd.append("maxMembers", Number(form.maxMembers));
-                fd.append("profileImage", form.profileImage);
+            const team = {
+                name: form.name,
+                category: form.category,
+                description: form.description,
+                maxMembers: Number(form.maxMembers),
+            };
 
-                await axios.post("/teams", fd); // Content-Type 자동
+            const fd = new FormData();
+            // 백엔드 @RequestPart("team")가 받도록 JSON을 Blob으로
+            fd.append("team", new Blob([JSON.stringify(team)], { type: "application/json" }));
+
+            // 선택 시에만 파일 파트 추가 (@RequestPart("teamImage"))
+            if (form.profileImage) {
+                fd.append("teamImage", form.profileImage);
             }
 
-            /* ★ 성공 후 상태 초기화 & 모달 닫기 */
+            await axios.post("/teams", fd); // Content-Type은 axios가 자동 설정
             setForm(initialForm);
             onClose();
         } catch (err) {
