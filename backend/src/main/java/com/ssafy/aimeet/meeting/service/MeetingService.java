@@ -120,8 +120,9 @@ public class MeetingService {
             context.setVariable("title", meeting.getTitle());
             context.setVariable("startTime", formattedStartTime);
             context.setVariable("meetingId", meeting.getMeetingId());
+            context.setVariable("teamName", meeting.getTeam().getName());
 
-            String html = templateEngine.process("email/meeting_reminder", context);
+            String html = templateEngine.process("email/meeting_created", context);
 
             // 1) 즉시 메일 전송
             emailService.sendHtmlMail(EmailRequest.builder()
