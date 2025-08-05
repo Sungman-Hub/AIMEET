@@ -1,7 +1,11 @@
 import LandingImage from "@/assets/icon/landingimg.png";
 import { Button } from "../../components/Button";
+import { useNavigate } from "react-router-dom";
 export default function Home() {
+  const navigate = useNavigate();
+
   const goService = function () {
+    navigate("/teams");
     console.log("서비스 바로가기");
   };
 

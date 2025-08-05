@@ -84,13 +84,19 @@ const MyPage = function () {
           </div>
         </div>
       </div>
-      <div className="border-2 border-teamColor bg-white rounded-3xl w-[850px] h-[650px] flex flex-col items-center shadow-xl">
+      <div className="border-2 border-teamColor bg-white rounded-3xl w-[850px] h-[800px] flex flex-col items-center shadow-xl min-h-0">
         <div className="flex items-center justify-center border-2 border-teamColor bg-white rounded-full w-[300px] h-[40px] shadow-lg mt-8 mb-4">
           <p className="font-black text-xl">내팀</p>
         </div>
-        {userTeam.map((team) => (
-          <TeamListCard key={team.teamId} team={team} />
-        ))}
+
+        {/* 여기만 스크롤 */}
+        <div className="w-full flex-1 overflow-y-auto min-h-0 px-4 pb-6">
+          <div className="flex flex-col items-center gap-4">
+            {userTeam.map((team) => (
+              <TeamListCard key={team.teamId} team={team} />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

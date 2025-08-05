@@ -7,36 +7,52 @@ import logoutIcon from "@/assets/icon/logout_icon.svg";
 import loginIcon from "@/assets/icon/login_icon.svg";
 import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import api from "../apis/axiosInstance";
 
 const Header = () => {
   const { isLoggedIn, logout } = useAuth();
   const [hasNotification, setHasNotification] = useState(false);
-  // 로그인 모달을 띄울 변수 설정
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
 
   const handleLogoClick = () => {
-    console.log("로고 클릭");
+    // 로고 클릭 시 메인으로 이동
+    navigate("/");
   };
 
   const handleNotificationClick = () => {
     console.log("알림 아이콘 클릭");
+    // TODO: 알림 페이지 or 드롭다운 열기
   };
 
   const handleUserClick = () => {
-    console.log("마이페이지 클릭");
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
     navigate("/mypage");
   };
 
   const handleLoginClick = () => {
-    // Login icon이 클릭되면 모달을 띄워야함
-    // 그러기 위해서 loginModalOpen을 true로 바꿔줘야함
     setLoginModalOpen(true);
   };
 
-  const handleLogoutClick = () => {
-    logout();
+  const handleLogoutClick = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      // 커스텀 axios 인스턴스 사용: Authorization 자동 첨부 + withCredentials 전송
+      await api.post("/auth/logout");
+    } catch (e) {
+      // 서버 로그아웃 실패해도 클라이언트 상태는 정리
+      console.warn("Logout API failed:", e?.response?.data || e?.message || e);
+    } finally {
+      logout();           // accessToken 제거 등 클라이언트 상태 정리
+      setIsLoggingOut(false);
+      navigate("/");      // 필요 시 메인으로 이동
+    }
   };
 
   return (
@@ -45,6 +61,7 @@ const Header = () => {
       <div
         className="flex items-center gap-2 cursor-pointer"
         onClick={handleLogoClick}
+        aria-label="홈으로 이동"
       >
         <img src={logo} alt="logo" className="pb-2" />
       </div>
@@ -59,29 +76,28 @@ const Header = () => {
             className="w-5 h-5 cursor-pointer"
             onClick={handleNotificationClick}
           />
-        ) : (
-          ""
-        )}
+        ) : null}
 
         {/* 유저 아이콘 */}
         {isLoggedIn ? (
           <img
             src={mypageIcon}
-            alt="유저"
+            alt="마이페이지"
             className="w-5 h-5 cursor-pointer"
             onClick={handleUserClick}
           />
-        ) : (
-          ""
-        )}
+        ) : null}
 
         {/* 로그인/로그아웃 아이콘 */}
         {isLoggedIn ? (
           <img
             src={logoutIcon}
             alt="로그아웃"
-            className="w-5 h-5 cursor-pointer"
+            className={`w-5 h-5 cursor-pointer ${
+              isLoggingOut ? "opacity-50 pointer-events-none" : ""
+            }`}
             onClick={handleLogoutClick}
+            aria-disabled={isLoggingOut}
           />
         ) : (
           <img
@@ -92,6 +108,7 @@ const Header = () => {
           />
         )}
       </div>
+
       <LoginModal
         isOpen={loginModalOpen}
         loginModalClose={() => setLoginModalOpen(false)}

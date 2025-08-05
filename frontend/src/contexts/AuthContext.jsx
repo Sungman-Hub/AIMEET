@@ -1,6 +1,7 @@
 // src/contexts/AuthContext.jsx
 import { createContext, useContext, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { ensureMyTeams } from "../utils/myTeamsStore";
 
 const AuthContext = createContext();
 
@@ -25,6 +26,7 @@ export const AuthProvider = ({ children }) => {
     const login = (token, userid) => {
         localStorage.setItem("accessToken", token);
         localStorage.setItem("userId", userid);
+        ensureMyTeams(userid);
         setIsLoggedIn(true);
         window.dispatchEvent(new Event("storage")); // 같은 탭에서도 즉시 반영
     };
