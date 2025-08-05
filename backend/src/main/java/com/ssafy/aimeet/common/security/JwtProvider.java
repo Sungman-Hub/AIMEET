@@ -119,7 +119,15 @@ public class JwtProvider {
             log.info("Extracted token from Authorization header");
             return token;
         }
-        log.warn("No valid Authorization header found");
+
+        // WebSocket 핸드셰이크용 ?token=... 도 허용
+        String qp = request.getParameter("token");
+        if (qp != null && !qp.isBlank()) {
+            log.info("Extracted token from query parameter");
+            return qp;
+        }
+
+        log.warn("No valid token found in header or query param");
         return null;
     }
 
