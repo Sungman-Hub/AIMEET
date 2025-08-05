@@ -7,7 +7,6 @@ import com.ssafy.aimeet.common.enums.NotificationType;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestDto;
 import com.ssafy.aimeet.team.dto.TeamMemberResponseDto;
 import com.ssafy.aimeet.team.dto.InviteLinkResponseDto;
-import com.ssafy.aimeet.team.dto.TeamMemberRequestListResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberPendingResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberListResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberDeletionResult;
@@ -16,7 +15,6 @@ import com.ssafy.aimeet.team.dto.TeamAcceptanceResult;
 import com.ssafy.aimeet.team.service.TeamMemberService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.team.dto.UserTeamMembershipDto;
-import com.ssafy.aimeet.common.enums.MemberStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -67,7 +65,7 @@ public class TeamMemberController {
             
             NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
                 .userId(joinRequestResult.getLeaderId())
-                .type(NotificationType.INVITE_RECEIVED)
+                .type(NotificationType.REQUEST_JOIN)
                 .message(joinRequestResult.getRequesterNickname() + "님이 " + joinRequestResult.getTeamName() + " 가입 요청을 보냈습니다.")
                 .teamId(requestDto.getTeamId())
                 .meetingId(null)
@@ -117,7 +115,7 @@ public class TeamMemberController {
             // 팀 가입 승인 알림 생성
             NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
                 .userId(result.getAcceptedUserId())
-                .type(NotificationType.TEAM_REQUEST_ACCEPTED)
+                .type(NotificationType.JOIN_APPROVE)
                 .message(result.getTeamName() + " 팀 가입 요청이 승인되었습니다.")
                 .teamId(result.getTeamId())
                 .meetingId(null)
@@ -197,7 +195,7 @@ public class TeamMemberController {
                 // 팀 요청 거절 알림 생성
                 NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
                     .userId(result.getDeletedUserId())
-                    .type(NotificationType.TEAM_REQUEST_REJECTED)
+                    .type(NotificationType.JOIN_REJECT)
                     .message(result.getTeamName() + " 팀 가입 요청이 거절되었습니다.")
                     .teamId(null) // 팀에 가입하지 않았으므로 teamId는 null
                     .meetingId(null)
@@ -270,7 +268,7 @@ public class TeamMemberController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "사용자 팀 멤버십 정보 조회", description = "로그인한 사용자가 속한 모든 팀의 멤버십 정보를 조회합니다.")
+    @Operation(summary = "사용자 팀 정보 조회", description = "로그인한 사용자가 속한 모든 팀의 정보를 조회합니다.")
     @GetMapping("/my-teams")
     public ResponseEntity<?> getMyTeamMemberships(@AuthenticationPrincipal User authenticatedUser) {
 

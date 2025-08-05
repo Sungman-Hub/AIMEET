@@ -2,8 +2,11 @@ package com.ssafy.aimeet.team.service;
 
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.common.enums.NotificationType;
 import com.ssafy.aimeet.common.enums.TeamCategory;
 import com.ssafy.aimeet.file.service.FileStorageService;
+import com.ssafy.aimeet.notification.dto.NotificationCreateRequest;
+import com.ssafy.aimeet.notification.service.NotificationService;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
@@ -22,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,6 +39,7 @@ public class TeamService {
     private final TeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
+    private final NotificationService notificationService;
 
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
@@ -294,6 +299,9 @@ public class TeamService {
             team.changeLeader(newLeader);
             log.info("팀장 변경 완료. 팀 ID: {}, 이전 팀장: {}, 새 팀장: {}",
                     teamId, oldLeaderId, requestDto.getLeaderId());
+            
+            // 팀장 변경 알림 전송
+            sendLeaderChangedNotifications(team, oldLeaderId, requestDto.getLeaderId());
         }
 
         // 팀 정보 업데이트
@@ -372,6 +380,49 @@ public class TeamService {
 
         int currentMemberCount = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
         return TeamResponseDto.from(team, currentMemberCount);
+    }
+
+    /**
+     * 팀장 변경 알림 전송
+     */
+    private void sendLeaderChangedNotifications(Team team, Long oldLeaderId, Long newLeaderId) {
+        log.info("팀장 변경 알림 전송 시작 - 팀 ID: {}, 이전 팀장: {}, 새 팀장: {}", 
+                team.getTeamId(), oldLeaderId, newLeaderId);
+        
+        try {
+            // 팀의 모든 ACCEPTED 멤버 조회
+            List<TeamMember> acceptedMembers = teamMemberRepository.findByTeamAndStatus(team, MemberStatus.ACCEPTED);
+            
+            // 새 팀장 정보 조회
+            User newLeader = userRepository.findById(newLeaderId)
+                    .orElseThrow(() -> new RuntimeException("새 팀장 정보를 찾을 수 없습니다."));
+            
+            // 모든 팀원에게 알림 전송
+            for (TeamMember member : acceptedMembers) {
+                // 새 팀장에게는 알림을 보내지 않음 (자신에게는 알림 불필요)
+                if (!member.getUser().getUserId().equals(newLeaderId)) {
+                    NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
+                            .userId(member.getUser().getUserId())
+                            .type(NotificationType.LEADER_CHANGED)
+                            .message(team.getName() + " 팀의 팀장이 " + newLeader.getNickname() + "님으로 변경되었습니다.")
+                            .teamId(team.getTeamId())
+                            .meetingId(null)
+                            .senderId(oldLeaderId)  // 이전 팀장이 변경한 것으로 표시
+                            .build();
+                    
+                    notificationService.createNotification(notificationRequest);
+                    log.info("팀장 변경 알림 전송 완료 - 수신자: {}, 팀: {}", 
+                            member.getUser().getNickname(), team.getName());
+                }
+            }
+            
+            log.info("팀장 변경 알림 전송 완료 - 팀 ID: {}, 알림 수신자 수: {}", 
+                    team.getTeamId(), acceptedMembers.size() - 1);  // 새 팀장 제외
+            
+        } catch (Exception e) {
+            log.error("팀장 변경 알림 전송 실패 - 팀 ID: {}, error: {}", team.getTeamId(), e.getMessage());
+            // 알림 전송 실패는 팀장 변경 자체를 실패시키지 않도록 함
+        }
     }
 
     // ========== Private Methods ==========
