@@ -55,13 +55,15 @@ const MyPage = function () {
   }
 
   return (
-    <div className="flex justify-center gap-[80px] mt-[50px]">
+    <div className="flex justify-center gap-[80px] mt-[30px]">
       <div className="flex justify-center border-2 border-teamColor bg-white rounded-3xl w-[225px] h-[440px] shadow-xl">
         <div className="">
           <img
             src={userData.profileImage || defaultProfile}
             alt="프로필 사진"
-            onError={(e) => { e.currentTarget.src = defaultProfile; }}
+            onError={(e) => {
+              e.currentTarget.src = defaultProfile;
+            }}
             className="rounded-full w-[125px] h-[125px] m-4"
           />
           <div className="flex flex-col gap-4">
@@ -82,12 +84,12 @@ const MyPage = function () {
           </div>
         </div>
       </div>
-      <div className="border-2 border-teamColor bg-white rounded-3xl w-[850px] h-[800px] flex flex-col items-center shadow-xl">
+      <div className="border-2 border-teamColor bg-white rounded-3xl w-[850px] h-[650px] flex flex-col items-center shadow-xl">
         <div className="flex items-center justify-center border-2 border-teamColor bg-white rounded-full w-[300px] h-[40px] shadow-lg mt-8 mb-4">
           <p className="font-black text-xl">내팀</p>
         </div>
         {userTeam.map((team) => (
-          <TeamListCard key={team.teamId} team={team}/>
+          <TeamListCard key={team.teamId} team={team} />
         ))}
       </div>
     </div>
