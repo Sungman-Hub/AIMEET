@@ -39,7 +39,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 if (redisTemplate.hasKey("logout:" + token)) {
                     log.error("Token is logged out");
-                    throw new SecurityException("로그아웃된 토큰입니다.");
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 Unauthorized
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"message\": \"로그아웃된 토큰입니다.\"}");
+                    return; // 필터 종료!!!
                 }
             } catch (Exception e) {
                 log.warn("Redis check failed, continuing without logout check: {}", e.getMessage());
@@ -47,7 +50,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // 토큰이 있고, 유효하면
-        if (token != null && jwtProvider.validateToken(token)) {
+        if (token != null) {
+            if (!jwtProvider.validateToken(token)) {
+                log.warn("Token is invalid or expired");
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 Unauthorized
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\": \"만료되었거나 유효하지 않은 토큰입니다.\"}");
+                return;
+            }
+
             log.info("Token is valid, extracting user information");
 
             try {
@@ -69,9 +80,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 log.info("Authentication set in SecurityContext for user: {}", user.getEmail());
             } catch (Exception e) {
                 log.error("Error during authentication: {}", e.getMessage(), e);
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\": \"인증 중 오류가 발생했습니다.\"}");
+                return;
             }
         } else {
-            log.warn("Token is null or invalid");
+            log.warn("⚠️ Token is null");
         }
 
         // 다음 필터로 넘기기

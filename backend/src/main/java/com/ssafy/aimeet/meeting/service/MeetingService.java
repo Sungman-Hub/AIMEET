@@ -1,7 +1,19 @@
 package com.ssafy.aimeet.meeting.service;
 
+import com.ssafy.aimeet.attendance.domain.Attendance;
+import com.ssafy.aimeet.attendance.domain.AttendanceLog;
+import com.ssafy.aimeet.attendance.dto.AttendanceResponse;
+import com.ssafy.aimeet.attendance.repository.AttendanceLogRepository;
+import com.ssafy.aimeet.attendance.repository.AttendanceRepository;
+import com.ssafy.aimeet.common.enums.AttendanceStatus;
+import com.ssafy.aimeet.common.enums.MemberStatus;
+import com.ssafy.aimeet.email.dto.EmailRequest;
+import com.ssafy.aimeet.email.service.EmailService;
 import com.ssafy.aimeet.meeting.dto.MeetingListResponse;
 import com.ssafy.aimeet.meeting.dto.MeetingUpdateRequest;
+import com.ssafy.aimeet.notification.domain.EmailNotification;
+import com.ssafy.aimeet.notification.repository.EmailNotificationRepository;
+import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.user.domain.User;
 import lombok.RequiredArgsConstructor;
@@ -15,22 +27,35 @@ import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.team.domain.Team;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.TemplateEngine;
 
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 
 import java.time.*;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MeetingService {
 
+    private final EmailService emailService;
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final AttendanceLogRepository attendanceLogRepository;
+    private final EmailNotificationRepository emailNotificationRepository;
+    private final TemplateEngine templateEngine;
+
+    // 출석률 설정
+    private static final double ATTENDANCE_RATE = 0.9;
 
     // 미팅 생성
     @Transactional
@@ -80,6 +105,44 @@ public class MeetingService {
                 .build();
 
         Meeting savedMeeting = meetingRepository.save(meeting);
+
+        // 팀원 목록 조회
+        List<TeamMember> members = teamMemberRepository.findByTeamAndStatus(team, MemberStatus.ACCEPTED);
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                .withZone(ZoneId.of("Asia/Seoul")); // KST
+
+        String formattedStartTime = formatter.format(meeting.getStartTime());
+
+        // 메일 전송 + 알림 예약
+        for (TeamMember member : members) {
+            Context context = new Context();
+            context.setVariable("title", meeting.getTitle());
+            context.setVariable("startTime", formattedStartTime);
+            context.setVariable("meetingId", meeting.getMeetingId());
+
+            String html = templateEngine.process("email/meeting_reminder", context);
+
+            // 1) 즉시 메일 전송
+            emailService.sendHtmlMail(EmailRequest.builder()
+                    .to(member.getUser().getEmail())
+                    .subject("AIMeet - 새로운 회의가 등록되었습니다.")
+                    .content(html)
+                    .build());
+
+            // 2) 이메일 알림 예약 저장
+            EmailNotification noti = EmailNotification.builder()
+                    .user(member.getUser())
+                    .meeting(savedMeeting)
+                    .eventTime(meeting.getStartTime())
+                    .notifyTime(meeting.getStartTime().minus(30, ChronoUnit.MINUTES))
+                    .isSent(false)
+                    .build();
+
+            emailNotificationRepository.save(noti);
+        }
+
+
         log.info("미팅 생성 완료. 미팅 ID: {}, 팀 ID: {}, 생성자 ID: {}",
                 savedMeeting.getMeetingId(), savedMeeting.getTeam().getTeamId(), savedMeeting.getCreator().getUserId());
 
@@ -138,47 +201,69 @@ public class MeetingService {
         Meeting meeting = optionalMeeting.get();
         Team team = meeting.getTeam();
 
-        // 팀원 권한 확인
-        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
-            log.warn("회의 종료 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
+        // 미팅 생성한 사람
+        if (!user.getUserId().equals(meeting.getCreator().getUserId())) {
+            log.warn("회의 종료 실패 - 유저 {} 는 미팅 생성자가 아님", user.getUserId());
             return Optional.empty();
         }
 
         meeting.updateEndTime(Instant.now()); // UTC 기준
 
-        // TODO: 출석 로그 계산해서 출석 테이블에 insert
+        // 출석 로그 계산
+        List<AttendanceResponse> attendanceList = calculateAttendanceForMeeting(meeting);
 
         log.info("미팅 종료 완료. 미팅 ID: {}", meetingId);
-        return Optional.of(MeetingResponse.from(meeting));
+        return Optional.of(MeetingResponse.from(meeting, attendanceList));
     }
 
-    // 미팅 요약
-    @Transactional
-    public Optional<MeetingResponse> summarizeMeeting(Long meetingId, User user) {
-        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
-        // 미팅을 찾을 수 없을 시
-        if (optionalMeeting.isEmpty()) {
-            log.warn("회의 요약 실패 - 미팅 ID {} 없음", meetingId);
-            return Optional.empty();
+    // 미팅 출석 계산하는 함수
+    private List<AttendanceResponse> calculateAttendanceForMeeting(Meeting meeting) {
+        // 미팅 duration 계산
+        Instant start = meeting.getStartTime();
+        Instant end = meeting.getEndTime();
+        long meetingMillis = Duration.between(start, end).toMillis();
+
+        if (meetingMillis <= 0) {
+            log.warn("미팅 시간 비정상: start={} end={}", start, end);
+            return List.of();
         }
 
-        Meeting meeting = optionalMeeting.get();
-        Team team = meeting.getTeam();
+        // 모든 로그 불러오기
+        List<AttendanceLog> logs = attendanceLogRepository.findByMeeting(meeting);
 
-        // 팀원 권한 확인
-        if (!teamMemberRepository.existsByTeamAndUserAndAccepted(team, user)) {
-            log.warn("회의 요약 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", user.getUserId(), team.getTeamId());
-            return Optional.empty();
+        // 사용자별로 그룹핑
+        Map<User, List<AttendanceLog>> logsByUser = logs.stream()
+                .collect(Collectors.groupingBy(AttendanceLog::getUser));
+
+        List<AttendanceResponse> result = new ArrayList<>();
+        for (Map.Entry<User, List<AttendanceLog>> entry : logsByUser.entrySet()) {
+            User user = entry.getKey();
+            List<AttendanceLog> userLogs = entry.getValue();
+
+            // 각 로그를 사용해 duration 계산
+            long totalParticipatedMillis = userLogs.stream()
+                    .mapToLong(log -> Duration.between(log.getJoinedAt(), log.getLeftAt()).toMillis())
+                    .sum();
+
+            // 출석률 계산
+            double rate = (double) totalParticipatedMillis / meetingMillis;
+            AttendanceStatus status = rate >= ATTENDANCE_RATE ? AttendanceStatus.PRESENT : AttendanceStatus.LATE;
+
+            Attendance attendance = attendanceRepository.findByUserAndMeeting(user, meeting)
+                    .orElse(new Attendance(meeting.getTeam(), meeting, user, status));
+
+            attendance.updateAttendanceStatus(status);
+            attendanceRepository.save(attendance);
+
+            result.add(AttendanceResponse.builder()
+                    .userId(user.getUserId())
+                    .userName(user.getNickname())
+                    .attendanceStatus(status.name())
+                    .build());
+
+            log.info("출석 처리 완료 - 출석 ID: {}", attendance.getAttendanceId());
         }
-
-        // TODO: STT 결과 통합 / 요약요청
-
-        // 요약 저장 
-        String summary = "테스트 수정 요약 글";
-        meeting.updateSummary(summary);
-
-        log.info("미팅 요약 완료. 미팅 ID: {}", meetingId);
-        return Optional.of(MeetingResponse.from(meeting));
+        return result;
     }
 
     // 미팅 수정
@@ -210,6 +295,7 @@ public class MeetingService {
         String summary = request.getSummary();
         Instant reqStart = request.getStartTime();
         Instant reqEnd = request.getEndTime();
+        Boolean isRecoding = request.getIsRecording();
 
         // 상태 분기
         if (now.isBefore(start)) {
@@ -238,6 +324,11 @@ public class MeetingService {
                 log.warn("미팅 수정 실패 - 요약은 시작 전 수정 불가. 미팅 ID: {}, 상태: BEFORE", meetingId);
                 return Optional.empty();
             }
+            // isRecording 수정 불가
+            if (isRecoding != null) {
+                log.warn("미팅 수정 실패 - isRecording은 진행 중에만 수정 가능. 미팅 ID: {}, 상태: BEFORE", meetingId);
+                return Optional.empty();
+            }
 
             // 수정 적용
             if (title != null) meeting.updateTitle(title);
@@ -246,13 +337,27 @@ public class MeetingService {
         }
         else if (!now.isBefore(start) && !now.isAfter(end)) {
             // 상태: ONGOING
-            log.warn("미팅 수정 실패 - 진행 중에는 수정 불가. 미팅 ID: {}, 상태: ONGOING", meetingId);
-            return Optional.empty();
+            if (title != null || reqStart != null || reqEnd != null || summary != null) {
+                log.warn("미팅 수정 실패 - 진행 중에는 isRecording 외 수정 불가. 미팅 ID: {}", meetingId);
+                return Optional.empty();
+            }
+
+            if (isRecoding == null) {
+                log.warn("미팅 수정 실패 - 진행 중에는 isRecording만 수정 가능. 미팅 ID: {}, 상태: ONGOING", meetingId);
+                return Optional.empty();
+            }
+
+            meeting.setRecording(isRecoding);
         }
         else {
             // 상태: AFTER
             if (reqStart != null || reqEnd != null) {
                 log.warn("미팅 수정 실패 - 종료 후에는 시간 수정 불가. 미팅 ID: {}, 상태: AFTER", meetingId);
+                return Optional.empty();
+            }
+            // isRecording 수정 불가
+            if (isRecoding != null) {
+                log.warn("미팅 수정 실패 - isRecording은 진행 중에만 수정 가능. 미팅 ID: {}, 상태: AFTER", meetingId);
                 return Optional.empty();
             }
 
@@ -300,7 +405,17 @@ public class MeetingService {
         String creatorName = userRepository.findById(meeting.getCreator().getUserId())
                 .map(User::getNickname)
                 .orElse("Unknown");
-        // List<AttendanceDto> attendanceDtoList = attendanceRepository.findByMeetingId(meeting.getMeetingId()). ...
+        List<Attendance> attendanceEntities = attendanceRepository.findByMeeting(meeting);
+
+        // Attendance → AttendanceResponse 변환
+        List<AttendanceResponse> attendanceList = attendanceEntities.stream()
+                .map(att -> AttendanceResponse.builder()
+                        .userId(att.getUser().getUserId())
+                        .userName(att.getUser().getNickname())
+                        .attendanceStatus(att.getAttendanceStatus().name())
+                        .build())
+                .toList();
+
         return MeetingResponse.builder()
                 .meetingId(meeting.getMeetingId())
                 .creatorId(meeting.getCreator().getUserId())
@@ -312,7 +427,7 @@ public class MeetingService {
                 .endTime(meeting.getEndTime())
                 .createdAt(meeting.getCreatedAt())
                 .summary(meeting.getSummary())
-                // .attendance(attendanceDtoList)
+                .attendance(attendanceList)
                 .build();
     }
 

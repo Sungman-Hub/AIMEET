@@ -31,7 +31,7 @@ public class FileService {
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "pdf", "docx", "pptx", "xlsx", "zip", "txt", "csv", "mp4", "mp3");
     // 파일 크기 5MB 제한
-    private final long MAX_FILE_SIZE = 15 * 1024 * 1024;
+    private final long MAX_FILE_SIZE = 50 * 1024 * 1024;
 
     @Transactional
     public Optional<MeetingFile> uploadFile(Long meetingId, Long uploaderId, MultipartFile file) {
@@ -91,7 +91,7 @@ public class FileService {
         // 팀원 권한 확인
         if (!teamMemberRepository.existsByTeamAndUserAndAccepted(meeting.getTeam(), user)) {
             log.warn("파일 업로드 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", uploaderId, meeting.getTeam().getTeamId());
-            return List.of(); // 또는 throw new AccessDeniedException(...)
+            return List.of();
         }
 
         // 모든 파일 순회 업로드

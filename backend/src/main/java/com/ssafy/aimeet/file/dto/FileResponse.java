@@ -1,5 +1,7 @@
 package com.ssafy.aimeet.file.dto;
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.ssafy.aimeet.file.domain.MeetingFile;
 import lombok.Builder;
 import lombok.Getter;
@@ -7,6 +9,7 @@ import java.time.Instant;
 
 @Getter
 @Builder
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class FileResponse {
     private Long fileId;
     private Long userId;

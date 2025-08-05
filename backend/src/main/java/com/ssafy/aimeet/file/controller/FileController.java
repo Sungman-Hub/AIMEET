@@ -81,8 +81,11 @@ public class FileController {
             if (relativePath.startsWith("/uploads/")) {
                 relativePath = relativePath.substring("/uploads/".length());
             }
-            if (relativePath.startsWith("uploads/")) {
+            else if (relativePath.startsWith("uploads/")) {
                 relativePath = relativePath.substring("uploads/".length());
+            }
+            else if (relativePath.startsWith("http")) {
+                relativePath = relativePath.replaceFirst("^https://[^/]+/uploads/", "");
             }
 
             Path fullPath = Paths.get(uploadDir).resolve(relativePath).normalize();

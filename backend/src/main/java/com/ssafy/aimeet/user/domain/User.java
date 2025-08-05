@@ -55,6 +55,7 @@ public class User implements UserDetails {
     private Instant updatedAt;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<TeamMember> teamMemberships = new ArrayList<>(); // 내가 속한 팀 정보 리스트
 
     // 사용자 권한 반환 (기본적으로 ROLE_USER 부여)
