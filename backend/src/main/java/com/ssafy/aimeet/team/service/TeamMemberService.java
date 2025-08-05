@@ -557,4 +557,51 @@ public class TeamMemberService {
 
         return new InviteLinkResponseDto(inviteLink);
     }
+
+    /**
+     * 사용자의 팀 멤버십 정보 조회 (모든 상태 포함)
+     */
+    public List<UserTeamMembershipDto> getUserTeamMemberships(Long userId) {
+        log.info("사용자 팀 멤버십 정보 조회. userId: {}", userId);
+        
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> {
+                    log.error("사용자를 찾을 수 없습니다 - userId: {}", userId);
+                    return new RuntimeException("사용자를 찾을 수 없습니다.");
+                });
+
+        List<TeamMember> userTeamMemberships = teamMemberRepository.findByUser(user);
+        
+        List<UserTeamMembershipDto> result = userTeamMemberships.stream()
+                .map(UserTeamMembershipDto::from)
+                .toList();
+        
+        log.info("사용자 팀 멤버십 정보 조회 완료. userId: {}, count: {}", userId, result.size());
+        
+        return result;
+    }
+
+    /**
+     * 사용자의 특정 상태 팀 멤버십 정보 조회
+     */
+    public List<UserTeamMembershipDto> getUserTeamMembershipsByStatus(Long userId, MemberStatus status) {
+        log.info("사용자 팀 멤버십 정보 조회 (상태별). userId: {}, status: {}", userId, status);
+        
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> {
+                    log.error("사용자를 찾을 수 없습니다 - userId: {}", userId);
+                    return new RuntimeException("사용자를 찾을 수 없습니다.");
+                });
+
+        List<TeamMember> userTeamMemberships = teamMemberRepository.findByUserAndStatus(user, status);
+        
+        List<UserTeamMembershipDto> result = userTeamMemberships.stream()
+                .map(UserTeamMembershipDto::from)
+                .toList();
+        
+        log.info("사용자 팀 멤버십 정보 조회 완료 (상태별). userId: {}, status: {}, count: {}", 
+                userId, status, result.size());
+        
+        return result;
+    }
 } 
