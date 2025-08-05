@@ -81,7 +81,7 @@ public class UserService {
 
             Optional<String> savedPath = fileStorageService.saveProfileImage(profileImage);
             if (savedPath.isPresent()) {
-                user.setProfileImage("https://i13a503.p.ssafy.io:3001" + savedPath.get());
+                user.setProfileImage(savedPath.get());
             } else {
                 log.error("프로필 이미지 저장 실패");
                 return Optional.empty();
