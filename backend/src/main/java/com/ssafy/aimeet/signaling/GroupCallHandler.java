@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.signaling;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.ssafy.aimeet.attendance.domain.AttendanceLog;
@@ -56,6 +57,9 @@ public class GroupCallHandler extends TextWebSocketHandler {
             case "onIceCandidate":
                 handleIceCandidate(session, jsonMessage);
                 break;
+            case "receiveVideoFrom":
+                handleReceiveVideoFrom(session, jsonMessage);
+                break;
             case "leaveRoom":
                 handleLeaveRoom(session);
                 break;
@@ -97,7 +101,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             // 방이 이미 존재하는지 확인
             boolean roomExists = roomManager.hasRoom(roomId);
 
-            // 6. 방이 없는데 내가 회의 생성자가 아니라면 → 생성 거절
+            // 방이 없는데 내가 회의 생성자가 아니라면 → 생성 거절
             if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
                 log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
                 JsonObject error = new JsonObject();
@@ -110,16 +114,11 @@ public class GroupCallHandler extends TextWebSocketHandler {
             // 방 객체 가져오기 (없으면 생성됨)
             Room room = roomManager.getRoom(roomId);
 
-            // Kurento용 WebRTC endpoint 생성
-            WebRtcEndpoint endpoint = new WebRtcEndpoint.Builder(room.getPipeline()).build();
-
-            // HubPort 생성 및 연결
-            HubPort hubPort = new HubPort.Builder(room.getComposite()).build();
-            endpoint.connect(hubPort);   // 내 미디어 → 믹서
-            hubPort.connect(endpoint);   // 믹서 출력 → 나
+            // 송신용 WebRtcEndpoint 생성
+            WebRtcEndpoint sendEndpoint = new WebRtcEndpoint.Builder(room.getPipeline()).build();
 
             // ICE candidate 서버 → 클라이언트 전송
-            endpoint.addIceCandidateFoundListener(event -> {
+            sendEndpoint.addIceCandidateFoundListener(event -> {
                 JsonObject iceCandidateMsg = new JsonObject();
                 iceCandidateMsg.addProperty("id", "iceCandidate");
                 iceCandidateMsg.add("candidate", JsonParser.parseString(
@@ -132,7 +131,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             });
 
             // Kurento에게 offer 전달 → answer 생성 (SDP 교환)
-            String sdpAnswer = endpoint.processOffer(sdpOffer);
+            String sdpAnswer = sendEndpoint.processOffer(sdpOffer);
 
             // 클라이언트에게 SDP answer 전송
             JsonObject response = new JsonObject();
@@ -141,10 +140,12 @@ public class GroupCallHandler extends TextWebSocketHandler {
             session.sendMessage(new TextMessage(response.toString()));
 
             // ICE candidate 수집 시작
-            endpoint.gatherCandidates();
+            sendEndpoint.gatherCandidates();
 
-            // 참가자 세션 등록
-            UserSession userSession = new UserSession(userName, session, endpoint, hubPort);
+            // UserSession 생성 (SFU 구조)
+            UserSession userSession = new UserSession(userName, session, sendEndpoint);
+
+            // Room에 참가자 등록 + 상호 연결 수행
             room.join(userSession);
 
             attendanceLogRepository.save(
@@ -156,6 +157,31 @@ public class GroupCallHandler extends TextWebSocketHandler {
             );
 
             log.info("{} 님이 {} 방에 입장했습니다!", userName, roomId);
+
+            // 새 유저에게 기존 참가자 목록 전송
+            JsonObject existingMsg = new JsonObject();
+            existingMsg.addProperty("id", "existingParticipants");
+
+            JsonArray participants = new JsonArray();
+            for (UserSession participant : room.getParticipants().values()) {
+                if (!participant.getUserName().equals(userName)) {
+                    participants.add(participant.getUserName());
+                }
+            }
+            existingMsg.add("data", participants);
+            session.sendMessage(new TextMessage(existingMsg.toString()));
+
+            // 기존 참가자에게 새 유저 알림 브로드캐스트
+            JsonObject newUserMsg = new JsonObject();
+            newUserMsg.addProperty("id", "newParticipantArrived");
+            newUserMsg.addProperty("userName", userName);
+
+            for (UserSession participant : room.getParticipants().values()) {
+                if (!participant.getUserName().equals(userName)) {
+                    participant.getSession().sendMessage(new TextMessage(newUserMsg.toString()));
+                }
+            }
+
 
         } catch (Exception e) {
             log.error("joinRoom 처리 중 예외 발생", e);
@@ -175,11 +201,30 @@ public class GroupCallHandler extends TextWebSocketHandler {
 
             // 세션 기반으로 유저 찾기
             UserSession user = roomManager.findUserSession(session);
-            if (user != null) {
-                user.addIceCandidate(candidate);
-                log.debug("ICE candidate 등록 완료 for {}: {}", user.getUserName(), candidateStr);
-            } else {
-                log.warn("ICE candidate 처리 실패 - UserSession 찾을 수 없음");
+            if (user == null) {
+                log.warn("ICE candidate 처리 실패 - UserSession 없음");
+                return;
+            }
+
+            // ICE가 도착할 대상 구분 (기본: send)
+            String target = message.has("target") ? message.get("target").getAsString() : "send";
+
+            if ("send".equals(target)) {
+                user.getSendEndpoint().addIceCandidate(candidate);
+                log.debug("[ICE] sendEndpoint 등록: {}", user.getUserName());
+            } else if ("receive".equals(target)) {
+                if (!message.has("senderName")) {
+                    log.warn("receive ICE candidate에 senderName 없음");
+                    return;
+                }
+                String senderName = message.get("senderName").getAsString();
+                WebRtcEndpoint recvEp = user.getReceiveEndpoint(senderName);
+                if (recvEp != null) {
+                    recvEp.addIceCandidate(candidate);
+                    log.debug("[ICE] receiveEndpoint 등록: {} → from {}", user.getUserName(), senderName);
+                } else {
+                    log.warn("[ICE] receiveEndpoint 없음: {} → from {}", user.getUserName(), senderName);
+                }
             }
 
         } catch (Exception e) {
@@ -228,7 +273,43 @@ public class GroupCallHandler extends TextWebSocketHandler {
         log.info("WebSocket 인증 성공 - userId: {}, email: {}", userId, email);
     }
 
+    private void handleReceiveVideoFrom(WebSocketSession session, JsonObject message) {
+        try {
+            String senderName = message.get("senderName").getAsString();
+            String sdpOffer = message.get("sdpOffer").getAsString();
 
+            UserSession receiver = roomManager.findUserSession(session); // 나
+            if (receiver == null) {
+                log.warn("수신자 세션 없음");
+                return;
+            }
+
+            WebRtcEndpoint recvEndpoint = receiver.getReceiveEndpoint(senderName);
+            if (recvEndpoint == null) {
+                log.warn("수신자에게 해당 송신자 Endpoint 없음: {}", senderName);
+                return;
+            }
+
+            // SDP 교환
+            String sdpAnswer = recvEndpoint.processOffer(sdpOffer);
+
+            // ICE 수집 시작
+            recvEndpoint.gatherCandidates();
+
+            // 클라이언트에게 SDP answer 전송
+            JsonObject response = new JsonObject();
+            response.addProperty("id", "receiveVideoAnswer");
+            response.addProperty("sdpAnswer", sdpAnswer);
+            response.addProperty("senderName", senderName); // optional
+            session.sendMessage(new TextMessage(response.toString()));
+
+            log.info("[SDP] {} 가 {} 로부터 영상 수신 설정 완료", receiver.getUserName(), senderName);
+
+        } catch (Exception e) {
+            log.error("receiveVideoFrom 처리 중 예외 발생", e);
+        }
+    }
+    
     private void handleLeaveRoom(WebSocketSession session) {
         try {
             // 세션 기반으로 사용자, 방 찾기

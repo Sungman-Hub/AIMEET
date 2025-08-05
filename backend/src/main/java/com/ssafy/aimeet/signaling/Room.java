@@ -10,25 +10,51 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Getter
 public class Room {
+
     private final String roomId;
     private final MediaPipeline pipeline;
-    private final Composite composite;
     private final Map<String, UserSession> participants = new ConcurrentHashMap<>();
 
     public Room(String roomId, MediaPipeline pipeline) {
         this.roomId = roomId;
         this.pipeline = pipeline;
-        this.composite = new Composite.Builder(pipeline).build(); // 생성 시 같이 생성
     }
 
-    public void join(UserSession user) {
-        participants.put(user.getUserName(), user);
+    public void join(UserSession newUser) {
+        String newUserName = newUser.getUserName();
+        participants.put(newUserName, newUser);
+
+        // 기존 사용자와 상호 연결
+        for (UserSession existingUser : participants.values()) {
+            String existingUserName = existingUser.getUserName();
+
+            if (!existingUserName.equals(newUserName)) {
+                // 기존 사용자 → 새 사용자 수신용 Endpoint 생성 및 연결
+                WebRtcEndpoint recvFromExisting = new WebRtcEndpoint.Builder(pipeline).build();
+                existingUser.getSendEndpoint().connect(recvFromExisting); // 중계
+                newUser.addReceiveEndpoint(existingUserName, recvFromExisting); // 저장
+
+                // 새 사용자 → 기존 사용자 수신용 Endpoint 생성 및 연결
+                WebRtcEndpoint recvFromNew = new WebRtcEndpoint.Builder(pipeline).build();
+                newUser.getSendEndpoint().connect(recvFromNew); // 중계
+                existingUser.addReceiveEndpoint(newUserName, recvFromNew); // 저장
+            }
+        }
     }
 
     public void leave(String userName) {
         UserSession user = participants.remove(userName);
         if (user != null) {
             user.release();
+
+            // 다른 사용자들의 receiveEndpoint 중에서 이 사용자로부터 받은 것들도 제거
+            for (UserSession otherUser : participants.values()) {
+                WebRtcEndpoint endpoint = otherUser.getReceiveEndpoint(userName);
+                if (endpoint != null) {
+                    endpoint.release();
+                    otherUser.getReceiveEndpoints().remove(userName);
+                }
+            }
         }
     }
 
@@ -40,7 +66,4 @@ public class Room {
         pipeline.release();
     }
 
-    public Composite getComposite() {
-        return composite;
-    }
 }
