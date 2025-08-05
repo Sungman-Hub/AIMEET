@@ -47,7 +47,7 @@ const TeamList = function () {
   // category 변수 선언
   const categoryOptions = [
     { value: "HOBBY", label: "취미" },
-    { value: "BUSINESS", label: "비지니스" },
+    { value: "BUSINESS", label: "비즈니스" },
     { value: "SELF_DEV", label: "자기개발" },
     { value: "SOCIAL", label: "사교모임" },
   ];

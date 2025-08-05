@@ -1,18 +1,24 @@
 import React, { useRef, useState, useEffect } from "react";
 import MeetingTools from "../components/MeetingTools";
+import { useParams } from "react-router-dom";
 const participants = Array.from({ length: 15 }, (_, i) => ({
   id: i + 1,
   name: `Participant ${i + 1}`,
 }));
 
-const Test2 = ({ sharedParticipantId }) => {
+const TeamMeeting = ({ sharedParticipantId }) => {
   const [visibleStartIdx, setVisibleStartIdx] = useState(0);
   const [visibleCount, setVisibleCount] = useState(4);
   const [sharing, setSharing] = useState(false);
 
   const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
   const pcRef = useRef(null);
 
+  const { teamId, meetingId } = useParams();
+
+  // socket.send로 보내야하는 메시지
+  // "joinRoom", "onIceCandidate", "leaveRoom", "startRecording", "stopRecording"
   useEffect(() => {
     const userAcessToken = localStorage.getItem("accessToken");
     const socket = new WebSocket(
@@ -24,7 +30,7 @@ const Test2 = ({ sharedParticipantId }) => {
       // 마이크/카메라 허용 요청
       const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
-        audio: false,
+        audio: true,
       });
 
       if (localVideoRef.current) {
@@ -32,7 +38,31 @@ const Test2 = ({ sharedParticipantId }) => {
       }
 
       // 3. peer connection 생성
-      const peer = new RTCPeerConnection();
+      const peer = new RTCPeerConnection({
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" }, // 최소 STUN 바꿔야 할 수 도 있습니다!!!!
+          // { urls: "turn:…", username: "…", credential: "…" }  // 사설망용 TURN(선택)
+        ],
+      });
+
+      peer.ontrack = (e) => {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = e.streams[0];
+        }
+      };
+
+      // ICE candidate가 발견될 때마다 서버로 전송
+      peer.onicecandidate = (e) => {
+        if (e.candidate) {
+          socket.send(
+            JSON.stringify({
+              id: "onIceCandidate", // 백엔드에서 이 id에 맞춰 라우팅
+              candidate: e.candidate,
+              meetingId: meetingId, // 방 정보도 같이
+            })
+          );
+        }
+      };
 
       // 4. stream의 트랙을 peer connection에 추가
       stream.getTracks().forEach((track) => {
@@ -53,23 +83,32 @@ const Test2 = ({ sharedParticipantId }) => {
       socket.send(
         JSON.stringify({
           id: "joinRoom",
-          meetingId: 25,
+          meetingId: meetingId,
           sdpOffer: offer.sdp,
         })
       );
     };
-    socket.onmessage = (msg) => {
+    socket.onmessage = async function (msg) {
       const data = JSON.parse(msg.data);
       switch (data.id) {
         case "startCommunication":
           // 상대방의 sdpAnswer 받아서 연결 완료 처리
+          await pcRef.current.setRemoteDescription(
+            new RTCSessionDescription({ type: "answer", sdp: data.sdpAnswer })
+          );
           break;
         case "iceCandidate":
           // 상대방의 ICE Candidate 수신
+          await pcRef.current.addIceCandidate(
+            new RTCIceCandidate(data.candidate)
+          );
           break;
         case "receiveVideoAnswer":
           // 내 영상에 대한 응답
           break;
+
+        default:
+          console.warn("알 수 없는 메시지", data);
       }
     };
     const handleResize = function () {
@@ -166,9 +205,27 @@ const Test2 = ({ sharedParticipantId }) => {
           {sharedParticipant?.name}'s Screen
         </div>
       </div>
+
+      <div className="flex flex-col gap-2">
+        {/* 내 영상 */}
+        <video
+          ref={localVideoRef}
+          autoPlay
+          muted // 로컬 에코 방지
+          playsInline
+          className="w-40 h-28 bg-black rounded-lg"
+        />
+        {/* 원격(또는 합성) 영상 */}
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          className="w-[60%] aspect-video bg-black rounded-2xl"
+        />
+      </div>
       <MeetingTools sharing={sharing} setSharing={setSharing} />
     </div>
   );
 };
 
-export default Test2;
+export default TeamMeeting;
