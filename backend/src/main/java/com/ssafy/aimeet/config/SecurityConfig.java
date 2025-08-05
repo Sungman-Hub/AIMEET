@@ -58,8 +58,7 @@ public class SecurityConfig {
                                 "/teams/search", // GET /teams/search
                                 "/teams/{teamId}", // GET /teams/{teamId} (detail)
                                 // "/teams/{teamId}/meetings", // GET /teams/{teamId}/meetings (팀 미팅 목록 조회) - 인증 필요로 변경
-                                "/team-members/{teamId}", // GET /team-members/{teamId} (멤버 목록 조회)
-                                "/groupcall"
+                                "/team-members/{teamId}" // GET /team-members/{teamId} (멤버 목록 조회)
                         ).permitAll() // 조회 API만 인증 없이 접근 허용
                         .anyRequest().authenticated() //.permitAll() // 임시로 모든 요청 허용
                 )
