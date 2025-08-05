@@ -1,5 +1,7 @@
 package com.ssafy.aimeet.meeting.controller;
 
+import com.ssafy.aimeet.meeting.domain.Meeting;
+import com.ssafy.aimeet.meeting.service.MeetingSummaryService;
 import com.ssafy.aimeet.user.domain.User;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.*;
@@ -19,6 +21,7 @@ import java.util.Optional;
 public class MeetingController {
 
     private final MeetingService meetingService;
+    private final MeetingSummaryService meetingSummaryService;
 
     @Operation(summary = "회의 생성", description = "회의를 생성합니다.")
     @PostMapping
@@ -37,16 +40,6 @@ public class MeetingController {
             @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
         Optional<MeetingResponse> result = meetingService.endMeeting(meetingId, user);
         return  result.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.badRequest().build());
-    }
-
-    @Operation(summary = "회의 요약", description = "meetingId 해당하는 회의를 요약합니다.")
-    @PatchMapping("/{meetingId}/summary")
-    public ResponseEntity<?> summarizeMeeting(
-            @Parameter(description = "조회할 팀 ID")
-            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
-        Optional<MeetingResponse> result = meetingService.summarizeMeeting(meetingId, user);
-        return result.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.badRequest().build());
     }
 
@@ -81,5 +74,15 @@ public class MeetingController {
             return ResponseEntity.noContent().build();
         else
             return ResponseEntity.badRequest().build();
+    }
+
+    @Operation(summary = "회의 요약", description = "meetingId 해당하는 회의를 요약합니다.")
+    @PatchMapping("/{meetingId}/summary")
+    public ResponseEntity<?> summarizeMeeting(
+            @Parameter(description = "조회할 팀 ID")
+            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+        Optional<MeetingResponse> result = meetingSummaryService.summarizeMeeting(meetingId, user);
+        return result.map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.badRequest().build());
     }
 }

@@ -1,12 +1,18 @@
 package com.ssafy.aimeet.team.controller;
 
 import com.ssafy.aimeet.common.security.JwtProvider;
+import com.ssafy.aimeet.notification.dto.NotificationCreateRequest;
+import com.ssafy.aimeet.notification.service.NotificationService;
+import com.ssafy.aimeet.common.enums.NotificationType;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestDto;
 import com.ssafy.aimeet.team.dto.TeamMemberResponseDto;
 import com.ssafy.aimeet.team.dto.InviteLinkResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberRequestListResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberPendingResponseDto;
 import com.ssafy.aimeet.team.dto.TeamMemberListResponseDto;
+import com.ssafy.aimeet.team.dto.TeamMemberDeletionResult;
+import com.ssafy.aimeet.team.dto.TeamJoinRequestResult;
+import com.ssafy.aimeet.team.dto.TeamAcceptanceResult;
 import com.ssafy.aimeet.team.service.TeamMemberService;
 import com.ssafy.aimeet.user.domain.User;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +36,7 @@ public class TeamMemberController {
 
     private final TeamMemberService teamMemberService;
     private final JwtProvider jwtProvider;
+    private final NotificationService notificationService;
 
     @Operation(summary = "팀 가입 요청", description = "JWT 토큰을 통해 인증된 사용자가 팀 가입 요청을 생성합니다.")
     @PostMapping
@@ -51,6 +58,24 @@ public class TeamMemberController {
 
             log.info("팀 가입 요청 완료. teamMemberId: {}, userId: {}",
                     response.getTeamMemberId(), authenticatedUser.getUserId());
+            
+            // 팀장에게 가입 요청 알림 생성
+            TeamJoinRequestResult joinRequestResult = teamMemberService.getJoinRequestInfo(
+                authenticatedUser.getUserId(), requestDto.getTeamId());
+            
+            NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
+                .userId(joinRequestResult.getLeaderId())
+                .type(NotificationType.INVITE_RECEIVED)
+                .message(joinRequestResult.getRequesterNickname() + "님이 " + joinRequestResult.getTeamName() + " 가입 요청을 보냈습니다.")
+                .teamId(requestDto.getTeamId())
+                .meetingId(null)
+                .senderId(authenticatedUser.getUserId())
+                .build();
+            
+            notificationService.createNotification(notificationRequest);
+            log.info("팀 가입 요청 알림 생성 완료. leaderId: {}, requesterNickname: {}, teamName: {}", 
+                joinRequestResult.getLeaderId(), joinRequestResult.getRequesterNickname(), joinRequestResult.getTeamName());
+            
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             log.error("팀 가입 요청 실패. teamId: {}, userId: {}, error: {}",
@@ -83,9 +108,23 @@ public class TeamMemberController {
         log.info("팀 가입 요청 수락. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
 
         try {
-            teamMemberService.acceptTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
+            TeamAcceptanceResult result = teamMemberService.acceptTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
 
             log.info("팀 가입 요청 수락 완료. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
+            
+            // 팀 가입 승인 알림 생성
+            NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
+                .userId(result.getAcceptedUserId())
+                .type(NotificationType.TEAM_REQUEST_ACCEPTED)
+                .message(result.getTeamName() + " 팀 가입 요청이 승인되었습니다.")
+                .teamId(result.getTeamId())
+                .meetingId(null)
+                .senderId(authenticatedUser.getUserId())
+                .build();
+            
+            notificationService.createNotification(notificationRequest);
+            log.info("팀 가입 승인 알림 생성 완료. acceptedUserId: {}, teamName: {}", result.getAcceptedUserId(), result.getTeamName());
+            
             return ResponseEntity.ok()
                     .body(Map.of("status", 200, "message", "팀 가입 요청이 성공적으로 수락되었습니다."));
         } catch (RuntimeException e) {
@@ -94,7 +133,7 @@ public class TeamMemberController {
             
             // 정원 초과 메시지인지 확인
             String errorMessage = e.getMessage();
-            if (errorMessage.contains("팀 정원이 가득 찼습니다")) {
+            if (errorMessage.contains("팀 정원이 가득 찼습니다")) { 
                 return ResponseEntity.badRequest()
                         .body(Map.of("status", 400, "error", errorMessage));
             } else {
@@ -147,15 +186,44 @@ public class TeamMemberController {
         log.info("팀 멤버 삭제 요청. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
 
         try {
-            String status = teamMemberService.deleteTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
+            TeamMemberDeletionResult result = teamMemberService.deleteTeamMemberByLeader(teamMemberId, authenticatedUser.getUserId());
 
-            log.info("팀 멤버 삭제 완료. teamMemberId: {}, userId: {}, status: {}", teamMemberId, authenticatedUser.getUserId(), status);
+            log.info("팀 멤버 삭제 완료. teamMemberId: {}, userId: {}, status: {}", teamMemberId, authenticatedUser.getUserId(), result.getStatus());
+            
+            // 상태에 따라 알림 생성
+            if ("PENDING".equals(result.getStatus())) {
+                // 팀 요청 거절 알림 생성
+                NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
+                    .userId(result.getDeletedUserId())
+                    .type(NotificationType.TEAM_REQUEST_REJECTED)
+                    .message(result.getTeamName() + " 팀 가입 요청이 거절되었습니다.")
+                    .teamId(null) // 팀에 가입하지 않았으므로 teamId는 null
+                    .meetingId(null)
+                    .senderId(authenticatedUser.getUserId())
+                    .build();
+                
+                notificationService.createNotification(notificationRequest);
+                log.info("팀 요청 거절 알림 생성 완료. deletedUserId: {}, teamName: {}", result.getDeletedUserId(), result.getTeamName());
+            } else if ("ACCEPTED".equals(result.getStatus())) {
+                // 팀 강퇴 알림 생성
+                NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
+                    .userId(result.getDeletedUserId())
+                    .type(NotificationType.KICKED_FROM_TEAM)
+                    .message(result.getTeamName() + "에서 강제 퇴장 되었습니다.")
+                    .teamId(null) // 팀에서 나갔으므로 teamId는 null
+                    .meetingId(null)
+                    .senderId(authenticatedUser.getUserId())
+                    .build();
+                
+                notificationService.createNotification(notificationRequest);
+                log.info("팀 강퇴 알림 생성 완료. deletedUserId: {}, teamName: {}", result.getDeletedUserId(), result.getTeamName());
+            }
             
             // 상태에 따라 다른 메시지 반환
             String message;
-            if ("PENDING".equals(status)) {
+            if ("PENDING".equals(result.getStatus())) {
                 message = "팀 요청 거절";
-            } else if ("ACCEPTED".equals(status)) {
+            } else if ("ACCEPTED".equals(result.getStatus())) {
                 message = "팀 강퇴 완료";
             } else {
                 message = "팀 멤버 삭제 완료";

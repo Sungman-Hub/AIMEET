@@ -55,7 +55,7 @@ public class FileStorageService {
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
             log.info("Saved file: {} ({} bytes)", target, Files.size(target));
-            return Optional.of("/uploads/" + subDir + "/" + uuidName); // 웹 경로 반환
+            return Optional.of("https://i13a503.p.ssafy.io:3001/uploads/" + subDir + "/" + uuidName); // 전체 URL 반환
         } catch (IOException e) {
             log.error("파일 저장 실패", e);
             return Optional.empty();
@@ -64,17 +64,24 @@ public class FileStorageService {
 
 
     /**
-     * 프로필 이미지 저장 (예: /uploads/profile/profile_UUID.jpg)
+     * 프로필 이미지 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/profile/profile_UUID.jpg)
      */
     public Optional<String> saveProfileImage(MultipartFile file) {
         return save(file, "profile", "profile");
     }
 
     /**
-     * 회의 파일 저장 (예: /uploads/meeting-files/42/file_UUID.pdf)
+     * 회의 파일 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/meeting-files/42/file_UUID.pdf)
      */
     public Optional<String> saveMeetingFile(MultipartFile file, Long meetingId) {
         return save(file, "meeting-files/" + meetingId, "file");
+    }
+
+    /**
+     * 팀 이미지 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/team-profile/42/teamImage_UUID.jpg)
+     */
+    public Optional<String> saveTeamImage(MultipartFile file, Long teamId) {
+        return save(file, "team-profile/" + teamId, "teamImage");
     }
 
     /**
@@ -87,13 +94,13 @@ public class FileStorageService {
         }
 
         try {
-            // 1. 웹 경로에서 /uploads/ 접두사 제거
-            String relativePath = filePath.replaceFirst("^/uploads/", "");
-
-            // 2. 실제 파일 경로를 만들기
+            // 전체 URL에서 상대 경로 추출
+            String relativePath = filePath.replaceFirst("^https://[^/]+/uploads/", "");
+            
+            // 실제 파일 경로를 만들기
             Path target = this.fileStorageLocation.resolve(relativePath).normalize();
-
-            // 3. 삭제 시도
+            
+            // 삭제 시도
             return Files.deleteIfExists(target);
         } catch (IOException ex) {
             log.error("파일 삭제 실패: {}", filePath, ex);
