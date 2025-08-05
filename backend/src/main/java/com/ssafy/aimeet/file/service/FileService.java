@@ -91,7 +91,7 @@ public class FileService {
         // 팀원 권한 확인
         if (!teamMemberRepository.existsByTeamAndUserAndAccepted(meeting.getTeam(), user)) {
             log.warn("파일 업로드 실패 - 유저 {} 는 팀 {} 의 수락된 멤버가 아님", uploaderId, meeting.getTeam().getTeamId());
-            return List.of(); // 또는 throw new AccessDeniedException(...)
+            return List.of();
         }
 
         // 모든 파일 순회 업로드

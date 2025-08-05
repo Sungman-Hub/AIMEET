@@ -64,14 +64,14 @@ public class FileStorageService {
 
 
     /**
-     * 프로필 이미지 저장 (예: /uploads/profile/profile_UUID.jpg)
+     * 프로필 이미지 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/profile/profile_UUID.jpg)
      */
     public Optional<String> saveProfileImage(MultipartFile file) {
         return save(file, "profile", "profile");
     }
 
     /**
-     * 회의 파일 저장 (예: /uploads/meeting-files/42/file_UUID.pdf)
+     * 회의 파일 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/meeting-files/42/file_UUID.pdf)
      */
     public Optional<String> saveMeetingFile(MultipartFile file, Long meetingId) {
         return save(file, "meeting-files/" + meetingId, "file");
