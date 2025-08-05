@@ -15,6 +15,8 @@ import com.ssafy.aimeet.team.dto.TeamJoinRequestResult;
 import com.ssafy.aimeet.team.dto.TeamAcceptanceResult;
 import com.ssafy.aimeet.team.service.TeamMemberService;
 import com.ssafy.aimeet.user.domain.User;
+import com.ssafy.aimeet.team.dto.UserTeamMembershipDto;
+import com.ssafy.aimeet.common.enums.MemberStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -267,4 +269,33 @@ public class TeamMemberController {
         InviteLinkResponseDto response = teamMemberService.generateInviteLink(teamId, authenticatedUser.getUserId());
         return ResponseEntity.ok(response);
     }
+
+    @Operation(summary = "사용자 팀 멤버십 정보 조회", description = "로그인한 사용자가 속한 모든 팀의 멤버십 정보를 조회합니다.")
+    @GetMapping("/my-teams")
+    public ResponseEntity<?> getMyTeamMemberships(@AuthenticationPrincipal User authenticatedUser) {
+
+        if (authenticatedUser == null) {
+            log.error("Authentication failed - no authenticated user");
+            return ResponseEntity.status(401)
+                    .body(Map.of("status", 401, "error", "로그인이 필요합니다"));
+        }
+
+        log.info("사용자 팀 멤버십 정보 조회 요청. userId: {}", authenticatedUser.getUserId());
+
+        try {
+            List<UserTeamMembershipDto> memberships = teamMemberService.getUserTeamMemberships(authenticatedUser.getUserId());
+
+            log.info("사용자 팀 멤버십 정보 조회 완료. userId: {}, count: {}", 
+                    authenticatedUser.getUserId(), memberships.size());
+            
+            return ResponseEntity.ok(memberships);
+        } catch (RuntimeException e) {
+            log.error("사용자 팀 멤버십 정보 조회 실패. userId: {}, error: {}", 
+                    authenticatedUser.getUserId(), e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
+    }
+
+
 } 

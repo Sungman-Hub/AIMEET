@@ -6,6 +6,8 @@ import com.ssafy.aimeet.user.domain.User;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.time.Instant;
+
 @Getter
 public class TeamResponseDto {
     private Long teamId;
@@ -19,11 +21,13 @@ public class TeamResponseDto {
     private Integer currentMembers;
     private Boolean locked;
     private Boolean adminLocked;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     @Builder
     private TeamResponseDto(Long teamId, Long leaderId, String leaderNickname, String name, TeamCategory category,
                           String description, String profileImage, Integer maxMembers, Integer currentMembers,
-                          Boolean locked, Boolean adminLocked) {
+                          Boolean locked, Boolean adminLocked, Instant createdAt, Instant updatedAt) {
         this.teamId = teamId;
         this.leaderId = leaderId;
         this.leaderNickname = leaderNickname;
@@ -35,6 +39,8 @@ public class TeamResponseDto {
         this.currentMembers = currentMembers;
         this.locked = locked;
         this.adminLocked = adminLocked;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     public static TeamResponseDto from(Team team, int currentMembers) {
@@ -56,6 +62,8 @@ public class TeamResponseDto {
                 .currentMembers(currentMembers)
                 .locked(team.getLocked())
                 .adminLocked(team.getAdminLocked())
+                .createdAt(team.getCreatedAt())
+                .updatedAt(team.getUpdatedAt())
                 .build();
     }
 } 
