@@ -13,6 +13,8 @@ import com.ssafy.aimeet.team.dto.TeamMemberDeletionResult;
 import com.ssafy.aimeet.team.dto.TeamJoinRequestResult;
 import com.ssafy.aimeet.team.dto.TeamAcceptanceResult;
 import com.ssafy.aimeet.team.service.TeamMemberService;
+import com.ssafy.aimeet.team.repository.TeamRepository;
+import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.team.dto.UserTeamMembershipDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +37,7 @@ import java.util.Map;
 public class TeamMemberController {
 
     private final TeamMemberService teamMemberService;
+    private final TeamRepository teamRepository;
     private final JwtProvider jwtProvider;
     private final NotificationService notificationService;
 
@@ -112,21 +115,25 @@ public class TeamMemberController {
 
             log.info("팀 가입 요청 수락 완료. teamMemberId: {}, userId: {}", teamMemberId, authenticatedUser.getUserId());
             
+            // 팀 정보 조회 (알림 메시지용)
+            Team team = teamRepository.findById(result.getTeamId()).orElse(null);
+            String teamName = team != null ? team.getName() : "알 수 없는 팀";
+            
             // 팀 가입 승인 알림 생성
             NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
-                .userId(result.getAcceptedUserId())
+                .userId(result.getUserId())
                 .type(NotificationType.JOIN_APPROVE)
-                .message(result.getTeamName() + " 팀 가입 요청이 승인되었습니다.")
-                .teamId(result.getTeamId())
+                .message(teamName + " 팀 가입 요청이 승인되었습니다.")
+                .teamId(team != null ? team.getTeamId() : null)
                 .meetingId(null)
                 .senderId(authenticatedUser.getUserId())
                 .build();
             
             notificationService.createNotification(notificationRequest);
-            log.info("팀 가입 승인 알림 생성 완료. acceptedUserId: {}, teamName: {}", result.getAcceptedUserId(), result.getTeamName());
+            log.info("팀 가입 승인 알림 생성 완료. acceptedUserId: {}, nickname: {}", result.getUserId(), result.getNickname());
             
             return ResponseEntity.ok()
-                    .body(Map.of("status", 200, "message", "팀 가입 요청이 성공적으로 수락되었습니다."));
+                    .body(result);
         } catch (RuntimeException e) {
             log.error("팀 가입 요청 수락 실패. teamMemberId: {}, userId: {}, error: {}",
                     teamMemberId, authenticatedUser.getUserId(), e.getMessage());
