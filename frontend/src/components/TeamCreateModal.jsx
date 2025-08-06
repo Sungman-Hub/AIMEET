@@ -16,7 +16,7 @@ const initialForm = {
     maxMembers: 10,
 };
 
-const TeamCreateModal = ({ isOpen, onClose }) => {
+const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
     // form 상태
     const [form, setForm] = useState(initialForm);
 
@@ -60,6 +60,7 @@ const TeamCreateModal = ({ isOpen, onClose }) => {
             await axios.post("/teams", fd); // Content-Type은 axios가 자동 설정
             setForm(initialForm);
             onClose();
+            onTeamCreated();
         } catch (err) {
             console.error("팀 생성 실패:", err.response?.data || err.message);
         }
