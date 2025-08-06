@@ -13,13 +13,15 @@ import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
-import org.kurento.client.HubPort;
 import org.kurento.client.IceCandidate;
 import org.kurento.client.WebRtcEndpoint;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.time.Instant;
@@ -27,14 +29,19 @@ import java.util.Optional;
 
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
+//@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class GroupCallHandler extends TextWebSocketHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GroupCallHandler.class);
 
     private final RoomManager roomManager;
     private final JwtProvider jwtProvider;
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
     private final AttendanceLogRepository attendanceLogRepository;
+    
+    @Autowired
+    private UserRegistry registry;
 
     public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository) {
         this.roomManager = roomManager;
@@ -48,6 +55,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
     public void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         JsonObject jsonMessage = JsonParser.parseString(message.getPayload()).getAsJsonObject(); // 받은 메시지는 JSON 문자열이므로 파싱해서 JsonObject로 변환
         String id = jsonMessage.get("id").getAsString(); // 모든 메시지는 "id": "joinRoom" 같은 식으로 기능을 구분하는 키를 가진다.
+        final UserSession user = registry.getBySession(session);
 
         // 클라이언트가 보낸 id 값에 따라 처리할 동작을 분기
         switch (id) {
@@ -55,13 +63,13 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 handleJoinRoom(session, jsonMessage);
                 break;
             case "onIceCandidate":
-                handleIceCandidate(session, jsonMessage);
+                handleIceCandidate(session, jsonMessage, user);
                 break;
             case "receiveVideoFrom":
-                handleReceiveVideoFrom(session, jsonMessage);
+                handleReceiveVideoFrom(session, jsonMessage, user);
                 break;
             case "leaveRoom":
-                handleLeaveRoom(session);
+                handleLeaveRoom(session, user);
                 break;
             case "startRecording":
                 handleStartRecording(session, jsonMessage);
@@ -80,7 +88,8 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private void handleJoinRoom(WebSocketSession session, JsonObject message) {
         try {
             // 사용자 정보
-            Long userId = (Long) session.getAttributes().get("userId");
+            Long userId = (Long) message.get("userId").getAsLong();
+            //Long userId = (Long) session.getAttributes().get("userId");
 
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자"));
@@ -91,9 +100,6 @@ public class GroupCallHandler extends TextWebSocketHandler {
             Long meetingId = message.get("meetingId").getAsLong();
             String roomId = String.valueOf(meetingId);
 
-            // SDP
-            String sdpOffer = message.get("sdpOffer").getAsString();
-
             // meetingId로 DB에서 회의 정보 가져오기
             Meeting meeting = meetingRepository.findById(meetingId)
                     .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회의입니다."));
@@ -102,133 +108,32 @@ public class GroupCallHandler extends TextWebSocketHandler {
             boolean roomExists = roomManager.hasRoom(roomId);
 
             // 방이 없는데 내가 회의 생성자가 아니라면 → 생성 거절
-            if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
-                log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
-                JsonObject error = new JsonObject();
-                error.addProperty("id", "error");
-                error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
-                session.sendMessage(new TextMessage(error.toString()));
-                return;
-            }
+            // if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
+            //     log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
+            //     JsonObject error = new JsonObject();
+            //     error.addProperty("id", "error");
+            //     error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
+            //     session.sendMessage(new TextMessage(error.toString()));
+            //     return;
+            // }
 
             // 방 객체 가져오기 (없으면 생성됨)
             Room room = roomManager.getRoom(roomId);
-
-            // 송신용 WebRtcEndpoint 생성
-            WebRtcEndpoint sendEndpoint = new WebRtcEndpoint.Builder(room.getPipeline()).build();
-
-            // ICE candidate 서버 → 클라이언트 전송
-            sendEndpoint.addIceCandidateFoundListener(event -> {
-                JsonObject iceCandidateMsg = new JsonObject();
-                iceCandidateMsg.addProperty("id", "iceCandidate");
-                iceCandidateMsg.add("candidate", JsonParser.parseString(
-                        new Gson().toJson(event.getCandidate())));
-                try {
-                    session.sendMessage(new TextMessage(iceCandidateMsg.toString()));
-                } catch (Exception e) {
-                    log.error("ICE candidate 전송 실패", e);
-                }
-            });
-
-            // Kurento에게 offer 전달 → answer 생성 (SDP 교환)
-            String sdpAnswer = sendEndpoint.processOffer(sdpOffer);
-
-            // 클라이언트에게 SDP answer 전송
-            JsonObject response = new JsonObject();
-            response.addProperty("id", "startResponse");
-            response.addProperty("sdpAnswer", sdpAnswer);
-            session.sendMessage(new TextMessage(response.toString()));
-
-            // ICE candidate 수집 시작
-            sendEndpoint.gatherCandidates();
-
-            // UserSession 생성 (SFU 구조)
-            UserSession userSession = new UserSession(userName, session, sendEndpoint);
-
-            // Room에 참가자 등록 + 상호 연결 수행
-            room.join(userSession);
-
-            attendanceLogRepository.save(
-                    AttendanceLog.builder()
-                            .meeting(meeting)
-                            .user(user)
-                            .joinedAt(Instant.now())
-                            .build()
-            );
-
-            log.info("{} 님이 {} 방에 입장했습니다!", userName, roomId);
-
-            // 새 유저에게 기존 참가자 목록 전송
-            JsonObject existingMsg = new JsonObject();
-            existingMsg.addProperty("id", "existingParticipants");
-
-            JsonArray participants = new JsonArray();
-            for (UserSession participant : room.getParticipants().values()) {
-                if (!participant.getUserName().equals(userName)) {
-                    participants.add(participant.getUserName());
-                }
-            }
-            existingMsg.add("data", participants);
-            session.sendMessage(new TextMessage(existingMsg.toString()));
-
-            // 기존 참가자에게 새 유저 알림 브로드캐스트
-            JsonObject newUserMsg = new JsonObject();
-            newUserMsg.addProperty("id", "newParticipantArrived");
-            newUserMsg.addProperty("userName", userName);
-
-            for (UserSession participant : room.getParticipants().values()) {
-                if (!participant.getUserName().equals(userName)) {
-                    participant.getSession().sendMessage(new TextMessage(newUserMsg.toString()));
-                }
-            }
-
+            final UserSession userSession = room.join(userId.toString(), session);
+            registry.register(userSession);
 
         } catch (Exception e) {
             log.error("joinRoom 처리 중 예외 발생", e);
         }
     }
 
-    private void handleIceCandidate(WebSocketSession session, JsonObject message) {
-        try {
-            // ICE candidate 정보 추출
-            JsonObject candidateJson = message.getAsJsonObject("candidate");
-            String candidateStr = candidateJson.get("candidate").getAsString();
-            String sdpMid = candidateJson.get("sdpMid").getAsString();
-            int sdpMLineIndex = candidateJson.get("sdpMLineIndex").getAsInt();
+    private void handleIceCandidate(WebSocketSession session, JsonObject jsonMessage, UserSession user) {
+        JsonObject candidate = jsonMessage.get("candidate").getAsJsonObject();
 
-            // IceCandidate 객체 생성
-            IceCandidate candidate = new IceCandidate(candidateStr, sdpMid, sdpMLineIndex);
-
-            // 세션 기반으로 유저 찾기
-            UserSession user = roomManager.findUserSession(session);
-            if (user == null) {
-                log.warn("ICE candidate 처리 실패 - UserSession 없음");
-                return;
-            }
-
-            // ICE가 도착할 대상 구분 (기본: send)
-            String target = message.has("target") ? message.get("target").getAsString() : "send";
-
-            if ("send".equals(target)) {
-                user.getSendEndpoint().addIceCandidate(candidate);
-                log.debug("[ICE] sendEndpoint 등록: {}", user.getUserName());
-            } else if ("receive".equals(target)) {
-                if (!message.has("senderName")) {
-                    log.warn("receive ICE candidate에 senderName 없음");
-                    return;
-                }
-                String senderName = message.get("senderName").getAsString();
-                WebRtcEndpoint recvEp = user.getReceiveEndpoint(senderName);
-                if (recvEp != null) {
-                    recvEp.addIceCandidate(candidate);
-                    log.debug("[ICE] receiveEndpoint 등록: {} → from {}", user.getUserName(), senderName);
-                } else {
-                    log.warn("[ICE] receiveEndpoint 없음: {} → from {}", user.getUserName(), senderName);
-                }
-            }
-
-        } catch (Exception e) {
-            log.error("ICE candidate 처리 중 예외 발생", e);
+        if (user != null) {
+          IceCandidate cand = new IceCandidate(candidate.get("candidate").getAsString(),
+              candidate.get("sdpMid").getAsString(), candidate.get("sdpMLineIndex").getAsInt());
+          user.addCandidate(cand, jsonMessage.get("name").getAsString());
         }
     }
 
@@ -273,56 +178,31 @@ public class GroupCallHandler extends TextWebSocketHandler {
         log.info("WebSocket 인증 성공 - userId: {}, email: {}", userId, email);
     }
 
-    private void handleReceiveVideoFrom(WebSocketSession session, JsonObject message) {
+    private void handleReceiveVideoFrom(WebSocketSession session, JsonObject jsonMessage, UserSession user) {
         try {
-            String senderName = message.get("senderName").getAsString();
-            String sdpOffer = message.get("sdpOffer").getAsString();
-
-            UserSession receiver = roomManager.findUserSession(session); // 나
-            if (receiver == null) {
-                log.warn("수신자 세션 없음");
-                return;
-            }
-
-            WebRtcEndpoint recvEndpoint = receiver.getReceiveEndpoint(senderName);
-            if (recvEndpoint == null) {
-                log.warn("수신자에게 해당 송신자 Endpoint 없음: {}", senderName);
-                return;
-            }
-
-            // SDP 교환
-            String sdpAnswer = recvEndpoint.processOffer(sdpOffer);
-
-            // ICE 수집 시작
-            recvEndpoint.gatherCandidates();
-
-            // 클라이언트에게 SDP answer 전송
-            JsonObject response = new JsonObject();
-            response.addProperty("id", "receiveVideoAnswer");
-            response.addProperty("sdpAnswer", sdpAnswer);
-            response.addProperty("senderName", senderName); // optional
-            session.sendMessage(new TextMessage(response.toString()));
-
-            log.info("[SDP] {} 가 {} 로부터 영상 수신 설정 완료", receiver.getUserName(), senderName);
+            final Long senderId = jsonMessage.get("sender").getAsLong();
+            final UserSession sender = registry.getByName(senderId.toString());
+            final String sdpOffer = jsonMessage.get("sdpOffer").getAsString();
+            user.receiveVideoFrom(sender, sdpOffer);
 
         } catch (Exception e) {
             log.error("receiveVideoFrom 처리 중 예외 발생", e);
         }
     }
     
-    private void handleLeaveRoom(WebSocketSession session) {
+    private void handleLeaveRoom(WebSocketSession session, UserSession user) {
         try {
             // 세션 기반으로 사용자, 방 찾기
-            UserSession user = roomManager.findUserSession(session);
-            Room room = roomManager.findRoomBySession(session);
+            final Room room = roomManager.getRoom(user.getRoomName());
 
             if (user != null && room != null) {
-                room.leave(user.getUserName());
-                log.info("{} 님이 {} 방에서 퇴장했습니다.", user.getUserName(), room.getRoomId());
+                room.leave(user);
+                log.info("{} 님이 {} 방에서 퇴장했습니다.", user.getName(), room.getName());
 
                 // 출석 로그 left_at 업데이트
                 Long userId = (Long) session.getAttributes().get("userId");
-                Long meetingId = Long.parseLong(room.getRoomId()); // roomName = meetingId
+            
+                Long meetingId = Long.parseLong(room.getName()); // roomName = meetingId
 
                 Optional<User> userOpt = userRepository.findById(userId);
                 Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
@@ -338,9 +218,8 @@ public class GroupCallHandler extends TextWebSocketHandler {
 
                 // 방 비었으면 리소스 해제
                 if (room.getParticipants().isEmpty()) {
-                    room.close(); // Composite, MediaPipeline 해제
-                    roomManager.removeRoom(room.getRoomId());
-                    log.info("{} 방이 비어서 삭제되었습니다.", room.getRoomId());
+                    log.info("{} 방이 비어서 삭제되었습니다.", room.getName());
+                    roomManager.removeRoom(room);
                 }
             } else {
                 log.warn("퇴장 실패 - 세션 기반 사용자 또는 방 찾기 실패");
@@ -359,8 +238,9 @@ public class GroupCallHandler extends TextWebSocketHandler {
     // 클라이언트가 브라우저를 닫거나, 연결이 끊겼을 때 WebSocket 연결이 끊어짐
     // Spring이 자동으로 afterConnectionClosed() 실행
     @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        handleLeaveRoom(session); // 자발적이든 비자발적이든 동일 로직 재사용
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
+        UserSession user = registry.removeBySession(session);
+        roomManager.getRoom(user.getRoomName()).leave(user);
     }
 
     private void handleStartRecording(WebSocketSession session, JsonObject message) {
@@ -391,7 +271,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             JsonObject notify = new JsonObject();
             notify.addProperty("id", "recordingStarted");
 
-            for (UserSession participant : room.getParticipants().values()) {
+            for (UserSession participant : room.getParticipants()) {
                 participant.getSession().sendMessage(new TextMessage(notify.toString()));
             }
 
@@ -431,7 +311,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             JsonObject notify = new JsonObject();
             notify.addProperty("id", "recordingStopped");
 
-            for (UserSession participant : room.getParticipants().values()) {
+            for (UserSession participant : room.getParticipants()) {
                 participant.getSession().sendMessage(new TextMessage(notify.toString()));
             }
 
