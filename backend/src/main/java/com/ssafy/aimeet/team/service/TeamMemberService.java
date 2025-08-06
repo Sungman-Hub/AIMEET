@@ -515,6 +515,7 @@ public class TeamMemberService {
                 .gender(teamMember.getUser().getGender())
                 .profileImage(teamMember.getUser().getProfileImage())
                 .teamId(team.getTeamId())
+                .joinedAt(teamMember.getJoinedAt())
                 .build();
         
         log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}, 현재 수락된 멤버 수: {}, 팀 잠금 상태: {}", 
