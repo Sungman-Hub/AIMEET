@@ -44,14 +44,21 @@ public class NotificationController {
 
     // 특정 알림을 읽음 처리
     @PatchMapping("/{notificationId}/read")
-    public ResponseEntity<Map<String, String>> markAsRead(@PathVariable Long notificationId, @AuthenticationPrincipal User user) {
-        notificationService.markAsRead(notificationId, user.getUserId());
-        
-        Map<String, String> response = new HashMap<>();
-        response.put("message", "알림이 읽음 처리되었습니다.");
-        response.put("notificationId", notificationId.toString());
-        
-        return ResponseEntity.ok(response);
+    public ResponseEntity<?> markAsRead(@PathVariable Long notificationId, @AuthenticationPrincipal User user) {
+        try {
+            notificationService.markAsRead(notificationId, user.getUserId());
+            
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "알림이 읽음 처리되었습니다.");
+            response.put("notificationId", notificationId.toString());
+            
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            log.error("알림 읽음 처리 실패 - notificationId: {}, userId: {}, error: {}", 
+                    notificationId, user.getUserId(), e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", 400, "error", e.getMessage()));
+        }
     }
 
     // 모든 알림을 읽음 처리
