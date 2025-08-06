@@ -69,7 +69,14 @@ public class NotificationService {
 
     @Transactional
     public void markAsRead(Long notificationId, Long userId) {
-        notificationRepository.markAsReadByIdAndUserId(notificationId, userId);
+        int updatedRows = notificationRepository.markAsReadByIdAndUserId(notificationId, userId);
+        
+        if (updatedRows == 0) {
+            log.error("읽지 않은 알림을 찾을 수 없거나 권한이 없습니다 - notificationId: {}, userId: {}", notificationId, userId);
+            throw new RuntimeException("해당 알림을 찾을 수 없거나 이미 읽은 알림입니다.");
+        }
+        
+        log.info("알림 읽음 처리 완료 - notificationId: {}, userId: {}", notificationId, userId);
     }
 
     @Transactional
