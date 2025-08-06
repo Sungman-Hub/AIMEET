@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { ensureMyTeams } from "../utils/myTeamsStore";
 import axios from "@/apis/axiosInstance";
 const AuthContext = createContext();
+const baseUrl = import.meta.env.VITE_API_BASE_URL;
 
 export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
@@ -46,6 +47,7 @@ export const AuthProvider = ({ children }) => {
         withCredentials: true,
       });
       setNotifications(data); // 초기 목록 저장
+      console.log(data);
     } catch (e) {
       console.error("알림 목록 불러오기 실패:", e);
     }
@@ -57,15 +59,19 @@ export const AuthProvider = ({ children }) => {
      *  ② 쿼리 스트링으로 토큰을 넘겨야 합니다. ↓ 예시는 ②
      */
     const es = new EventSource(
-      `/notifications/subscribe?token=${encodeURIComponent(token)}`,
+      `${baseUrl}/notifications/subscribe?token=${encodeURIComponent(token)}`,
       { withCredentials: true } // 쿠키 인증이면 true
     );
 
-    es.onmessage = (event) => {
-      // 서버가 data: {"id":1,"content":"..."} 형식으로 보낸다고 가정
+    es.addEventListener("notification", (event) => {
+      console.log("알림 수신됨:", event.data);
       const payload = JSON.parse(event.data);
-      setNotifications((prev) => [payload, ...prev]); // 새 알림 맨 앞에
-    };
+      setNotifications((prev) => [payload, ...prev]);
+    });
+
+    es.addEventListener("connect", (event) => {
+      console.log("✅ 연결 확인:", event.data); // "SSE 연결이 성공했습니다."
+    });
 
     es.onerror = (err) => {
       console.error("SSE 오류:", err);
@@ -88,7 +94,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, login, logout }}>
+    <AuthContext.Provider value={{ isLoggedIn, login, logout, notifications, setNotifications, }}>
       {children}
     </AuthContext.Provider>
   );

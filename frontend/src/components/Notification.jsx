@@ -32,7 +32,7 @@ const Notification = () => {
       url: `/notifications/${notificationId}/read`,
     }).then((res) => {
       setNotifications((prev) =>
-        prev.filter((n) => n.notificationId !== notificationId)
+        prev.filter((n) => n.id !== notificationId)
       );
     });
   };
@@ -48,14 +48,19 @@ const Notification = () => {
 
       {/* 알림 목록 */}
       <div className="bg-[#F7F8F9] space-y-4 px-4 py-6">
-        {noti.map((text, idx) => (
-          <div
-            key={idx}
-            className="bg-white rounded-lg px-5 py-4 text-sm text-black"
-          >
-            {text}
-          </div>
-        ))}
+        {notifications.length === 0 ? (
+          <p className="text-center text-gray-400 text-sm">알림이 없습니다.</p>
+        ) : (
+          notifications.map((notification) => (
+            <div
+              key={notification.id}
+              className="bg-white rounded-lg px-5 py-4 text-sm text-black cursor-pointer"
+              onClick={() => readNotification(notification.id)}
+            >
+              {notification.message}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

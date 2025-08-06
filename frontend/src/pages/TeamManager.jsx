@@ -97,16 +97,34 @@ const TeamManager = function () {
   // mounted 되었을 때 해당 팀의 관리자인지 아닌지 확인하기 위한 useEffect
   useEffect(() => {
     const userId = localStorage.getItem("userId");
-    if (!userId || teamLeaderId !== userId) {
-      alert("관리자가 아닙니다.");
+    const myTeamsRaw = localStorage.getItem(`myTeams:${userId}`);
+
+    if (!userId || !myTeamsRaw) {
+      alert("로그인이 필요합니다.");
       navigate("/teams");
-    } else {
-      getTeamData();
-      getTeamMember();
-      getMemberRequest();
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+    try {
+      const myTeams = JSON.parse(myTeamsRaw).teams;
+      const isLeaderOfThisTeam = myTeams.some(
+        (team) => team.teamId === Number(teamId) && team.isLeader === 1
+      );
+
+      if (!isLeaderOfThisTeam) {
+        alert("관리자만 접근 가능합니다.");
+        navigate("/teams");
+      } else {
+        getTeamData();
+        getTeamMember();
+        getMemberRequest();
+      }
+    } catch (err) {
+      console.error("localStorage 파싱 오류:", err);
+      alert("잘못된 접근입니다.");
+      navigate("/teams");
+    }
+  }, [navigate, teamId]);
 
   if (!teamData || !memberRequest || !teamMember) {
     return <div className="text-center mt-20">로딩 중...</div>;
@@ -161,17 +179,15 @@ const TeamManager = function () {
       <div className="flex flex-col items-center w-[38%] h-[650px] border-2 border-teamColor rounded-3xl bg-white">
         <div className="flex items-center justify-center mt-4 rounded-full border-2 border-teamColor w-[60%] h-[40px]">
           <p
-            className={`cursor-pointer ml-auto mr-[20%] ${
-              member ? "" : "font-bold"
-            }`}
+            className={`cursor-pointer ml-auto mr-[20%] ${member ? "" : "font-bold"
+              }`}
             onClick={() => setMember(!member)}
           >
             요청
           </p>
           <p
-            className={`cursor-pointer mr-auto ml-[20%] ${
-              member ? "font-bold" : ""
-            }`}
+            className={`cursor-pointer mr-auto ml-[20%] ${member ? "font-bold" : ""
+              }`}
             onClick={() => setMember(!member)}
           >
             멤버
@@ -179,22 +195,8 @@ const TeamManager = function () {
         </div>
         {member
           ? teamMember
-              .filter((m) => m.userId !== Number(teamLeaderId))
-              .map((m) => (
-                <MemberCard
-                  key={m.userId}
-                  teamMemberId={m.teamMemberId}
-                  userId={m.userId}
-                  nickname={m.nickname}
-                  birth={m.birth}
-                  gender={m.gender}
-                  profileImage={m.profileImage}
-                  joinedAt={m.joinedAt}
-                  message="kick"
-                  handleKick={handleKick}
-                />
-              ))
-          : memberRequest.map((m) => (
+            .filter((m) => m.userId !== Number(teamLeaderId))
+            .map((m) => (
               <MemberCard
                 key={m.userId}
                 teamMemberId={m.teamMemberId}
@@ -203,11 +205,25 @@ const TeamManager = function () {
                 birth={m.birth}
                 gender={m.gender}
                 profileImage={m.profileImage}
-                message="request"
-                acceptRequest={acceptRequest}
-                refuseRequest={refuseRequest}
+                joinedAt={m.joinedAt}
+                message="kick"
+                handleKick={handleKick}
               />
-            ))}
+            ))
+          : memberRequest.map((m) => (
+            <MemberCard
+              key={m.userId}
+              teamMemberId={m.teamMemberId}
+              userId={m.userId}
+              nickname={m.nickname}
+              birth={m.birth}
+              gender={m.gender}
+              profileImage={m.profileImage}
+              message="request"
+              acceptRequest={acceptRequest}
+              refuseRequest={refuseRequest}
+            />
+          ))}
       </div>
     </div>
   );
