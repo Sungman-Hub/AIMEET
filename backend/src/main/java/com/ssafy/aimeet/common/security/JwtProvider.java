@@ -21,7 +21,7 @@ public class JwtProvider {
 
     private Key key;
 
-    private final long ACCESS_TOKEN_EXPIRATION = 1000L * 60 * 60 * 9; // 9시간
+    private final long ACCESS_TOKEN_EXPIRATION = 1000L * 60 * 5; // 5분
     private final long REFRESH_TOKEN_EXPIRATION = 1000L * 60 * 60 * 24 * 7; // 7일
 
     @PostConstruct
