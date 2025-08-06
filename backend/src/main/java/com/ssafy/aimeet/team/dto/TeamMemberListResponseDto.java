@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Data
 @Builder
@@ -18,6 +19,7 @@ public class TeamMemberListResponseDto {
     private Long userId;
     private Long teamMemberId;
     private String nickname;
+    private LocalDate birth;
     private Gender gender;
     private String profileImage;
     private Instant joinedAt;
@@ -27,6 +29,7 @@ public class TeamMemberListResponseDto {
                 .userId(teamMember.getUser().getUserId())
                 .teamMemberId(teamMember.getTeamMemberId())
                 .nickname(teamMember.getUser().getNickname())
+                .birth(teamMember.getUser().getBirth())
                 .gender(teamMember.getUser().getGender())
                 .profileImage(teamMember.getUser().getProfileImage())
                 .joinedAt(teamMember.getJoinedAt())

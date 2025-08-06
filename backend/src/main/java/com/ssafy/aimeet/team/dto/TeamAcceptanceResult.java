@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Getter
@@ -20,4 +21,5 @@ public class TeamAcceptanceResult {
     private Gender gender;         // 성별
     private String profileImage;   // 프로필 이미지 URL
     private Long teamId;           // 팀 ID
+    private Instant joinedAt;      // 가입 일시
 } 
