@@ -181,8 +181,6 @@ public class GroupCallHandler extends TextWebSocketHandler {
                     participant.getSession().sendMessage(new TextMessage(newUserMsg.toString()));
                 }
             }
-
-
         } catch (Exception e) {
             log.error("joinRoom 처리 중 예외 발생", e);
         }
@@ -309,7 +307,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             log.error("receiveVideoFrom 처리 중 예외 발생", e);
         }
     }
-    
+
     private void handleLeaveRoom(WebSocketSession session) {
         try {
             // 세션 기반으로 사용자, 방 찾기
