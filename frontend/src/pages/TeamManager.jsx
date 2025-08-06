@@ -8,13 +8,14 @@ const TeamManager = function () {
   const navigate = useNavigate();
   const { teamId } = useParams();
 
+  const teamLeaderId = localStorage.getItem("leaderId"); //localStorage에 뭐라고 저장되어 있는지 확인해야함
   const [teamData, setTeamData] = useState(null);
   const [teamMember, setTeamMember] = useState(null);
   const [memberRequest, setMemberRequest] = useState(null);
 
   const [member, setMember] = useState(false);
 
-  const getTeamData = function () {
+  const getTeamMember = function () {
     axios({
       method: "GET",
       url: `/team-members/${teamId}`,
@@ -26,7 +27,7 @@ const TeamManager = function () {
       .catch((err) => console.log("에러발생", err));
   };
 
-  const getTeamMember = function () {
+  const getTeamData = function () {
     axios({
       method: "GET",
       url: `/teams/${teamId}`,
@@ -57,15 +58,44 @@ const TeamManager = function () {
       method: "DELETE",
       url: `/team-members/${kickedId}`,
     })
-      .then(() =>
-        setTeamMember((prev) => prev.filter((m) => m.userId !== kickedId))
-      )
+      .then(() => {
+        setTeamMember((prev) =>
+          prev.filter((m) => m.teamMemberId !== kickedId)
+        );
+      })
+      .catch((err) => console.log("에러 발생", err));
+  };
+
+  // 참여 승인
+  const acceptRequest = function (teamMemberId) {
+    axios({
+      method: "PATCH",
+      url: `/team-members/${teamMemberId}`,
+    })
+      .then((res) => {
+        setMemberRequest((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
+        setTeamMember((prev) => [...prev, res.data]);
+      })
+      .catch((err) => console.log("에러발생", err));
+  };
+  const refuseRequest = function (teamMemberId) {
+    console.log("함수 실행", teamMemberId);
+    axios({
+      method: "DELETE",
+      url: `/team-members/${teamMemberId}`,
+    })
+      .then(() => {
+        setMemberRequest((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
+      })
       .catch((err) => console.log("에러 발생", err));
   };
 
   // mounted 되었을 때 해당 팀의 관리자인지 아닌지 확인하기 위한 useEffect
   useEffect(() => {
-    const teamLeaderId = localStorage.getItem("leaderId"); //localStorage에 뭐라고 저장되어 있는지 확인해야함
     const userId = localStorage.getItem("userId");
     if (!userId || teamLeaderId !== userId) {
       alert("관리자가 아닙니다.");
@@ -147,22 +177,37 @@ const TeamManager = function () {
             멤버
           </p>
         </div>
-        {member ? (
-          teamMember.map((m) => (
-            <MemberCard
-              key={m.userId}
-              team_member_id={m.team_member_id}
-              userId={m.userId}
-              nickname={m.nickname}
-              gender={m.gender}
-              profileImage={m.profileImage}
-              joinedAt={m.joinedAt}
-              handleKick={handleKick}
-            />
-          ))
-        ) : (
-          <p>멤버 전용 정보입니다.</p>
-        )}
+        {member
+          ? teamMember
+              .filter((m) => m.userId !== Number(teamLeaderId))
+              .map((m) => (
+                <MemberCard
+                  key={m.userId}
+                  teamMemberId={m.teamMemberId}
+                  userId={m.userId}
+                  nickname={m.nickname}
+                  birth={m.birth}
+                  gender={m.gender}
+                  profileImage={m.profileImage}
+                  joinedAt={m.joinedAt}
+                  message="kick"
+                  handleKick={handleKick}
+                />
+              ))
+          : memberRequest.map((m) => (
+              <MemberCard
+                key={m.userId}
+                teamMemberId={m.teamMemberId}
+                userId={m.userId}
+                nickname={m.nickname}
+                birth={m.birth}
+                gender={m.gender}
+                profileImage={m.profileImage}
+                message="request"
+                acceptRequest={acceptRequest}
+                refuseRequest={refuseRequest}
+              />
+            ))}
       </div>
     </div>
   );
