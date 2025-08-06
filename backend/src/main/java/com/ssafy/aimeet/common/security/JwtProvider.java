@@ -105,7 +105,33 @@ public class JwtProvider {
             return false;
         } catch (JwtException e) {
             log.warn("JWT validation failed: {}", e.getMessage());
-            return true;
+            return false;
+        }
+    }
+
+    public TokenValidationResult validateTokenDetail(String token) {
+        try {
+            Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
+            log.info("Token validation successful");
+            return TokenValidationResult.VALID;
+        } catch (ExpiredJwtException e) {
+            log.warn("Token is expired: {}", e.getMessage());
+            return TokenValidationResult.EXPIRED;
+        } catch (UnsupportedJwtException e) {
+            log.warn("Unsupported JWT: {}", e.getMessage());
+            return TokenValidationResult.UNSUPPORTED;
+        } catch (MalformedJwtException e) {
+            log.warn("Malformed JWT: {}", e.getMessage());
+            return TokenValidationResult.MALFORMED;
+        } catch (SecurityException e) {
+            log.warn("Invalid JWT signature: {}", e.getMessage());
+            return TokenValidationResult.SIGNATURE_INVALID;
+        } catch (IllegalArgumentException e) {
+            log.warn("JWT claims string is empty: {}", e.getMessage());
+            return TokenValidationResult.EMPTY;
+        } catch (JwtException e) {
+            log.warn("JWT validation failed: {}", e.getMessage());
+            return TokenValidationResult.UNKNOWN_ERROR;
         }
     }
 
