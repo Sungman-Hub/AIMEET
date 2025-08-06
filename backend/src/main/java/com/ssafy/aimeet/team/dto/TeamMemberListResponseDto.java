@@ -16,6 +16,7 @@ import java.time.Instant;
 public class TeamMemberListResponseDto {
     
     private Long userId;
+    private Long teamMemberId;
     private String nickname;
     private Gender gender;
     private String profileImage;
@@ -24,6 +25,7 @@ public class TeamMemberListResponseDto {
     public static TeamMemberListResponseDto from(TeamMember teamMember) {
         return TeamMemberListResponseDto.builder()
                 .userId(teamMember.getUser().getUserId())
+                .teamMemberId(teamMember.getTeamMemberId())
                 .nickname(teamMember.getUser().getNickname())
                 .gender(teamMember.getUser().getGender())
                 .profileImage(teamMember.getUser().getProfileImage())
