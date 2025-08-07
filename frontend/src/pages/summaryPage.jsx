@@ -161,12 +161,16 @@ const SummaryPage = () => {
     const updatedFields = {};
     if (editableFields.includes("title")) updatedFields.title = editData.title;
     if (editableFields.includes("startTime") && editableFields.includes("date")) {
-      const startDate = new Date(`${editData.date}T${editData.startTime}:00`);
-      updatedFields.startTime = startDate.toISOString();
+      const [year, month, day] = editData.date.split("-").map(Number);
+      const start = new Date(editData.startTime); 
+      const startDateTime = new Date(year, month - 1, day, start.getHours(), start.getMinutes(), 0);
+      updatedFields.startTime = startDateTime.toISOString();
     }
     if (editableFields.includes("endTime") && editableFields.includes("date")) {
-      const endDate = new Date(`${editData.date}T${editData.endTime}:00`);
-      updatedFields.endTime = endDate.toISOString();
+      const [year, month, day] = editData.date.split("-").map(Number);
+      const end = new Date(editData.endTime);
+      const endDateTime = new Date(year, month - 1, day, end.getHours(), end.getMinutes(), 0);
+      updatedFields.endTime = endDateTime.toISOString();
     }
     if (editableFields.includes("summary"))
       updatedFields.summary = editData.summary;
