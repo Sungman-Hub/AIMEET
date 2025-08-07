@@ -37,7 +37,10 @@ const TeamListCard = ({ team, onCardClick }) => {
           </span>
           <span className="text-sm text-gray-700">{leaderNickname}</span>
           <p className="text-xs text-gray-500 ml-auto mr-4">
-            생성일 : {createdAt}
+            생성일 : {new Intl.DateTimeFormat("ko-KR", {
+              dateStyle: "medium",       // 날짜만 출력
+              timeZone: "Asia/Seoul",    // 한국 시간 기준
+            }).format(new Date(createdAt))}
           </p>
         </div>
 

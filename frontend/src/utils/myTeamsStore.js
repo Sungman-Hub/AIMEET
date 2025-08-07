@@ -47,9 +47,9 @@ export function upsertTeamState(userId, teamId, nextState /* 'JOINED'|'PENDING'|
         // 목록에서 제거
         if (idx >= 0) cached.teams.splice(idx, 1);
     } else if (idx >= 0) {
-        cached.teams[idx] = { ...cached.teams[idx], state: nextState };
+        cached.teams[idx] = { ...cached.teams[idx], status: nextState };
     } else {
-        cached.teams.push({ teamId, state: nextState });
+        cached.teams.push({ teamId, status: nextState });
     }
     saveMyTeams(userId, cached.teams);
 }

@@ -66,29 +66,24 @@ const TeamList = function () {
     }));
   };
 
-  // onMounted일 때 서버로 TeamList를 받아오기 위해 useEffect 함수
-  useEffect(() => {
+  const fetchTeamList = () => {
     axios({
       method: "GET",
-      url: `/teams?keyword=${userSearch.current}&searchTarget=${
-        searchTargetRef.current
-      }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${
-        searchParams.size
-      }`,
+      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current
+        }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${searchParams.size
+        }`,
     })
       .then((res) => {
         setTeamList(res.data.content);
       })
       .catch((err) => {
         console.log("에러 발생", err);
-        console.log(
-          `/teams?keyword=${userSearch.current}&searchTarget=${
-            searchTargetRef.current
-          }&category=${searchParams.category}&page=${
-            searchParams.page - 1
-          }&size=${searchParams.size}`
-        );
       });
+  };
+
+  // onMounted일 때 서버로 TeamList를 받아오기 위해 useEffect 함수
+  useEffect(() => {
+    fetchTeamList();
   }, [searchParams.category, searchParams.page, searchParams.size]);
 
   return (
@@ -139,9 +134,8 @@ const TeamList = function () {
           <p
             key={option.value}
             onClick={() => handleCategory(option.value)} // 클릭 시 선택된 카테고리로 업데이트
-            className={`mx-12 cursor-pointer ${
-              searchParams.category === option.value ? "font-bold" : ""
-            }`} // 선택된 카테고리만 bold 처리
+            className={`mx-12 cursor-pointer ${searchParams.category === option.value ? "font-bold" : ""
+              }`} // 선택된 카테고리만 bold 처리
           >
             {option.label}
           </p>
@@ -191,7 +185,9 @@ const TeamList = function () {
       <TeamCreateModal
         isOpen={openCreate}
         onClose={() => setOpenCreate(false)}
-        /* 필요하다면 다른 props 전달 */
+        onTeamCreated={() => {
+          fetchTeamList();
+        }}
       />
     </div>
   );

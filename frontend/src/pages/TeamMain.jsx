@@ -4,7 +4,7 @@ import Header from '@/components/Header';
 import MeetingCalendar from '@/components/Calender';
 import { Button } from '@/components/Button';
 import MeetingList from '@/components/MeetingList';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 
 const tabs = [
     { key: 'schedule', label: '일정' },
@@ -16,6 +16,20 @@ export default function TeamSchedulePage() {
     const [activeTab, setActiveTab] = useState('schedule');
     const [meetings, setMeetings] = useState([]);
     const { teamId } = useParams();
+    const navigate = useNavigate();
+
+    const isLeader = (() => {
+        const userId = localStorage.getItem("userId");
+        const raw = localStorage.getItem(`myTeams:${userId}`);
+        if (!raw) return false;
+
+        try {
+            const { teams } = JSON.parse(raw);
+            return teams.some((t) => t.teamId === Number(teamId) && t.isLeader === 1);
+        } catch {
+            return false;
+        }
+    })();
 
     // 1) fetchMeetings 함수 정의
     const fetchMeetings = () => {
@@ -52,6 +66,11 @@ export default function TeamSchedulePage() {
                         <h1 className="text-2xl font-bold text-gray-800">세계 일주</h1>
                         <p className="text-gray-500 mt-1">#취미 #사교모임</p>
                     </div>
+                    {isLeader && (
+                        <Button variant="lavender" className="h-10" onClick={() => navigate(`/teams/${teamId}/manager`)}>
+                            관리자 페이지
+                        </Button>
+                    )}
                     <Button variant="lavender" className="h-10">
                         참여하기
                     </Button>
@@ -64,8 +83,8 @@ export default function TeamSchedulePage() {
                             key={tab.key}
                             onClick={() => setActiveTab(tab.key)}
                             className={`mx-12 cursor-pointer transition-colors ${activeTab === tab.key
-                                    ? 'text-[#A593E0] font-bold'
-                                    : 'text-gray-500 hover:text-gray-700'
+                                ? 'text-[#A593E0] font-bold'
+                                : 'text-gray-500 hover:text-gray-700'
                                 }`}
                         >
                             {tab.label}

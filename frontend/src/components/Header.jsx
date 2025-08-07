@@ -9,6 +9,7 @@ import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
 import { useNavigate } from "react-router-dom";
 import api from "../apis/axiosInstance";
+import Notification from "@/components/Notification";
 
 const Header = () => {
   const { isLoggedIn, logout } = useAuth();
@@ -16,6 +17,7 @@ const Header = () => {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
+  const [onNotification, setOnNotification] = useState(false);
 
   const handleLogoClick = () => {
     // 로고 클릭 시 메인으로 이동
@@ -24,6 +26,7 @@ const Header = () => {
 
   const handleNotificationClick = () => {
     console.log("알림 아이콘 클릭");
+    setOnNotification((prev) => !prev);
     // TODO: 알림 페이지 or 드롭다운 열기
   };
 
@@ -49,9 +52,9 @@ const Header = () => {
       // 서버 로그아웃 실패해도 클라이언트 상태는 정리
       console.warn("Logout API failed:", e?.response?.data || e?.message || e);
     } finally {
-      logout();           // accessToken 제거 등 클라이언트 상태 정리
+      logout(); // accessToken 제거 등 클라이언트 상태 정리
       setIsLoggingOut(false);
-      navigate("/");      // 필요 시 메인으로 이동
+      navigate("/"); // 필요 시 메인으로 이동
     }
   };
 
@@ -69,15 +72,17 @@ const Header = () => {
       {/* 우측 아이콘들 */}
       <div className="flex items-center gap-5">
         {/* 알림 아이콘 */}
-        {isLoggedIn ? (
-          <img
-            src={hasNotification ? bellIcon2 : bellIcon}
-            alt="알림"
-            className="w-5 h-5 cursor-pointer"
-            onClick={handleNotificationClick}
-          />
-        ) : null}
-
+        <div className="relative">
+          {isLoggedIn && (
+            <img
+              src={hasNotification ? bellIcon2 : bellIcon}
+              alt="알림"
+              className="w-5 h-5 cursor-pointer"
+              onClick={handleNotificationClick}
+            />
+          )}
+          {onNotification && <Notification />}
+        </div>
         {/* 유저 아이콘 */}
         {isLoggedIn ? (
           <img
