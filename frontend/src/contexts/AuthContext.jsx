@@ -28,9 +28,10 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   /* 로그인 / 로그아웃 헬퍼 */
-  const login = async (token, userid) => {
+  const login = async (token, userid, nickname) => {
     localStorage.setItem("accessToken", token);
     localStorage.setItem("userId", userid);
+    localStorage.setItem("nickname", nickname);
     ensureMyTeams(userid);
     setIsLoggedIn(true);
     window.dispatchEvent(new Event("storage")); // 같은 탭에서도 즉시 반영
