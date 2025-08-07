@@ -88,13 +88,13 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private void handleJoinRoom(WebSocketSession session, JsonObject message) {
         try {
             // 사용자 정보
-            Long userId = (Long) message.get("userId").getAsLong();
-            //Long userId = (Long) session.getAttributes().get("userId");
+            //Long userId = (Long) message.get("userId").getAsLong();
+            Long userId = (Long) session.getAttributes().get("userId");
 
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자"));
 
-            String userName = user.getNickname(); // nickname으로 통일
+            //String userName = user.getNickname(); // nickname으로 통일
 
             // 회의방 식별
             Long meetingId = message.get("meetingId").getAsLong();
@@ -108,14 +108,14 @@ public class GroupCallHandler extends TextWebSocketHandler {
             boolean roomExists = roomManager.hasRoom(roomId);
 
             // 방이 없는데 내가 회의 생성자가 아니라면 → 생성 거절
-            // if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
-            //     log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
-            //     JsonObject error = new JsonObject();
-            //     error.addProperty("id", "error");
-            //     error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
-            //     session.sendMessage(new TextMessage(error.toString()));
-            //     return;
-            // }
+            if (!roomExists && !meeting.getCreator().getUserId().equals(userId)) {
+                log.warn("방 생성 권한 없음 - userId: {}, creatorId: {}", userId, meeting.getCreator().getUserId());
+                JsonObject error = new JsonObject();
+                error.addProperty("id", "error");
+                error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
+                session.sendMessage(new TextMessage(error.toString()));
+                return;
+            }
 
             // 방 객체 가져오기 (없으면 생성됨)
             Room room = roomManager.getRoom(roomId);
@@ -133,7 +133,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
         if (user != null) {
           IceCandidate cand = new IceCandidate(candidate.get("candidate").getAsString(),
               candidate.get("sdpMid").getAsString(), candidate.get("sdpMLineIndex").getAsInt());
-          user.addCandidate(cand, jsonMessage.get("name").getAsString());
+          user.addCandidate(cand, session.getAttributes().get("userId").toString());
         }
     }
 
