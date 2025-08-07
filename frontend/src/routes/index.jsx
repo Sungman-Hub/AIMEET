@@ -25,7 +25,7 @@ const AppRoutes = () => {
           <Route path="/teams/:teamId" element={<TeamMain />} />
           <Route path="/teams/:teamId/manager" element={<TeamManager />} />
           <Route path="/teams/:teamId/meetings/:meetingId" element={<TeamMeeting />} />
-          <Route path="/meetings/:meetingId" element={<SummaryPage />} />
+          <Route path="/teams/:teamId/meetingMinutes/:meetingId" element={<SummaryPage />} />
         </Routes>
       </div>
     </div>
