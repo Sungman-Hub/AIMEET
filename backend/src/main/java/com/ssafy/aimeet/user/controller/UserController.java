@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.ssafy.aimeet.user.dto.NicknameCheckResponse;
 import com.ssafy.aimeet.user.dto.UserDto;
+import com.ssafy.aimeet.user.dto.UserProfileResponseDto;
 import com.ssafy.aimeet.user.dto.UserUpdateRequest;
 import com.ssafy.aimeet.user.service.UserService;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
@@ -35,6 +36,12 @@ public class UserController {
     @GetMapping("/{userId}")
     public ResponseEntity<UserDto> getUser(@PathVariable Long userId) {
         return ResponseEntity.of(userService.getUserById(userId));
+    }
+
+    @Operation(summary = "마이페이지용 회원 프로필 조회")
+    @GetMapping("/{userId}/profile")
+    public ResponseEntity<UserProfileResponseDto> getUserProfile(@PathVariable Long userId) {
+        return ResponseEntity.ok(userService.getUserProfile(userId));
     }
 
     @Operation(summary = "회원 정보 수정 (닉네임 / 탈퇴 여부 / 프로필 이미지)")
