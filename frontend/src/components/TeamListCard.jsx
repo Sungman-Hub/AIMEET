@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import PeopleIcon from "@/assets/icon/people_icon.png";
 
 const TeamListCard = ({ team, onCardClick }) => {
   const navigate = useNavigate();
@@ -22,33 +23,51 @@ const TeamListCard = ({ team, onCardClick }) => {
   return (
     <div
       onClick={handleClick}
-      className="flex items-center w-[700px] border bg-white border-teamColor rounded-3xl shadow-lg m-2 cursor-pointer"
+      className="flex items-start w-full bg-white rounded-2xl p-4 m-2 cursor-pointer hover:bg-gray-50 transition-colors border border-gray-100"
     >
-      <img
-        src={profileImage}
-        alt="team"
-        className="w-[100px] h-[100px] object-cover rounded-full my-4 ml-6 mr-8 shrink-0"
-      />
-
-      <div className="flex flex-col flex-1 gap-1">
-        <div className="flex items-center gap-3">
-          <span className="px-3 py-0.5 bg-orange-500 text-white text-sm rounded-full">
-            #{category}
-          </span>
-          <span className="text-sm text-gray-700">{leaderNickname}</span>
-          <p className="text-xs text-gray-500 ml-auto mr-4">
-            생성일 : {new Intl.DateTimeFormat("ko-KR", {
-              dateStyle: "medium",       // 날짜만 출력
-              timeZone: "Asia/Seoul",    // 한국 시간 기준
-            }).format(new Date(createdAt))}
-          </p>
+      {/* 왼쪽 콘텐츠 영역 */}
+      <div className="flex flex-col flex-1 gap-3">
+        {/* 팀 이름과 리더 정보 */}
+        <div className="flex items-center gap-2">
+          <h3 className="text-xl font-bold text-gray-900">{name}</h3>
+          <span className="text-sm text-gray-600">- {leaderNickname}</span>
         </div>
 
-        <p className="text-xl font-semibold">{name}</p>
-        <p className="text-sm text-gray-600 line-clamp-2 pr-10">{description}</p>
-        <p className="text-xs ml-auto mr-4">
-          {currentMembers}/{maxMembers}
+        {/* 팀 설명 */}
+        <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed">
+          {description}
         </p>
+
+        {/* 하단: 생성일과 인원 정보 */}
+        <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
+          <div className="flex items-center gap-1">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span>
+              {new Intl.DateTimeFormat("ko-KR", {
+                year: "numeric",
+                month: "2-digit", 
+                day: "2-digit",
+                timeZone: "Asia/Seoul",
+              }).format(new Date(createdAt))}
+            </span>
+          </div>
+          
+          <div className="flex items-center gap-1">
+            <img src={PeopleIcon} alt="people" className="w-4 h-4" />
+            <span>{currentMembers}/{maxMembers}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 오른쪽 이미지 영역 */}
+      <div className="ml-6 shrink-0">
+        <img
+          src={profileImage}
+          alt="team"
+          className="w-[120px] h-[100px] object-cover rounded-xl"
+        />
       </div>
     </div>
   );

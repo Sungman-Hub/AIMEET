@@ -6,20 +6,19 @@ import axios from "@/apis/axiosInstance";
 // Component import
 import Select from "@/components/Select";
 import { Button } from "@/components/Button";
-import TeamListPurple from "@/assets/icon/team_list_purple.svg";
-import TeamListBlack from "@/assets/icon/team_list_black.svg";
-import TeamBoxPurple from "@/assets/icon/team_box_purple.svg";
-import TeamBoxBlack from "@/assets/icon/team_box_black.svg";
-import PlusButton from "@/components/PlusButton"; // ★ 추가
-import TeamBoxCard from "@/components/TeamBoxCard";
+import PlusButton from "@/components/PlusButton";
 import TeamListCard from "@/components/TeamListCard";
 import TeamInfoModal from "@/components/TeamInfoModal";
-import TeamCreateModal from "@/components/TeamCreateModal"; // ★ 추가
+import TeamCreateModal from "@/components/TeamCreateModal";
+
+import HobbyIcon from "@/assets/icon/hobby_icon.png";
+import BusinessIcon from "@/assets/icon/business_icon.png";
+import SelfDevIcon from "@/assets/icon/selfdev_icon.png";
+import SocialIcon from "@/assets/icon/social_icon.png";
+import AllIcon from "@/assets/icon/all_icon.png";
+
 
 const TeamList = function () {
-  // TeamList를 보여주는 형태를 알기 위한 isBox 변수 선언
-  const [isBox, setIsBox] = useState(true);
-
   // TeamList를 받아오는 변수 teamList 변수 선언
   const [teamList, setTeamList] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -46,11 +45,11 @@ const TeamList = function () {
 
   // category 변수 선언
   const categoryOptions = [
-    { value: "HOBBY", label: "취미" },
-    { value: "BUSINESS", label: "비즈니스" },
-    { value: "SELF_DEV", label: "자기개발" },
-    { value: "SOCIAL", label: "사교모임" },
-  ];
+  { value: "HOBBY", label: "취미", icon: HobbyIcon },
+  { value: "BUSINESS", label: "비즈니스", icon: BusinessIcon },
+  { value: "SELF_DEV", label: "자기개발", icon: SelfDevIcon },
+  { value: "SOCIAL", label: "사교모임", icon: SocialIcon },
+];
 
   // searchTarget의 값을 바꾸는 함수 handleSearchTarget 함수 선언
   const handleSearchTarget = function (value) {
@@ -87,87 +86,132 @@ const TeamList = function () {
   }, [searchParams.category, searchParams.page, searchParams.size]);
 
   return (
-    <div className="flex flex-col justify-center items-center">
-      <div className="flex justify-center mt-6">
-        <div className="flex items-center border-2 border-[#A593E0] rounded-full shadow-md w-[600px] max-w-[700px] h-[40px] bg-white overflow-hidden">
-          {/* 왼쪽 Select 박스 */}
-          <div className="flex items-center px-4 border-r border-gray-300 h-full min-w-[120px]">
-            <Select
-              value={searchTarget}
-              onValueChange={handleSearchTarget}
-              options={searchTargeOptions}
-              placeholder={searchTarget}
-              className="rounded-full border-none shadow-none outline-non focus:outline-none focus:ring-0 focus:border-none"
-            />
+    <div className="flex h-[calc(100vh-70px)] bg-gray-50 max-w-7xl mx-auto">
+      {/* 왼쪽 사이드바 - 카테고리 */}
+      <div className="w-[200px] bg-white border-r border-gray-200 flex flex-col">
+        <div className="p-6">
+          <h2 className="text-xl font-bold text-gray-800 mb-6 ml-3">CATEGORY</h2>
+          
+          {/* 전체보기 */}
+          <div className="mb-4">
+            <div 
+              className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
+                searchParams.category === "ALL" 
+                  ? "bg-purple-100 text-purple-700" 
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+              onClick={() => handleCategory("ALL")}
+            >
+              <img src={AllIcon} alt="전체" className="w-5 h-5 mr-3" />
+              <span className="font-medium">전체보기</span>
+            </div>
           </div>
 
-          {/* 오른쪽 Input 필드 */}
-          <input
-            type="text"
-            placeholder="검색어를 입력하세요"
-            className="flex-1 px-4 text-sm text-gray-700 outline-none bg-white"
-          />
+          {/* 카테고리 목록 */}
+          <div className="space-y-2">
+            {categoryOptions.map((option) => (
+              <div
+                key={option.value}
+                className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
+                  searchParams.category === option.value 
+                    ? "bg-purple-100 text-purple-700" 
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+                onClick={() => handleCategory(option.value)}
+              >
+                <img src={option.icon} alt={option.label} className="w-5 h-5 mr-3" />
+                <span className="font-medium">{option.label}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <Button
-          size="sm"
-          variant="lavender"
-          className="shrink-0 ml-8 h-[40px] px-4 whitespace-nowrap rounded-xl"
-          onClick={useEffect}
-        >
-          검색
-        </Button>
-        <img
-          src={isBox ? TeamBoxPurple : TeamBoxBlack}
-          alt=""
-          className="ml-6 cursor-pointer"
-          onClick={() => setIsBox(!isBox)}
-        />
-        <img
-          src={isBox ? TeamListBlack : TeamListPurple}
-          alt=""
-          className="ml-3 cursor-pointer"
-          onClick={() => setIsBox(!isBox)}
-        />
-      </div>
-      <div className="flex border-2 bg-white border-teamColor justify-between items-center w-[1000px] h-[40px] mt-12 rounded-full">
-        {categoryOptions.map((option) => (
-          <p
-            key={option.value}
-            onClick={() => handleCategory(option.value)} // 클릭 시 선택된 카테고리로 업데이트
-            className={`mx-12 cursor-pointer ${searchParams.category === option.value ? "font-bold" : ""
-              }`} // 선택된 카테고리만 bold 처리
+
+        {/* 팀 생성 버튼 */}
+        <div className="mt-auto p-6">
+          <Button
+            className="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-3"
+            onClick={() => setOpenCreate(true)}
           >
-            {option.label}
-          </p>
-        ))}
+            팀 생성
+          </Button>
+        </div>
       </div>
-      <div className="max-w-[1000px] mx-auto px-4 mt-12">
-        {teamList && teamList.length > 0 ? (
-          isBox ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-[100px] gap-y-6 justify-items-center">
-              {teamList.map((team) => (
-                <TeamBoxCard
-                  key={team.teamId}
-                  team={team}
-                  onCardClick={(t) => setSelected(t)}
-                />
-              ))}
+
+      {/* 오른쪽 메인 콘텐츠 */}
+      <div className="flex-1 flex flex-col">
+        {/* 검색 영역 */}
+        <div className="bg-white p-6">
+          <div className="flex items-center gap-4 max-w-[1400px]">
+            {/* 셀렉트 박스 */}
+            <div className="shrink-0">
+              <Select
+                value={searchTarget}
+                onValueChange={handleSearchTarget}
+                options={searchTargeOptions}
+                placeholder="전체"
+                className="w-40 border border-gray-300 rounded-lg"
+              />
             </div>
-          ) : (
-            <div className="flex flex-col justify-center items-center">
-              {teamList.map((team) => (
-                <TeamListCard
-                  key={team.teamId}
-                  team={team}
-                  onCardClick={(t) => setSelected(t)}
-                />
-              ))}
+
+            {/* 검색바 */}
+            <div className="flex items-center border border-gray-300 rounded-lg shadow-sm flex-1 max-w-[800px] h-[48px] bg-white overflow-hidden">
+              {/* 검색 아이콘 */}
+              <div className="flex items-center justify-center px-4 h-full">
+                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="m21 21-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+
+              {/* Input 필드 */}
+              <input
+                type="text"
+                placeholder="검색어를 입력하세요."
+                className="flex-1 px-2 text-sm text-gray-700 outline-none bg-white"
+              />
             </div>
-          )
-        ) : (
-          <p>팀이 없습니다.</p>
-        )}
+
+            {/* 검색 버튼 */}
+            <Button
+              size="sm"
+              variant="lavender"
+              className="shrink-0 h-[48px] px-6 whitespace-nowrap rounded-lg"
+              onClick={fetchTeamList}
+            >
+              검색
+            </Button>
+          </div>
+        </div>
+
+        {/* 팀 리스트 영역 - 스크롤 가능 */}
+        <div 
+          className="flex-1 overflow-y-auto p-6 bg-white" 
+          style={{
+            scrollbarWidth: 'none', 
+            msOverflowStyle: 'none',
+            '&::-webkit-scrollbar': { display: 'none' }
+          }}
+        >
+          <div className="max-w-6xl">
+            {teamList && teamList.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3">
+                {teamList.map((team) => (
+                  <TeamListCard
+                    key={team.teamId}
+                    team={team}
+                    onCardClick={(t) => setSelected(t)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="flex justify-center items-center h-64">
+                <p className="text-gray-500 text-lg">팀이 없습니다.</p>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* 모달들 */}
       <TeamInfoModal
         open={!!selected}
         team={selected}
@@ -178,10 +222,6 @@ const TeamList = function () {
         }}
       />
 
-      {/* ▼▼▼ 플러스 버튼 & 팀 생성 모달 ▼▼▼ */}
-      <div className="absolute bottom-4 right-4">
-        <PlusButton onClick={() => setOpenCreate(true)} />
-      </div>
       <TeamCreateModal
         isOpen={openCreate}
         onClose={() => setOpenCreate(false)}
