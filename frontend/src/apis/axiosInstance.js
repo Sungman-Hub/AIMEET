@@ -88,7 +88,7 @@ axiosInstance.interceptors.response.use(
     // (선택) 서버가 구체 코드를 내려줄 때 체크
     const serverCode = response.data?.code;
     const expired =
-      serverCode === "ACCESS_TOKEN_EXPIRED" ||
+      serverCode === "EXPIRED" ||
       response.headers?.["www-authenticate"]?.includes("invalid_token") ||
       true; // 명시 코드가 없어도 401은 만료로 간주(원한다면 제거)
 
