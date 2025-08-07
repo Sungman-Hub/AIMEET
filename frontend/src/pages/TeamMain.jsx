@@ -43,7 +43,7 @@ export default function TeamSchedulePage() {
       .get(`/teams/${teamId}/meetings`)
       .then((res) => {
         const data = res.data;
-
+        console.log(res.data);
         // calendar 컴포넌트에서 사용하는 형태 유지(id, title, start) + creatorName 추가
         const mapped = data.map((m) => ({
           id: m.meeting_id,
@@ -172,6 +172,8 @@ export default function TeamSchedulePage() {
                 meetings.map((m) => (
                   <MeetingList
                     key={m.id}
+                    teamId={teamId}
+                    meetingId={m.id}
                     meetingDate={new Date(m.start).toLocaleDateString()}
                     meetingTitle={m.title}
                     meetingManger={m.creatorName}
