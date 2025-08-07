@@ -1,7 +1,9 @@
 package com.ssafy.aimeet.user.service;
 
+import com.ssafy.aimeet.attendance.repository.AttendanceRepository;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.file.service.FileStorageService;
+import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
@@ -9,6 +11,7 @@ import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
+import com.ssafy.aimeet.user.dto.UserProfileResponseDto;
 import com.ssafy.aimeet.user.dto.UserSignupRequest;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import com.ssafy.aimeet.user.dto.UserUpdateRequest;
@@ -29,6 +32,8 @@ import java.util.Set;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final MeetingRepository meetingRepository;
+    private final AttendanceRepository attendanceRepository;
     private final TeamMemberRepository teamMemberRepository;
 
     private final FileStorageService fileStorageService;
@@ -45,6 +50,31 @@ public class UserService {
     public Optional<UserDto> getUserById(Long userId) {
         return userRepository.findById(userId)
                 .map(UserDto::from);
+    }
+
+    @Transactional(readOnly = true)
+    public UserProfileResponseDto getUserProfile(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
+
+        int teamCount = teamMemberRepository.countByUser_UserIdAndStatus(userId, MemberStatus.ACCEPTED);
+
+        int meetingCount = meetingRepository.countMeetingsByUserTeams(userId);
+
+        int attendanceCount = attendanceRepository.countByUser_UserId(userId);
+
+        return UserProfileResponseDto.builder()
+                .userId(user.getUserId())
+                .email(user.getEmail())
+                .nickname(user.getNickname())
+                .gender(user.getGender())
+                .birth(user.getBirth())
+                .profileImage(user.getProfileImage())
+                .createdAt(user.getCreatedAt())
+                .teamCount(teamCount)
+                .meetingCount(meetingCount)
+                .attendenceCount(attendanceCount)
+                .build();
     }
 
     @Transactional
