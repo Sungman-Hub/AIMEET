@@ -26,7 +26,7 @@ public class KurentoClientConfig {
     }
 
     @Bean
-    //@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
+    @ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
     public KurentoClient kurentoClient() {
         return KurentoClient.create(kmsWsUri);
     }
