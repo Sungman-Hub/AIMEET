@@ -20,13 +20,16 @@ import com.ssafy.aimeet.meeting.domain.Meeting;
 import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.repository.UserRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
 
+
+// GroupCallHandler
 @Slf4j
 @Component
-//@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
+@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class GroupCallHandler extends TextWebSocketHandler {
 
     private final RoomManager roomManager;
