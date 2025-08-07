@@ -17,10 +17,12 @@ import SelfDevIcon from "@/assets/icon/selfdev_icon.png";
 import SocialIcon from "@/assets/icon/social_icon.png";
 import AllIcon from "@/assets/icon/all_icon.png";
 
-
 const TeamList = function () {
+  // 무한스크롤
+  const scrollRef = useRef(null); // 스크롤 감시
+  const sentinelRef = useRef(null); // 바닥 감시
   // TeamList를 받아오는 변수 teamList 변수 선언
-  const [teamList, setTeamList] = useState(null);
+  const [teamList, setTeamList] = useState([]);
   const [selected, setSelected] = useState(null);
 
   // ★ 플러스 버튼으로 여는 팀 생성 모달
@@ -29,12 +31,15 @@ const TeamList = function () {
   // 가져올 팀 목록에 대한 정보를 관리하는 변수 그룹화하여 선언
   const userSearch = useRef("");
   const [searchParams, setSearchParams] = useState({
-    category: "HOBBY",
-    page: "1",
+    category: "",
     size: "10",
   });
   const [searchTarget, setSearchTarget] = useState("ALL"); // 리랜더링용
   const searchTargetRef = useRef("ALL"); // 서버로 요청용
+
+  const [searchPage, setSearchPage] = useState(0);
+  const page = useRef(0);
+  const [hasNext, setHasNext] = useState(true);
 
   // select option 변수 선언
   const searchTargeOptions = [
@@ -45,11 +50,15 @@ const TeamList = function () {
 
   // category 변수 선언
   const categoryOptions = [
-  { value: "HOBBY", label: "취미", icon: HobbyIcon },
-  { value: "BUSINESS", label: "비즈니스", icon: BusinessIcon },
-  { value: "SELF_DEV", label: "자기개발", icon: SelfDevIcon },
-  { value: "SOCIAL", label: "사교모임", icon: SocialIcon },
-];
+    { value: "", label: "전체보기", icon: AllIcon },
+    { value: "HOBBY", label: "취미", icon: HobbyIcon },
+    { value: "BUSINESS", label: "비즈니스", icon: BusinessIcon },
+    { value: "SELF_DEV", label: "자기개발", icon: SelfDevIcon },
+    { value: "SOCIAL", label: "사교모임", icon: SocialIcon },
+  ];
+  const handleUserSearch = function (event) {
+    userSearch.current = event.target.value;
+  };
 
   // searchTarget의 값을 바꾸는 함수 handleSearchTarget 함수 선언
   const handleSearchTarget = function (value) {
@@ -64,15 +73,37 @@ const TeamList = function () {
       category: value,
     }));
   };
+  const handleKeyDown = function (event) {
+    if (event.key === "Enter") {
+      fetchTeamList();
+    }
+  };
+  const fetchNextPage = async function () {
+    if (!hasNext) return;
+    page.current = searchPage + 1; // 현재페이지 + 1
 
-  const fetchTeamList = () => {
-    axios({
+    await axios({
       method: "GET",
-      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current
-        }&category=${searchParams.category}&page=${searchParams.page - 1}&size=${searchParams.size
-        }`,
+      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=10`,
     })
       .then((res) => {
+        const data = res.data.content;
+        setTeamList((prev) => [...prev, ...data]);
+        setSearchPage(page.current);
+        if (data.length < 10) setHasNext(false);
+      })
+      .catch((err) => console.log("에러발생", err));
+  };
+
+  const fetchTeamList = () => {
+    setSearchPage(0);
+    page.current = 0;
+    axios({
+      method: "GET",
+      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=${searchParams.size}`,
+    })
+      .then((res) => {
+        console.log(res.data.content);
         setTeamList(res.data.content);
       })
       .catch((err) => {
@@ -83,29 +114,30 @@ const TeamList = function () {
   // onMounted일 때 서버로 TeamList를 받아오기 위해 useEffect 함수
   useEffect(() => {
     fetchTeamList();
-  }, [searchParams.category, searchParams.page, searchParams.size]);
+  }, [searchParams.category, searchParams.size]);
+
+  useEffect(() => {
+    if (!sentinelRef.current || !scrollRef.current) return;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) fetchNextPage();
+      },
+      { root: scrollRef.current, threshold: 0.1 } // 10%만 보여도 호출
+    );
+
+    io.observe(sentinelRef.current); // 🔗 항상 최신 노드 관찰
+    return () => io.disconnect();
+  }, [teamList]); // ← teamList 바뀔 때마다(=sentinel 재생성) 재연결
 
   return (
     <div className="flex h-[calc(100vh-70px)] bg-gray-50 max-w-7xl mx-auto">
       {/* 왼쪽 사이드바 - 카테고리 */}
       <div className="w-[200px] bg-white border-r border-gray-200 flex flex-col">
         <div className="p-6">
-          <h2 className="text-xl font-bold text-gray-800 mb-6 ml-3">CATEGORY</h2>
-          
-          {/* 전체보기 */}
-          <div className="mb-4">
-            <div 
-              className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
-                searchParams.category === "ALL" 
-                  ? "bg-purple-100 text-purple-700" 
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-              onClick={() => handleCategory("ALL")}
-            >
-              <img src={AllIcon} alt="전체" className="w-5 h-5 mr-3" />
-              <span className="font-medium">전체보기</span>
-            </div>
-          </div>
+          <h2 className="text-xl font-bold text-gray-800 mb-6 ml-3">
+            CATEGORY
+          </h2>
 
           {/* 카테고리 목록 */}
           <div className="space-y-2">
@@ -113,13 +145,17 @@ const TeamList = function () {
               <div
                 key={option.value}
                 className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
-                  searchParams.category === option.value 
-                    ? "bg-purple-100 text-purple-700" 
+                  searchParams.category === option.value
+                    ? "bg-purple-100 text-purple-700"
                     : "text-gray-600 hover:bg-gray-100"
                 }`}
                 onClick={() => handleCategory(option.value)}
               >
-                <img src={option.icon} alt={option.label} className="w-5 h-5 mr-3" />
+                <img
+                  src={option.icon}
+                  alt={option.label}
+                  className="w-5 h-5 mr-3"
+                />
                 <span className="font-medium">{option.label}</span>
               </div>
             ))}
@@ -157,14 +193,27 @@ const TeamList = function () {
             <div className="flex items-center border border-gray-300 rounded-lg shadow-sm flex-1 max-w-[800px] h-[48px] bg-white overflow-hidden">
               {/* 검색 아이콘 */}
               <div className="flex items-center justify-center px-4 h-full">
-                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="m21 21-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                <svg
+                  className="w-5 h-5 text-gray-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="m21 21-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
                 </svg>
               </div>
 
               {/* Input 필드 */}
               <input
+                maxLength={50}
                 type="text"
+                onChange={handleUserSearch}
+                onKeyDown={handleKeyDown}
                 placeholder="검색어를 입력하세요."
                 className="flex-1 px-2 text-sm text-gray-700 outline-none bg-white"
               />
@@ -183,13 +232,9 @@ const TeamList = function () {
         </div>
 
         {/* 팀 리스트 영역 - 스크롤 가능 */}
-        <div 
-          className="flex-1 overflow-y-auto p-6 bg-white" 
-          style={{
-            scrollbarWidth: 'none', 
-            msOverflowStyle: 'none',
-            '&::-webkit-scrollbar': { display: 'none' }
-          }}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto p-6 bg-white hide-scrollbar"
         >
           <div className="max-w-6xl">
             {teamList && teamList.length > 0 ? (
@@ -201,6 +246,7 @@ const TeamList = function () {
                     onCardClick={(t) => setSelected(t)}
                   />
                 ))}
+                <div ref={sentinelRef} className="h-1 col-span-full" />
               </div>
             ) : (
               <div className="flex justify-center items-center h-64">
