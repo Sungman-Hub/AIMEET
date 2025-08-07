@@ -14,7 +14,7 @@ export default function useGroupCall(token, myName, roomName) {
     const meRef = useRef(null);
     const [micOn, setMicOn] = useState(true);
 
-    const WS_URL = `wss://70.12.247.29:8080/groupcall?token=${token}`;
+    const WS_URL = `wss://i13a503.p.ssafy.io:3001/groupcall?token=${token}`;
 
     const sendMessage = useCallback((msg) => {
         const json = JSON.stringify(msg);
