@@ -105,4 +105,9 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
      */
     @Query("SELECT COUNT(tm) FROM TeamMember tm WHERE tm.team = :team")
     long countTotalMembersByTeam(@Param("team") Team team);
+
+    /**
+     * 유저의 가입된 팀의 갯수
+     */
+    int countByUser_UserIdAndStatus(Long userId, MemberStatus status); // status = 'ACCEPTED'
 }

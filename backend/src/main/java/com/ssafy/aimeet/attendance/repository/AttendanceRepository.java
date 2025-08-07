@@ -15,4 +15,7 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     // 출석 정보 모두 조회
     List<Attendance> findByMeeting(Meeting meeting);
+
+    // 해당 유저의 모든 출석 수
+    int countByUser_UserId(Long userId);
 }
