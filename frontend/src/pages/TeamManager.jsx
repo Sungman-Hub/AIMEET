@@ -12,6 +12,7 @@ const TeamManager = function () {
   const { teamId } = useParams();
 
   const teamLeaderId = localStorage.getItem("leaderId");
+  const myId = Number(localStorage.getItem("userId"));
   const [teamData, setTeamData] = useState(null);
   const [teamMember, setTeamMember] = useState(null);
   const [memberRequest, setMemberRequest] = useState(null);
@@ -52,7 +53,10 @@ const TeamManager = function () {
       };
 
       const fd = new FormData();
-      fd.append("team", new Blob([JSON.stringify(team)], { type: "application/json" }));
+      fd.append(
+        "team",
+        new Blob([JSON.stringify(team)], { type: "application/json" })
+      );
       if (form.profileImage) {
         fd.append("teamImage", form.profileImage);
       }
@@ -83,7 +87,8 @@ const TeamManager = function () {
   };
 
   const getTeamData = () => {
-    axios.get(`/teams/${teamId}`)
+    axios
+      .get(`/teams/${teamId}`)
       .then((res) => {
         setTeamData(res.data);
         setForm({
@@ -98,39 +103,56 @@ const TeamManager = function () {
       .catch((err) => console.log("에러 발생", err));
   };
 
-  const getTeamMember = () => {
-    axios.get(`/team-members/${teamId}`)
-      .then((res) => setTeamMember(res.data))
+  const getTeamMember = async () => {
+    axios
+      .get(`/team-members/${teamId}`)
+      .then((res) => {
+        const memberList = res.data;
+        const filteredMember = memberList.filter(
+          (prev) => prev.userId !== myId
+        );
+        setTeamMember(filteredMember);
+      })
       .catch((err) => console.log("에러 발생", err));
   };
 
   const getMemberRequest = () => {
-    axios.get(`/team-members/${teamId}/member-requests`)
+    axios
+      .get(`/team-members/${teamId}/member-requests`)
       .then((res) => setMemberRequest(res.data))
       .catch((err) => console.log("에러 발생", err));
   };
 
   const handleKick = (kickedId) => {
-    axios.delete(`/team-members/${kickedId}`)
+    axios
+      .delete(`/team-members/${kickedId}`)
       .then(() => {
-        setTeamMember((prev) => prev.filter((m) => m.teamMemberId !== kickedId));
+        setTeamMember((prev) =>
+          prev.filter((m) => m.teamMemberId !== kickedId)
+        );
       })
       .catch((err) => console.log("에러 발생", err));
   };
 
   const acceptRequest = (teamMemberId) => {
-    axios.patch(`/team-members/${teamMemberId}`)
+    axios
+      .patch(`/team-members/${teamMemberId}`)
       .then((res) => {
-        setMemberRequest((prev) => prev.filter((m) => m.teamMemberId !== teamMemberId));
+        setMemberRequest((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
         setTeamMember((prev) => [...prev, res.data]);
       })
       .catch((err) => console.log("에러 발생", err));
   };
 
   const refuseRequest = (teamMemberId) => {
-    axios.delete(`/team-members/${teamMemberId}`)
+    axios
+      .delete(`/team-members/${teamMemberId}`)
       .then(() => {
-        setMemberRequest((prev) => prev.filter((m) => m.teamMemberId !== teamMemberId));
+        setMemberRequest((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
       })
       .catch((err) => console.log("에러 발생", err));
   };
@@ -245,8 +267,6 @@ const TeamManager = function () {
           </div>
         </div>
 
-
-
         {/* 팀 설명 */}
         <div className="mt-10">
           <p className="font-black text-xl">팀 설명</p>
@@ -294,15 +314,30 @@ const TeamManager = function () {
         <div className="absolute right-8 bottom-8 flex gap-3">
           {isEditing ? (
             <>
-              <Button size="sm" variant="lavender" className="h-[36px] text-lg" onClick={handleSubmit}>
+              <Button
+                size="sm"
+                variant="lavender"
+                className="h-[36px] text-lg"
+                onClick={handleSubmit}
+              >
                 수정 완료
               </Button>
-              <Button size="sm" variant="outline" className="h-[36px] text-lg" onClick={handleCancel}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-[36px] text-lg"
+                onClick={handleCancel}
+              >
                 취소
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="lavender" className="h-[36px] text-lg" onClick={() => setIsEditing(true)}>
+            <Button
+              size="sm"
+              variant="lavender"
+              className="h-[36px] text-lg"
+              onClick={() => setIsEditing(true)}
+            >
               팀 정보 수정
             </Button>
           )}
@@ -313,13 +348,17 @@ const TeamManager = function () {
       <div className="flex flex-col items-center w-[500px] min-h-[650px] border-2 border-teamColor rounded-3xl bg-white px-6 py-6 overflow-y-auto">
         <div className="flex items-center justify-center mb-4 rounded-full border-2 border-teamColor w-[60%] h-[40px]">
           <p
-            className={`cursor-pointer w-1/2 text-center ${!member ? "font-bold" : ""}`}
+            className={`cursor-pointer w-1/2 text-center ${
+              !member ? "font-bold" : ""
+            }`}
             onClick={() => setMember(false)}
           >
             요청
           </p>
           <p
-            className={`cursor-pointer w-1/2 text-center ${member ? "font-bold" : ""}`}
+            className={`cursor-pointer w-1/2 text-center ${
+              member ? "font-bold" : ""
+            }`}
             onClick={() => setMember(true)}
           >
             멤버
@@ -328,8 +367,22 @@ const TeamManager = function () {
         <div className="w-full flex flex-col gap-2 overflow-y-auto">
           {member
             ? teamMember
-              .filter((m) => m.userId !== Number(teamLeaderId))
-              .map((m) => (
+                .filter((m) => m.userId !== Number(teamLeaderId))
+                .map((m) => (
+                  <MemberCard
+                    key={m.userId}
+                    teamMemberId={m.teamMemberId}
+                    userId={m.userId}
+                    nickname={m.nickname}
+                    birth={m.birth}
+                    gender={m.gender}
+                    profileImage={m.profileImage}
+                    joinedAt={m.joinedAt}
+                    message="kick"
+                    handleKick={handleKick}
+                  />
+                ))
+            : memberRequest.map((m) => (
                 <MemberCard
                   key={m.userId}
                   teamMemberId={m.teamMemberId}
@@ -338,30 +391,15 @@ const TeamManager = function () {
                   birth={m.birth}
                   gender={m.gender}
                   profileImage={m.profileImage}
-                  joinedAt={m.joinedAt}
-                  message="kick"
-                  handleKick={handleKick}
+                  message="request"
+                  acceptRequest={acceptRequest}
+                  refuseRequest={refuseRequest}
                 />
-              ))
-            : memberRequest.map((m) => (
-              <MemberCard
-                key={m.userId}
-                teamMemberId={m.teamMemberId}
-                userId={m.userId}
-                nickname={m.nickname}
-                birth={m.birth}
-                gender={m.gender}
-                profileImage={m.profileImage}
-                message="request"
-                acceptRequest={acceptRequest}
-                refuseRequest={refuseRequest}
-              />
-            ))}
+              ))}
         </div>
       </div>
     </div>
   );
-
 };
 
 export default TeamManager;
