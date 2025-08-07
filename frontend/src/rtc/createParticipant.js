@@ -9,94 +9,136 @@ import * as kurentoUtils from "@/lib/kurento-utils/lib/WebRtcPeer.esm.js";
  * @returns {object} 참가자 관련 기능/참조
  */
 export default function createParticipant(name, sendMessage) {
-  let videoElement = null;
-  let containerElement = null;
-  let rtcPeer = null;
+    let videoElement = null;
+    let containerElement = null;
+    let rtcPeer = null;
 
-  const offerToReceiveVideo = (error, offerSdp) => {
-    if (error) {
-      console.error(`[${name}] SDP offer error:`, error);
-      return;
-    }
-    const msg = {
-      id: "receiveVideoFrom",
-      sender: name,
-      sdpOffer: offerSdp,
+    /** SDP Offer 생성 후 signaling 서버로 전송 */
+    const offerToReceiveVideo = (error, offerSdp) => {
+        if (error) {
+            console.error(`[${name}] ❌ SDP offer error:`, error);
+            return;
+        }
+
+        const msg = {
+            id: "receiveVideoFrom",
+            sender: name,
+            sdpOffer: offerSdp,
+        };
+
+        console.log(`[${name}] 📡 send SDP offer`);
+        sendMessage(msg);
     };
-    console.log(`[${name}] 📡 send SDP offer`);
-    sendMessage(msg);
-  };
 
-  const onIceCandidate = (candidate) => {
-    console.log(`[${name}] ❄️ Local ICE candidate`, candidate);
-    const msg = {
-      id: "onIceCandidate",
-      candidate,
-      name,
+    /** ICE 후보 처리 */
+    const onIceCandidate = (candidate) => {
+        console.log(`[${name}] ❄️ ICE candidate`, candidate);
+        sendMessage({
+            id: "onIceCandidate",
+            candidate,
+            name,
+        });
     };
-    sendMessage(msg);
-  };
 
-  const createSendPeer = () => {
-    if (!videoElement) return;
-    const options = {
-      localVideo: videoElement,
-      mediaConstraints: {
-        audio: true,
-        video: {
-          mandatory: {
-            maxWidth: 640,
-            maxFrameRate: 30,
-            minFrameRate: 15,
-          },
+    /** 본인의 영상 송신용 peer 생성 */
+    const createSendPeer = () => {
+        if (!videoElement) {
+            console.warn(`[${name}] ⚠️ createSendPeer: videoElement is null`);
+            return;
+        }
+
+        console.log(`[${name}] 🟢 createSendPeer 시작`);
+        const options = {
+            localVideo: videoElement,
+            mediaConstraints: {
+                audio: true,
+                video: {
+                    mandatory: {
+                        maxWidth: 640,
+                        maxFrameRate: 30,
+                        minFrameRate: 15,
+                    },
+                },
+            },
+            onicecandidate: onIceCandidate,
+        };
+
+        rtcPeer = new kurentoUtils.WebRtcPeerSendonly(options, function (error) {
+            if (error) return console.error(`[${name}] Sendonly 생성 실패:`, error);
+
+            const localStream = this.peerConnection.getSenders()
+                .map(s => s.track)
+                .filter(Boolean);
+
+            if (localStream.length > 0 && videoElement) {
+                const mediaStream = new MediaStream(localStream);
+                videoElement.srcObject = mediaStream;
+                console.log(`[${name}] ✅ 수동으로 local video.srcObject 설정 완료`, mediaStream);
+            } else {
+                console.warn(`[${name}] ⚠️ 수동 연결 실패: 트랙 없음 또는 videoElement 없음`);
+            }
+
+            this.generateOffer(offerToReceiveVideo);
+        });
+    };
+
+    /** 타인의 영상 수신용 peer 생성 */
+    const createRecvPeer = () => {
+        if (!videoElement) {
+            console.warn(`[${name}] ⚠️ createRecvPeer: videoElement is null`);
+            return;
+        }
+
+        const options = {
+            remoteVideo: videoElement,
+            onicecandidate: onIceCandidate,
+        };
+
+        rtcPeer = new kurentoUtils.WebRtcPeerRecvonly(options, function (error) {
+            if (error) return console.error(`[${name}] Recvonly 생성 실패:`, error);
+            this.generateOffer(offerToReceiveVideo); // ✅ 트랙 연결은 processAnswer 이후 자연스럽게
+        });
+    };
+
+
+
+
+    /** 메인 화면 전환용 toggle */
+    const toggleMain = () => {
+        const existingMain = document.getElementsByClassName("participant main");
+        Array.from(existingMain).forEach((el) => {
+            el.className = "participant";
+        });
+
+        if (containerElement) {
+            containerElement.className = "participant main";
+        }
+    };
+
+    /** WebRTC 연결 해제 */
+    const dispose = () => {
+        console.log(`[${name}] 🧹 Disposing participant`);
+        rtcPeer?.dispose();
+        rtcPeer = null;
+        videoElement = null;
+        containerElement = null;
+    };
+
+    return {
+        name,
+        videoRef: (el) => {
+            videoElement = el;
+            console.log(`[${name}] 🎥 videoRef 연결됨:`, el);
         },
-      },
-      onicecandidate: onIceCandidate,
+        containerRef: (el) => {
+            containerElement = el;
+        },
+        get rtcPeer() {
+            return rtcPeer;
+        },
+        createSendPeer,
+        createRecvPeer,
+        toggleMain,
+        dispose,
     };
-
-    rtcPeer = new kurentoUtils.WebRtcPeerSendonly(options, function (error) {
-      if (error) return console.error(`[${name}] Sendonly 생성 실패:`, error);
-      this.generateOffer(offerToReceiveVideo);
-    });
-  };
-
-  const createRecvPeer = () => {
-    if (!videoElement) return;
-    const options = {
-      remoteVideo: videoElement,
-      onicecandidate: onIceCandidate,
-    };
-
-    rtcPeer = new kurentoUtils.WebRtcPeerRecvonly(options, function (error) {
-      if (error) return console.error(`[${name}] Recvonly 생성 실패:`, error);
-      this.generateOffer(offerToReceiveVideo);
-    });
-  };
-
-  const toggleMain = () => {
-    const existingMain = document.getElementsByClassName("participant main");
-    Array.from(existingMain).forEach((el) => {
-      el.className = "participant";
-    });
-    if (containerElement) {
-      containerElement.className = "participant main";
-    }
-  };
-
-  const dispose = () => {
-    console.log(`[${name}] 🧹 Disposing participant`);
-    rtcPeer?.dispose();
-    rtcPeer = null;
-  };
-
-  return {
-    name,
-    videoRef: (el) => { videoElement = el; },
-    containerRef: (el) => { containerElement = el; },
-    get rtcPeer() { return rtcPeer; },
-    createSendPeer,
-    createRecvPeer,
-    toggleMain,
-    dispose,
-  };
 }
