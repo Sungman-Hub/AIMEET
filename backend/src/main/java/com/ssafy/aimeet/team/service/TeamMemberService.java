@@ -508,12 +508,14 @@ public class TeamMemberService {
         
         // 알림 생성을 위한 결과 객체 생성
         TeamAcceptanceResult result = TeamAcceptanceResult.builder()
-                .acceptedUserId(teamMember.getUser().getUserId())
-                .acceptedUserNickname(teamMember.getUser().getNickname())
+                .teamMemberId(teamMember.getTeamMemberId())
+                .userId(teamMember.getUser().getUserId())
+                .nickname(teamMember.getUser().getNickname())
+                .birth(teamMember.getUser().getBirth())
+                .gender(teamMember.getUser().getGender())
+                .profileImage(teamMember.getUser().getProfileImage())
                 .teamId(team.getTeamId())
-                .teamName(team.getName())
-                .leaderId(team.getLeader().getUserId())
-                .leaderNickname(team.getLeader().getNickname())
+                .joinedAt(teamMember.getJoinedAt())
                 .build();
         
         log.info("팀 가입 승인 완료. teamMemberId: {}, 팀 ID: {}, 사용자 ID: {}, 팀장 ID: {}, 현재 수락된 멤버 수: {}, 팀 잠금 상태: {}", 

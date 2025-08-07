@@ -9,7 +9,7 @@ import org.springframework.web.socket.config.annotation.*;
 @Configuration
 @EnableWebSocket
 @RequiredArgsConstructor
-//@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
+@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class WebSocketConfig implements WebSocketConfigurer {
 
     private final GroupCallHandler groupCallHandler;

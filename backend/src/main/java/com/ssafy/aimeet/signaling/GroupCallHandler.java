@@ -1,38 +1,33 @@
 package com.ssafy.aimeet.signaling;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonArray;
+import java.net.URI;
+import java.time.Instant;
+import java.util.Optional;
+
+import org.kurento.client.IceCandidate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.ssafy.aimeet.attendance.domain.AttendanceLog;
 import com.ssafy.aimeet.attendance.repository.AttendanceLogRepository;
 import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.meeting.domain.Meeting;
 import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.repository.UserRepository;
+
 import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
-import org.kurento.client.IceCandidate;
-import org.kurento.client.WebRtcEndpoint;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
-import org.springframework.web.socket.*;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.net.URI;
-import java.time.Instant;
-import java.util.Optional;
 
 @Slf4j
 @Component
 //@ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class GroupCallHandler extends TextWebSocketHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(GroupCallHandler.class);
 
     private final RoomManager roomManager;
     private final JwtProvider jwtProvider;
