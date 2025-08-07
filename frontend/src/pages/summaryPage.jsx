@@ -13,7 +13,7 @@ import {
 import { format } from "date-fns";
 import axios from "@/apis/axiosInstance";
 import { useParams, useNavigate } from "react-router-dom";
-import { Button } from "@/components/button";
+import { Button } from "@/components/Button";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
 import ReactMarkdown from "react-markdown";
