@@ -2,18 +2,28 @@ import TeamListCard from "../components/TeamListCard";
 import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
 import defaultProfile from "@/assets/icon/logo_purple.svg";
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 
 const MyPage = function () {
   const [userData, setUserData] = useState(null);
   const [userTeam, setUserTeam] = useState(null);
   const [isEditingUser, setIsEditingUser] = useState(false);
-  const [form, setForm] = useState({ nickname: "", previewImage: null, file: null });
+  const [form, setForm] = useState({
+    nickname: "",
+    previewImage: null,
+    file: null,
+  });
   const [loading, setLoading] = useState(false);
   const [nickStatus, setNickStatus] = useState(null);
   const [error, setError] = useState("");
   const curYear = new Date().getFullYear();
+  const [nicknameAvailable, setNicknameAvailable] = useState(true);
 
+  const defaultNickname = useRef("");
+
+  //
+  const fileInputRef = useRef(null);
+  //
   useEffect(() => {
     const userId = localStorage.getItem("userId");
 
@@ -21,22 +31,29 @@ const MyPage = function () {
       alert("로그인이 필요한 서비스 입니다.");
     }
 
-    axios.get(`/users/${userId}`).then((res) => {
-      setUserData(res.data);
-      setForm({
-        nickname: res.data.nickname,
-        previewImage: res.data.profileImage,
-        file: null,
+    axios
+      .get(`/users/${userId}`)
+      .then((res) => {
+        setUserData(res.data);
+        setForm({
+          nickname: res.data.nickname,
+          previewImage: res.data.profileImage,
+          file: null,
+        });
+        defaultNickname.current = res.data.nickname;
+      })
+      .catch((err) => {
+        console.error("사용자 정보 에러:", err);
       });
-    }).catch((err) => {
-      console.error("사용자 정보 에러:", err);
-    });
 
-    axios.get(`/users/${userId}/teams`).then((res) => {
-      setUserTeam(res.data);
-    }).catch((err) => {
-      console.error("팀 정보 에러:", err);
-    });
+    axios
+      .get(`/users/${userId}/teams`)
+      .then((res) => {
+        setUserTeam(res.data);
+      })
+      .catch((err) => {
+        console.error("팀 정보 에러:", err);
+      });
   }, []);
 
   const isNicknameValid = form.nickname.trim().length >= 2;
@@ -51,10 +68,14 @@ const MyPage = function () {
     setNickStatus(null);
 
     try {
-      const res = await axios.get(`/users/check-nickname?nickname=${encodeURIComponent(form.nickname)}`);
+      const res = await axios.get(
+        `/users/check-nickname?nickname=${encodeURIComponent(form.nickname)}`
+      );
       if (res.data?.available) {
+        setNicknameAvailable(true);
         setNickStatus("ok");
       } else {
+        setNicknameAvailable(false);
         setNickStatus("dup");
         setError("이미 사용 중인 닉네임입니다.");
       }
@@ -80,7 +101,10 @@ const MyPage = function () {
   const handleUserUpdate = async () => {
     const userId = localStorage.getItem("userId");
     const formData = new FormData();
-    formData.append("user", JSON.stringify({ nickname: form.nickname, deleteProfileImage: false, }));
+    formData.append(
+      "user",
+      JSON.stringify({ nickname: form.nickname, deleteProfileImage: false })
+    );
     if (form.file) {
       formData.append("profileImage", form.file);
     }
@@ -102,9 +126,12 @@ const MyPage = function () {
   const handleUserDelete = async () => {
     const userId = localStorage.getItem("userId");
     const formData = new FormData();
-    formData.append("user", JSON.stringify({
-      isDel: true
-    }));
+    formData.append(
+      "user",
+      JSON.stringify({
+        del: true,
+      })
+    );
 
     try {
       await axios.patch(`/users/${userId}`, formData, {
@@ -131,6 +158,23 @@ const MyPage = function () {
     setIsEditingUser(false);
   };
 
+  const canChangeNickname = function (event) {
+    setForm({ ...form, nickname: event.target.value });
+    if (defaultNickname.current === event.target.value) {
+      setNicknameAvailable(true);
+    } else {
+      setNicknameAvailable(false);
+    }
+  };
+
+  const btnVariant = nicknameAvailable // 중복 검사 완료 여부
+    ? nicknameAvailable
+      ? "gray"
+      : "lavender"
+    : isNicknameValid
+    ? "lavender"
+    : "gray";
+
   if (!userData || !userTeam) {
     return <div className="text-center mt-20">로딩 중...</div>;
   }
@@ -142,13 +186,27 @@ const MyPage = function () {
         <div className="flex flex-col items-center w-full">
           {/* 프로필 이미지 */}
           {isEditingUser ? (
-            <label htmlFor="profile-upload" className="cursor-pointer">
+            <label
+              htmlFor="profile-upload"
+              className="cursor-pointer flex flex-col justify-center items-center"
+            >
               <img
                 src={form.previewImage || defaultProfile}
                 alt="프로필"
                 className="rounded-full w-[120px] h-[120px] mb-3 object-cover"
               />
+              {/*  */}
+              <Button
+                onClick={() => fileInputRef.current.click()}
+                size="xs"
+                variant="lavender"
+                className="mt-2 w-[70px]"
+              >
+                이미지 변경
+              </Button>
+              {/*  */}
               <input
+                ref={fileInputRef}
                 id="profile-upload"
                 type="file"
                 accept="image/*"
@@ -160,7 +218,9 @@ const MyPage = function () {
             <img
               src={userData.profileImage || defaultProfile}
               alt="프로필 사진"
-              onError={(e) => { e.currentTarget.src = defaultProfile; }}
+              onError={(e) => {
+                e.currentTarget.src = defaultProfile;
+              }}
               className="rounded-full w-[120px] h-[120px] mb-3"
             />
           )}
@@ -169,16 +229,16 @@ const MyPage = function () {
           <div className="flex flex-col items-center gap-2 w-[90%]">
             {isEditingUser ? (
               <>
-                <div className="flex gap-2 items-center w-full">
+                <div className="flex gap-2 items-center w-full mt-2">
                   <input
                     type="text"
                     value={form.nickname}
-                    onChange={(e) => setForm({ ...form, nickname: e.target.value })}
+                    onChange={canChangeNickname}
                     className="border border-gray-300 rounded px-2 py-1 w-full"
                   />
                   <Button
                     size="sm"
-                    variant={isNicknameValid ? "lavender" : "gray"}
+                    variant={btnVariant}
                     disabled={loading || !isNicknameValid}
                     className="shrink-0 h-[40px] px-3"
                     onClick={handleNicknameCheck}
@@ -188,7 +248,9 @@ const MyPage = function () {
                 </div>
 
                 <div className="min-h-[20px] text-center text-sm">
-                  {nickStatus === "ok" && <p className="text-green-600">사용 가능 ✓</p>}
+                  {nickStatus === "ok" && (
+                    <p className="text-green-600">사용 가능 ✓</p>
+                  )}
                   {error && <p className="text-red-600">{error}</p>}
                 </div>
               </>
@@ -196,18 +258,33 @@ const MyPage = function () {
               <p className="font-bold text-center">{userData.nickname}</p>
             )}
 
-            {/* 기본 정보 */}
-            <p className="text-center text-sm">{userData.email}</p>
-            <p className="text-center text-sm">OO년 가입</p>
-            <p className="text-center text-sm">{userData.gender === "FEMALE" ? "여성" : "남성"}</p>
-            <p className="text-center text-sm">{curYear - userData.birth.slice(0, 4) + 1}세</p>
+            <div className="mt-0">
+              {/* 기본 정보 */}
+              <p className="text-center text-sm">{userData.email}</p>
+              <p className="text-center text-sm">
+                {userData.createdAt.slice(0, 4)} 년 가입
+              </p>
+              <p className="text-center text-sm">
+                {userData.gender === "FEMALE" ? "여성" : "남성"}
+              </p>
+              <p className="text-center text-sm">
+                {curYear - userData.birth.slice(0, 4) + 1}세
+              </p>
+            </div>
 
             {/* 버튼 */}
             {isEditingUser ? (
               <>
                 <div className="flex gap-2 justify-center mt-1 w-full">
-                  <Button variant="lavender" onClick={handleUserUpdate}>수정 완료</Button>
-                  <Button variant="outline" onClick={handleCancelEdit}>수정 취소</Button>
+                  <Button
+                    variant={nicknameAvailable ? "lavender" : "gray"}
+                    onClick={handleUserUpdate}
+                  >
+                    수정 완료
+                  </Button>
+                  <Button variant="outline" onClick={handleCancelEdit}>
+                    수정 취소
+                  </Button>
                 </div>
                 <Button
                   variant="destructive"
@@ -218,15 +295,17 @@ const MyPage = function () {
                 </Button>
               </>
             ) : (
-              <Button className="mt-2 w-full" variant="lavender" onClick={() => setIsEditingUser(true)}>
+              <Button
+                className="mt-2 w-full"
+                variant="lavender"
+                onClick={() => setIsEditingUser(true)}
+              >
                 회원 정보 수정
               </Button>
             )}
           </div>
         </div>
       </div>
-
-
 
       {/* 오른쪽 내 팀 목록 */}
       <div className="border-2 border-teamColor bg-white rounded-3xl w-[850px] h-[800px] flex flex-col items-center shadow-xl min-h-0">

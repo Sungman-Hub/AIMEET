@@ -25,7 +25,6 @@ const Header = () => {
   };
 
   const handleNotificationClick = () => {
-    console.log("알림 아이콘 클릭");
     setOnNotification((prev) => !prev);
     // TODO: 알림 페이지 or 드롭다운 열기
   };
