@@ -67,7 +67,7 @@ const Google = ({ onClose }) => {
           // ③ 가입 추가 정보가 필요하므로 모달 오픈
           setOpenRegisterModal(true);
         } else {
-          login(data.accessToken, data.user.userId);
+          login(data.accessToken, data.user.userId, data.user.nickname);
           onClose?.();
           navigate("/");
         }

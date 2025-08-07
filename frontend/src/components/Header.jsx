@@ -1,9 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import logo from "@/assets/icon/logo_purple.svg";
 import bellIcon from "@/assets/icon/bell_icon.svg";
 import bellIcon2 from "@/assets/icon/bell_icon2.svg";
-import mypageIcon from "@/assets/icon/my_page_icon.svg";
-import logoutIcon from "@/assets/icon/logout_icon.svg";
 import loginIcon from "@/assets/icon/login_icon.svg";
 import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
@@ -12,13 +10,17 @@ import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
 
 const Header = () => {
-  const { isLoggedIn, logout } = useAuth();
+  const { isLoggedIn, logout, user } = useAuth(); // user 정보 가져오기
   const [hasNotification, setHasNotification] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const navigate = useNavigate();
   const [onNotification, setOnNotification] = useState(false);
-
+  const [userMenuOpen, setUserMenuOpen] = useState(false); // 유저 드롭다운 메뉴 상태
+  const navigate = useNavigate();
+  const userMenuRef = useRef(null); // 드롭다운 영역 참조
+   
+  // 닉네임 가져오기
+  const nickname = localStorage.getItem("nickname");
   const handleLogoClick = () => {
     // 로고 클릭 시 메인으로 이동
     navigate("/");
@@ -30,11 +32,16 @@ const Header = () => {
     // TODO: 알림 페이지 or 드롭다운 열기
   };
 
-  const handleUserClick = () => {
+  const handleUserMenuClick = () => {
     if (!isLoggedIn) {
       setLoginModalOpen(true);
       return;
     }
+    setUserMenuOpen((prev) => !prev);
+  };
+
+  const handleMypageClick = () => {
+    setUserMenuOpen(false);
     navigate("/mypage");
   };
 
@@ -45,6 +52,7 @@ const Header = () => {
   const handleLogoutClick = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
+    setUserMenuOpen(false);
     try {
       // 커스텀 axios 인스턴스 사용: Authorization 자동 첨부 + withCredentials 전송
       await api.post("/auth/logout");
@@ -58,67 +66,115 @@ const Header = () => {
     }
   };
 
+  // 외부 클릭 시 드롭다운 메뉴 닫기
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    if (userMenuOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [userMenuOpen]);
+
   return (
-    <header className="w-full h-16 bg-[#FFFFFF] px-6 flex items-center justify-between">
-      {/* 좌측 로고 */}
-      <div
-        className="flex items-center gap-2 cursor-pointer"
-        onClick={handleLogoClick}
-        aria-label="홈으로 이동"
-      >
-        <img src={logo} alt="logo" className="pb-2" />
-      </div>
+    <>
+      <header className="w-full h-16 bg-[#FFFFFF] shadow-md">
+        <div className="max-w-[1300px] w-full mx-auto px-6 flex items-center justify-between h-full">
+          {/* 좌측 로고 */}
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={handleLogoClick}
+            aria-label="홈으로 이동"
+          >
+            <img src={logo} alt="logo" className="pb-2" />
+          </div>
 
-      {/* 우측 아이콘들 */}
-      <div className="flex items-center gap-5">
-        {/* 알림 아이콘 */}
-        <div className="relative">
-          {isLoggedIn && (
-            <img
-              src={hasNotification ? bellIcon2 : bellIcon}
-              alt="알림"
-              className="w-5 h-5 cursor-pointer"
-              onClick={handleNotificationClick}
-            />
-          )}
-          {onNotification && <Notification />}
+          {/* 우측 아이콘들 */}
+          <div className="flex items-center gap-5">
+            
+            {/* 유저 메뉴 */}
+            {isLoggedIn ? (
+              <div className="relative" ref={userMenuRef}>
+                {/* 유저 닉네임 버튼 */}
+                <div
+                  className="flex items-center gap-1 px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors"
+                  onClick={handleUserMenuClick}
+                >
+                  <span className="text-sm font-medium text-gray-700">
+                    {nickname || "사용자"}님
+                  </span>
+                  <svg 
+                    className={`w-4 h-4 text-gray-500 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} 
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+
+                {/* 드롭다운 메뉴 */}
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-36 bg-gray-50 border border-gray-200 rounded-lg shadow-lg z-50">
+                    <div className="py-2">
+                      <button
+                        onClick={handleMypageClick}
+                        className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+                      >
+                        마이페이지
+                      </button>
+                      <button
+                        onClick={handleLogoutClick}
+                        disabled={isLoggingOut}
+                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${
+                          isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
+                        }`}
+                      >
+                        {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* 로그인 아이콘 */
+              <img
+                src={loginIcon}
+                alt="로그인"
+                className="w-5 h-5 cursor-pointer"
+                onClick={handleLoginClick}
+              />
+            )}
+
+            {/* 알림 아이콘 */}
+            <div className="relative">
+              {isLoggedIn && (
+                <img
+                  src={hasNotification ? bellIcon2 : bellIcon}
+                  alt="알림"
+                  className="w-5 h-5 cursor-pointer"
+                  onClick={handleNotificationClick}
+                />
+              )}
+              {onNotification && <Notification />}
+            </div>
+          </div>
+
+          <LoginModal
+            isOpen={loginModalOpen}
+            loginModalClose={() => setLoginModalOpen(false)}
+          />
         </div>
-        {/* 유저 아이콘 */}
-        {isLoggedIn ? (
-          <img
-            src={mypageIcon}
-            alt="마이페이지"
-            className="w-5 h-5 cursor-pointer"
-            onClick={handleUserClick}
-          />
-        ) : null}
-
-        {/* 로그인/로그아웃 아이콘 */}
-        {isLoggedIn ? (
-          <img
-            src={logoutIcon}
-            alt="로그아웃"
-            className={`w-5 h-5 cursor-pointer ${
-              isLoggingOut ? "opacity-50 pointer-events-none" : ""
-            }`}
-            onClick={handleLogoutClick}
-            aria-disabled={isLoggingOut}
-          />
-        ) : (
-          <img
-            src={loginIcon}
-            alt="로그인"
-            className="w-5 h-5 cursor-pointer"
-            onClick={handleLoginClick}
-          />
-        )}
-      </div>
-
-      <LoginModal
-        isOpen={loginModalOpen}
-        loginModalClose={() => setLoginModalOpen(false)}
-      />
-    </header>
+      </header>
+      <div className="w-full h-px bg-gray-300"></div>
+    </>
   );
 };
 

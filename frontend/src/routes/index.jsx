@@ -14,7 +14,8 @@ const AppRoutes = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <div className="flex-1 bg-[#F8FAFF]">
+      {/* [#F8FAFF] */}
+      <div className="flex-1 bg-[#FFFFFF]">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/test" element={<ComponentTest />} />
