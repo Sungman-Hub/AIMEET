@@ -95,7 +95,7 @@ public class TeamService {
                 case HOBBY -> "hobby_default.png";
                 case BUSINESS -> "business_default.jpg";
                 case SOCIAL -> "social_default.png";
-                default -> "team_default.jpg";
+                // default -> "team_default.jpg";
             };
             savedTeam.setProfileImage(defaultImageUrl);
             teamRepository.save(savedTeam);
