@@ -3,7 +3,6 @@ import Header from "../components/Header";
 import Home from "../pages/home/Home.jsx";
 import ComponentTest from "../pages/CompnentTest.jsx";
 import Test2 from "@/pages/Test2";
-import MyPage from "@/pages/MyPage";
 import TeamDetail from "@/pages/TeamDetail";
 import TeamList from "@/pages/TeamList.jsx";
 import TeamMain from "../pages/TeamMain.jsx";
@@ -25,16 +24,21 @@ const AppRoutes = () => {
           <Route path="/" element={<Home />} />
           <Route path="/test" element={<ComponentTest />} />
           <Route path="/test2" element={<Test2 />} />
-          <Route path="/mypage1" element={<MyPage />} />
           <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
           <Route path="/teams" element={<TeamList />} />
           <Route path="/mypage" element={<MyPage2 />} />
           <Route path="/teams/:teamId" element={<TeamMain />} />
           <Route path="/teams/:teamId/manager" element={<TeamManager />} />
-          <Route path="/teams/:teamId/meetings/:meetingId" element={<TeamMeeting />} />
+          <Route
+            path="/teams/:teamId/meetings/:meetingId"
+            element={<TeamMeeting />}
+          />
           <Route path="/meeting/join" element={<JoinForm token={token} />} />
           <Route path="/meeting/room" element={<MeetingRoomWrapper />} />
-          <Route path="/teams/:teamId/meetingMinutes/:meetingId" element={<SummaryPage />} />
+          <Route
+            path="/teams/:teamId/meetingMinutes/:meetingId"
+            element={<SummaryPage />}
+          />
         </Routes>
       </div>
     </div>
