@@ -9,8 +9,7 @@ import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.email.dto.EmailRequest;
 import com.ssafy.aimeet.email.service.EmailService;
-import com.ssafy.aimeet.meeting.dto.MeetingListResponse;
-import com.ssafy.aimeet.meeting.dto.MeetingUpdateRequest;
+import com.ssafy.aimeet.meeting.dto.*;
 import com.ssafy.aimeet.notification.domain.EmailNotification;
 import com.ssafy.aimeet.notification.repository.EmailNotificationRepository;
 import com.ssafy.aimeet.team.domain.TeamMember;
@@ -19,8 +18,6 @@ import com.ssafy.aimeet.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import com.ssafy.aimeet.meeting.domain.Meeting;
-import com.ssafy.aimeet.meeting.dto.MeetingCreateRequest;
-import com.ssafy.aimeet.meeting.dto.MeetingResponse;
 import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
@@ -184,8 +181,28 @@ public class MeetingService {
         }
 
         List<Meeting> meetings = meetingRepository.findByTeamOrderByStartTimeDesc(team); // startTime 기준 정렬
+
+        if (meetings.isEmpty()) return List.of();
+
+        // 출석자 한 번에 로딩
+        List<MeetingAttendeeRow> rows = attendanceRepository.findAttendeesByMeetings(meetings);
+
+        // meetingId -> attendees 리스트로 그룹핑
+        Map<Long, List<AttendeeDto>> attendeeMap = rows.stream()
+                .collect(Collectors.groupingBy(
+                        MeetingAttendeeRow::meetingId,
+                        Collectors.mapping(r -> AttendeeDto.builder()
+                                        .userId(r.userId())
+                                        .nickname(r.nickname())
+                                        .profileImage(r.profileImage())
+                                        .attendanceStatus(r.attendanceStatus())
+                                        .build(),
+                                Collectors.toList())
+                ));
+
+        // 응답 변환
         return meetings.stream()
-                .map(this::toListResponse)
+                .map(m -> toListResponse(m, attendeeMap.getOrDefault(m.getMeetingId(), List.of())))
                 .toList();
     }
 
@@ -433,19 +450,17 @@ public class MeetingService {
     }
 
     // 응답
-    private MeetingListResponse toListResponse(Meeting meeting) {
-        String creatorName = userRepository.findById(meeting.getCreator().getUserId())
-                .map(User::getNickname)
-                .orElse("Unknown");
+    private MeetingListResponse toListResponse(Meeting meeting, List<AttendeeDto> attendees) {
         return MeetingListResponse.builder()
                 .meetingId(meeting.getMeetingId())
                 .creatorId(meeting.getCreator().getUserId())
-                .creatorName(creatorName)
+                .creatorName(meeting.getCreator().getNickname())
                 .teamId(meeting.getTeam().getTeamId())
                 .title(meeting.getTitle())
                 .startTime(meeting.getStartTime())
                 .endTime(meeting.getEndTime())
                 .createdAt(meeting.getCreatedAt())
+                .attendees(attendees)
                 .build();
     }
 }
