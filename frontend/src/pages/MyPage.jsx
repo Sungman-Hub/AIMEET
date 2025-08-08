@@ -113,9 +113,16 @@ const MyPage = function () {
       const res = await axios.patch(`/users/${userId}`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
+
       setUserData(res.data);
       setIsEditingUser(false);
       setNickStatus(null);
+
+      // ✅ nickname을 localStorage에 저장
+      if (res.data?.nickname) {
+        localStorage.setItem("nickname", res.data.nickname);
+      }
+
       alert("수정 완료!");
     } catch (err) {
       console.error("수정 실패", err);
@@ -123,13 +130,14 @@ const MyPage = function () {
     }
   };
 
+
   const handleUserDelete = async () => {
     const userId = localStorage.getItem("userId");
     const formData = new FormData();
     formData.append(
       "user",
       JSON.stringify({
-        del: true,
+        isDel: true,
       })
     );
 
@@ -172,8 +180,8 @@ const MyPage = function () {
       ? "gray"
       : "lavender"
     : isNicknameValid
-    ? "lavender"
-    : "gray";
+      ? "lavender"
+      : "gray";
 
   if (!userData || !userTeam) {
     return <div className="text-center mt-20">로딩 중...</div>;
