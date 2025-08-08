@@ -11,6 +11,7 @@ import TeamManager from "../pages/TeamManager.jsx";
 import TeamMeeting from "../pages/meetingroomtest.jsx";
 import JoinForm from "../rtc/JoinForm.jsx";
 import MeetingRoomWrapper from "../rtc/MeetingRoomWrapper.jsx";
+import MyPage2 from "../pages/MyPage2.jsx";
 
 const token = localStorage.getItem("accessToken");
 import SummaryPage from "../pages/summaryPage.jsx";
@@ -24,9 +25,10 @@ const AppRoutes = () => {
           <Route path="/" element={<Home />} />
           <Route path="/test" element={<ComponentTest />} />
           <Route path="/test2" element={<Test2 />} />
-          <Route path="/mypage" element={<MyPage />} />
+          <Route path="/mypage1" element={<MyPage />} />
           <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
           <Route path="/teams" element={<TeamList />} />
+          <Route path="/mypage" element={<MyPage2 />} />
           <Route path="/teams/:teamId" element={<TeamMain />} />
           <Route path="/teams/:teamId/manager" element={<TeamManager />} />
           <Route path="/teams/:teamId/meetings/:meetingId" element={<TeamMeeting />} />
