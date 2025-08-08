@@ -13,6 +13,8 @@ export default function useGroupCall(token, myName, roomName) {
     }, [participants]);
     const meRef = useRef(null);
     const [micOn, setMicOn] = useState(true);
+    const [isScreenSharing, setIsScreenSharing] = useState(false); // 내 상태
+    const [sharingName, setSharingName] = useState(null);  // 방 전체의 ‘현재 공유자’
 
     const WS_URL = `wss://i13a503.p.ssafy.io:3001/groupcall?token=${token}`;
 
@@ -21,6 +23,23 @@ export default function useGroupCall(token, myName, roomName) {
         console.log("📤 Send:", json);
         wsRef.current?.send(json);
     }, []);
+
+    const toggleScreenShare = () => {
+        const next = !isScreenSharing;
+        setIsScreenSharing(next);
+        const source = next ? "screen" : "webcam";
+        meRef.current?.switchSource?.(source);   // createParticipant에 위임
+
+        /* 모든 참가자에게 알림 */
+        sendMessage({
+            id: "switchSource",
+            name: myName,
+            source,           // 'screen' | 'webcam'
+        });
+
+        /* UI 전역 상태 업데이트 */
+        setSharingName(next ? myName : null);
+    };
 
     const addParticipant = useCallback((name, isLocal = false) => {
         const participant = createParticipant(name, sendMessage);
@@ -112,6 +131,18 @@ export default function useGroupCall(token, myName, roomName) {
                 }
                 break;
             }
+            /* 🔄 누군가 화면공유/해제 */
+            case "switchSource": {
+                const { name, source } = parsed;
+                if (source === "screen") {
+                    setSharingName(name);            // 새 공유자
+                    if (name !== myName) setIsScreenSharing(false); // 내가 끊김
+                } else {
+                    // 본인이 공유를 끊었을 경우에만 sharingName 해제
+                    setSharingName((prev) => (prev === name ? null : prev));
+                }
+                break;
+            }
 
             default: {
                 console.warn("❓ Unknown message:", parsed);
@@ -175,8 +206,11 @@ export default function useGroupCall(token, myName, roomName) {
         participants,
         me: meRef,
         micOn,
+        isScreenSharing,
+        sharingName,
         joinRoom,
         leaveRoom,
         toggleMic,
+        toggleScreenShare,
     };
 }

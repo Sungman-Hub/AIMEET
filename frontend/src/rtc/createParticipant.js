@@ -12,6 +12,33 @@ export default function createParticipant(name, sendMessage) {
     let videoElement = null;
     let containerElement = null;
     let rtcPeer = null;
+    let currentSource = "webcam";
+    let screenTracks = [];                   // 🔗 현재 화면공유 트랙 저장
+
+    /* ───────── 화면공유 트랙 정리 ───────── */
+    const stopScreenTracks = () => {
+        /* 1) 우리가 저장해 둔 트랙 */
+        screenTracks.forEach((t) => t.stop());
+        screenTracks = [];
+
+        /* 2) 혹시 빠졌을 수도 있는 ‘원본’ 트랙 */
+        if (rtcPeer?.getLocalStream) {
+            const s = rtcPeer.getLocalStream();
+            if (s) {
+                s.getVideoTracks().forEach((t) => t.stop());
+            }
+        }
+    };
+
+    /** 소스 전환(webcam ↔ screen) */
+    const switchSource = (source) => {
+        if (source === currentSource) return;
+        console.log(`[${name}] 🔄 switchSource ${currentSource} → ${source}`);
+        stopScreenTracks();
+        rtcPeer?.dispose();
+        rtcPeer = null;
+        createSendPeer(source);                // 재생성 & renegotiate
+    };
 
     /** SDP Offer 생성 후 signaling 서버로 전송 */
     const offerToReceiveVideo = (error, offerSdp) => {
@@ -40,8 +67,9 @@ export default function createParticipant(name, sendMessage) {
         });
     };
 
-    /** 본인의 영상 송신용 peer 생성 */
-    const createSendPeer = () => {
+    /** ‘웹캠’ 또는 ‘화면공유’용 send-only Peer 생성 */
+    const createSendPeer = (source = "webcam") => {
+        currentSource = source;
         if (!videoElement) {
             console.warn(`[${name}] ⚠️ createSendPeer: videoElement is null`);
             return;
@@ -50,6 +78,7 @@ export default function createParticipant(name, sendMessage) {
         console.log(`[${name}] 🟢 createSendPeer 시작`);
         const options = {
             localVideo: videoElement,
+            sendSource: source,
             mediaConstraints: {
                 audio: true,
                 video: {
@@ -74,6 +103,19 @@ export default function createParticipant(name, sendMessage) {
                 const mediaStream = new MediaStream(localStream);
                 videoElement.srcObject = mediaStream;
                 console.log(`[${name}] ✅ 수동으로 local video.srcObject 설정 완료`, mediaStream);
+
+                /* 화면공유 트랙 관리 & ‘브라우저 공유 중지’ 감지 */
+                if (source === "screen") {
+                    stopScreenTracks();            // 혹시 남아 있다면 먼저 정리
+                    screenTracks = mediaStream.getVideoTracks();
+                    screenTracks.forEach((track) => {
+                        track.addEventListener("ended", () => {
+                            console.log(`[${name}] 🛑 Screen share ended by browser UI`);
+                            sendMessage({ id: "switchSource", name, source: "webcam" });
+                            switchSource("webcam");  // 자동 복귀
+                        });
+                    });
+                }
             } else {
                 console.warn(`[${name}] ⚠️ 수동 연결 실패: 트랙 없음 또는 videoElement 없음`);
             }
@@ -118,6 +160,7 @@ export default function createParticipant(name, sendMessage) {
     /** WebRTC 연결 해제 */
     const dispose = () => {
         console.log(`[${name}] 🧹 Disposing participant`);
+        stopScreenTracks();
         rtcPeer?.dispose();
         rtcPeer = null;
         videoElement = null;
@@ -138,6 +181,7 @@ export default function createParticipant(name, sendMessage) {
         },
         createSendPeer,
         createRecvPeer,
+        switchSource,
         toggleMain,
         dispose,
     };
