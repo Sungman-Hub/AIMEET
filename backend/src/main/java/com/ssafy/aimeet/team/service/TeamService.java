@@ -89,8 +89,8 @@ public class TeamService {
                 throw new RuntimeException("팀 이미지 저장에 실패했습니다.");
             }
         } else {
-            // 이미지가 없으면 기본 이미지로 설정
-            savedTeam.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg");
+            // 이미지가 없으면 카테고리에 맞는 기본 이미지로 설정
+            savedTeam.setProfileImage(getDefaultImageForCategory(savedTeam.getCategory()));
             teamRepository.save(savedTeam);
             log.info("팀 기본 이미지 설정: {}", savedTeam.getProfileImage());
         }
@@ -242,7 +242,7 @@ public class TeamService {
         if (deleteImage != null && "true".equals(deleteImage.trim())) {
             if (team.getProfileImage() != null) {
                 fileStorageService.delete(team.getProfileImage());
-                team.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg"); // 기본 이미지로 설정
+                team.setProfileImage(getDefaultImageForCategory(team.getCategory())); // 카테고리에 맞는 기본 이미지로 설정
                 log.info("팀 이미지 삭제 완료, 기본 이미지로 설정: {}", team.getProfileImage());
             }
         }
@@ -258,8 +258,8 @@ public class TeamService {
                 throw new RuntimeException("파일 크기가 너무 큽니다. (최대 5MB)");
             }
 
-            // 기존 이미지 삭제
-            if (team.getProfileImage() != null && !team.getProfileImage().equals("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg")) {
+            // 기존 이미지가 기본 이미지가 아니면 삭제
+            if (team.getProfileImage() != null && !isDefaultImage(team.getProfileImage())) {
                 fileStorageService.delete(team.getProfileImage());
                 log.info("기존 팀 이미지 삭제: {}", team.getProfileImage());
             }
@@ -561,5 +561,32 @@ public class TeamService {
     // 파일 크기 검증 함수
     public boolean isAllowedSize(MultipartFile file) {
         return file.getSize() <= MAX_TEAM_IMAGE_SIZE;
+    }
+
+    private String getDefaultImageForCategory(TeamCategory category) {
+        String baseUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/";
+        switch (category) {
+            case BUSINESS:
+                return baseUrl + "business_default.jpg";
+            case HOBBY:
+                return baseUrl + "hobby_default.png";
+            case SELF_DEV:
+                return baseUrl + "selfDev_default.jpeg";
+            case SOCIAL:
+                return baseUrl + "social_default.png";
+            default:
+                return baseUrl + "team_defalut.jpg";
+        }
+    }
+
+    private boolean isDefaultImage(String imageUrl) {
+        if (imageUrl == null) {
+            return false;
+        }
+        return imageUrl.equals(getDefaultImageForCategory(TeamCategory.BUSINESS)) ||
+                imageUrl.equals(getDefaultImageForCategory(TeamCategory.HOBBY)) ||
+                imageUrl.equals(getDefaultImageForCategory(TeamCategory.SELF_DEV)) ||
+                imageUrl.equals(getDefaultImageForCategory(TeamCategory.SOCIAL)) ||
+                imageUrl.equals("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg");
     }
 }
