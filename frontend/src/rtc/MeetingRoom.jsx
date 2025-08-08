@@ -39,7 +39,7 @@ const MeetingRoom = ({ token, myName, roomName }) => {
     : null;
 
   /* 최초 입장 */
-  useEffect(() => { joinRoom(); }, [joinRoom]);
+  useEffect(() => { joinRoom(); }, []);
 
   /* 창 크기에 따라 상단 썸네일 최대 개수 조절 */
   useEffect(() => {
@@ -72,7 +72,7 @@ const MeetingRoom = ({ token, myName, roomName }) => {
       <h2 className="text-xl font-bold">ROOM {roomName}</h2>
 
       {/* ── (1) 화면공유 OFF → 그리드 레이아웃 ───────────────── */}
-      {!sharing && (
+      {(!sharing || sharing) && (
         <>
           <div
             /* auto-fit 으로 줄어들고 aspect-video 유지 */
@@ -96,40 +96,7 @@ const MeetingRoom = ({ token, myName, roomName }) => {
       {/* ── (2) 화면공유 ON → 상단 썸네일 + 하단 큰 공유창 ──── */}
       {sharing && (
         <>
-          {/* 상단 썸네일 슬라이드 */}
-          <div className="flex items-center justify-center gap-4 relative">
-            {visibleStartIdx > 0 && (
-              <button
-                onClick={scrollLeft}
-                className="absolute left-0 px-2 py-1 bg-white border rounded-full shadow"
-              >
-                ◀
-              </button>
-            )}
-
-            <div className="flex gap-4 overflow-hidden">
-              {nonSharedParticipants
-                .slice(visibleStartIdx, visibleStartIdx + visibleCount)
-                .map(([name, participant]) => (
-                  <ParticipantView
-                    key={name}
-                    name={name}
-                    isLocal={name === myName}
-                    participant={participant}
-                    small
-                  />
-                ))}
-            </div>
-
-            {visibleStartIdx + visibleCount < nonSharedParticipants.length && (
-              <button
-                onClick={scrollRight}
-                className="absolute right-0 px-2 py-1 bg-white border rounded-full shadow"
-              >
-                ▶
-              </button>
-            )}
-          </div>
+          
 
           {/* 하단 – 실제 공유 화면 */}
           <div className="w-full flex-1 rounded-xl overflow-hidden">

@@ -26,9 +26,14 @@ export default function useGroupCall(token, myName, roomName) {
 
     const toggleScreenShare = () => {
         const next = !isScreenSharing;
+        console.log('isScreenSharing = ', isScreenSharing);
         setIsScreenSharing(next);
         const source = next ? "screen" : "webcam";
-        meRef.current?.switchSource?.(source);   // createParticipant에 위임
+        console.log("meRef.current = ", meRef.current);
+        meRef.current.switchSource(source, toggleScreenShare);   // createParticipant에 위임
+        if(source === "screen") {
+            console.log(`[${myName}] 🖥️ 화면공유 시작`);
+        }
 
         /* 모든 참가자에게 알림 */
         sendMessage({
@@ -47,6 +52,7 @@ export default function useGroupCall(token, myName, roomName) {
 
         if (isLocal) {
             meRef.current = participant;
+            console.log('meRef.current', meRef.current);
         }
 
         setParticipants((prev) => ({
@@ -163,7 +169,7 @@ export default function useGroupCall(token, myName, roomName) {
             userId: myName,
             meetingId: roomName,
         });
-    }, [myName, roomName, sendMessage]);
+    }, []);
 
     const leaveRoom = useCallback(() => {
         sendMessage({ id: "leaveRoom" });

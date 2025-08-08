@@ -30,14 +30,105 @@ export default function createParticipant(name, sendMessage) {
         }
     };
 
+    /** 화면공유 시작 */
+    const startScreenShare = (callback) => {
+        navigator.mediaDevices.getDisplayMedia({ video: true })
+            .then((stream) => {
+                const [videoTrack] = stream.getVideoTracks();
+                console.log(`[${name}] 📺 화면공유 시작`, stream);
+                if (stream.getVideoTracks().length === 0) {
+                    console.error("❌ 비디오 트랙이 없습니다. 권한 거부 또는 브라우저 문제일 수 있습니다.");
+                    return;
+                }
+
+                const pc = rtcPeer.peerConnection;
+                const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
+
+                if (sender) {
+                    const oldTrack = sender.track; // 기존 트랙 저장
+                    sender.replaceTrack(videoTrack)
+                        .then(() => {
+                            oldTrack.stop(); // 기존 트랙 정리
+                            console.log("✅ replaceTrack 완료");
+
+                            // Kurento 내부 스트림도 교체
+                            const localStream = rtcPeer.getLocalStream();
+                            if (localStream) {
+                                localStream.removeTrack(localStream.getVideoTracks()[0]);
+                                localStream.addTrack(videoTrack);
+                                console.log("🔄 getLocalStream 갱신 완료");
+                            }
+
+                            // 로컬 미리보기
+                            rtcPeer.localVideo.srcObject = stream;
+                        })
+                        .catch(err => {
+                            console.error("❌ replaceTrack 실패:", err);
+                        });
+                    
+                } else {
+                    console.warn("⚠️ video sender를 찾지 못했습니다.");
+                }
+            })
+            .catch((err) => {
+                console.error("❌ 화면공유 실패:", err);
+            });
+    };
+
+    /** 웹캠으로 복귀 */
+    const stopScreenShare = () => {
+        console.log(`navigator.mediaDevices.getUserMedia 호출`);
+        navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then((stream) => {
+            const [videoTrack] = stream.getVideoTracks();
+            console.log(`[${name}] 📺 화면공유 종료`, stream);
+            if (stream.getVideoTracks().length === 0) {
+                console.error("❌ 비디오 트랙이 없습니다. 권한 거부 또는 브라우저 문제일 수 있습니다.");
+                return;
+            }
+
+            const pc = rtcPeer.peerConnection;
+            const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
+
+            if (sender) {
+
+                const oldTrack = sender.track;
+                sender.replaceTrack(videoTrack)
+                    .then(() => {
+                        oldTrack.stop(); // 기존 트랙 정리
+                        console.log("✅ replaceTrack 완료");
+
+                        // Kurento 내부 스트림도 교체
+                        const localStream = rtcPeer.getLocalStream();
+                        if (localStream) {
+                            localStream.removeTrack(localStream.getVideoTracks()[0]);
+                            localStream.addTrack(videoTrack);
+                            console.log("🔄 getLocalStream 갱신 완료");
+                        }
+                        // 로컬 미리보기
+                        rtcPeer.localVideo.srcObject = stream;
+                    })
+                    .catch(err => {
+                        console.error("❌ replaceTrack 실패:", err);
+                    });
+            } else {
+                console.warn("⚠️ video sender를 찾지 못했습니다.");
+            }
+        })
+
+    };
+
     /** 소스 전환(webcam ↔ screen) */
-    const switchSource = (source) => {
+    const switchSource = (source, callback) => {
         if (source === currentSource) return;
-        console.log(`[${name}] 🔄 switchSource ${currentSource} → ${source}`);
-        stopScreenTracks();
-        rtcPeer?.dispose();
-        rtcPeer = null;
-        createSendPeer(source);                // 재생성 & renegotiate
+        if (source === "screen") {
+            console.log(`[${name}] 🔄 화면공유 시작`);
+            startScreenShare(callback);
+        } else {
+            console.log(`[${name}] 🔄 웹캠으로 복귀`);
+            stopScreenShare();
+        }
+        currentSource = source;
+        return currentSource;
     };
 
     /** SDP Offer 생성 후 signaling 서버로 전송 */

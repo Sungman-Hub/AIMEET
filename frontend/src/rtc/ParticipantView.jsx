@@ -13,7 +13,7 @@ const ParticipantView = ({ name, isLocal = false, participant, small = false }) 
     // 참가자 객체가 아직 준비되지 않은 경우 렌더링하지 않음
     if (!participant) return null;
 
-    const videoDomRef     = useRef(null);
+    const videoDomRef = useRef(null);
     const containerDomRef = useRef(null);
 
     useEffect(() => {
@@ -35,13 +35,17 @@ const ParticipantView = ({ name, isLocal = false, participant, small = false }) 
                 return;
             }
 
-            if (isLocal) {
-                console.log(`[${name}] 🟢 createSendPeer 호출`);
-                participant.createSendPeer?.();
-            } else {
-                console.log(`[${name}] 🟡 createRecvPeer 호출`);
-                participant.createRecvPeer?.();
+            if (!participant.rtcPeer) {
+                if (isLocal) {
+                    console.log(`[${name}] 🟢 createSendPeer 호출`);
+                    participant.createSendPeer?.();
+                } else {
+                    console.log(`[${name}] 🟡 createRecvPeer 호출`);
+                    participant.createRecvPeer?.();
+                }
             }
+
+
         };
 
         waitAndCreatePeer();
@@ -52,15 +56,14 @@ const ParticipantView = ({ name, isLocal = false, participant, small = false }) 
             participant.videoRef?.(null);
             participant.containerRef?.(null);
         };
-    }, [participant, isLocal, name]);
+    }, []);
 
     return (
         <div
             ref={containerDomRef}
             /* parent에서 너비·높이를 결정하므로 w-full / h-full 사용 */
-            className={`flex flex-col items-center justify-center bg-black rounded-xl overflow-hidden ${
-                small ? "w-[150px] h-[100px]" : "w-full h-full"
-            }`}
+            className={`flex flex-col items-center justify-center bg-black rounded-xl overflow-hidden ${small ? "w-[150px] h-[100px]" : "w-full h-full"
+                }`}
             onClick={participant.toggleMain}
         >
             <video
