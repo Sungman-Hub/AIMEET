@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 import com.ssafy.aimeet.meeting.dto.*;
 import com.ssafy.aimeet.meeting.service.MeetingService;
 import io.swagger.v3.oas.annotations.*;
+import reactor.core.publisher.Mono;
+
 import java.util.Optional;
 
 @RestController
@@ -80,7 +82,9 @@ public class MeetingController {
     @PatchMapping("/{meetingId}/summary")
     public ResponseEntity<?> summarizeMeeting(
             @Parameter(description = "조회할 팀 ID")
-            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+            @PathVariable Long meetingId,
+            @AuthenticationPrincipal User user) {
+
         Optional<MeetingResponse> result = meetingSummaryService.summarizeMeeting(meetingId, user);
         return result.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.badRequest().build());
