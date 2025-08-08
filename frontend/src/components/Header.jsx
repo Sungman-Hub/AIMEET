@@ -10,8 +10,7 @@ import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
 
 const Header = () => {
-  const { isLoggedIn, logout, user } = useAuth(); // user 정보 가져오기
-  const [hasNotification, setHasNotification] = useState(false);
+  const { isLoggedIn, logout, user, notifications } = useAuth(); // user 정보 가져오기
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [onNotification, setOnNotification] = useState(false);
@@ -156,7 +155,7 @@ const Header = () => {
             <div className="relative">
               {isLoggedIn && (
                 <img
-                  src={hasNotification ? bellIcon2 : bellIcon}
+                  src={notifications.length === 0 ? bellIcon : bellIcon2}
                   alt="알림"
                   className="w-5 h-5 cursor-pointer"
                   onClick={handleNotificationClick}

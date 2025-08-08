@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import RegisterStepModal from "@/components/RegisterStepModal";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import axios from "axios";
 
 const Google = ({ onClose }) => {
   /* ① 모달 열림 여부를 관리할 state */
@@ -58,22 +59,61 @@ const Google = ({ onClose }) => {
       credentials: "include",
     })
       .then((res) => res.json())
-      .then((data) => {
+      .then(async (data) => {
         console.log("백엔드 응답:", data);
-        localStorage.setItem("providerId", data.providerId)
-        localStorage.setItem("email", data.email)
 
+        localStorage.setItem("providerId", data.providerId);
+        localStorage.setItem("email", data.email);
+
+        // 👇 1. 가입 추가 정보가 필요한 경우
         if (data.needRegister) {
-          // ③ 가입 추가 정보가 필요하므로 모달 오픈
           setOpenRegisterModal(true);
-        } else {
-          login(data.accessToken, data.user.userId, data.user.nickname);
-          onClose?.();
-          navigate("/");
+          return;
         }
+
+        // 👇 2. 탈퇴한 유저인 경우 복구 여부 확인
+        console.log(data.user);
+        if (data.user.del) {
+          const confirmRestore = window.confirm(
+            "탈퇴한 계정이 존재합니다.\n복구하시겠습니까?"
+          );
+          if (!confirmRestore) {
+            alert("로그인이 취소되었습니다.");
+            return;
+          }
+
+          // 👇 3. 복구 API 호출
+          try {
+            const formData = new FormData();
+            formData.append(
+              "user",
+              JSON.stringify({
+                isDel: false,
+              })
+            );
+
+            await axios.patch(`https://i13a503.p.ssafy.io:3001/users/${data.user.userId}`, formData, {
+              headers: { "Content-Type": "multipart/form-data",
+                Authorization: `Bearer ${data.accessToken}`,
+               },
+            });
+
+            alert("계정이 복구되었습니다.");
+          } catch (err) {
+            console.error("복구 요청 실패:", err);
+            alert("계정 복구에 실패했습니다.");
+            return;
+          }
+        }
+
+        // 👇 4. 정상 로그인 처리
+        login(data.accessToken, data.user.userId, data.user.nickname);
+        onClose?.();
+        navigate("/");
       })
       .catch((err) => console.error("로그인 통신 오류:", err));
   };
+
 
   /* ⑤ JSX */
   return (
