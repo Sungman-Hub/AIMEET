@@ -78,9 +78,33 @@ const TeamMeetingList = ({ teamId }) => {
               <p className="font-bold text-gray-900">
                 <span className="text-gray-700">제목 :</span> {meeting.title}
               </p>
-              <p className="text-sm mt-1 text-gray-600">
-                <span className="font-semibold">담당자 :</span> {meeting.creator_name}
-              </p>
+              {/* 담당자 + 참석자 프로필 */}
+              <div className="flex items-center mt-1 gap-8">
+                <p className="text-sm text-gray-600">
+                  <span className="font-semibold">담당자 :</span> {meeting.creator_name}
+                </p>
+
+                {/* 참가자가 있을 때만 표시 */}
+                {meeting.attendees.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-600 font-semibold">참가자 :</span>
+                    <div className="flex -space-x-2">
+                      {meeting.attendees.map((attendee) => (
+                        <img
+                          key={attendee.user_id}
+                          src={attendee.profile_image}
+                          alt={attendee.nickname}
+                          title={attendee.nickname}
+                          className="w-6 h-6 rounded-full border border-white shadow-sm"
+                          onError={(e) => {
+                            e.currentTarget.src = "/default-profile.png"; // 기본 이미지
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="text-right space-y-1">
               <MeetingStatusBadge status={status} />

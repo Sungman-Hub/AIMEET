@@ -125,20 +125,27 @@ const MyPage = function () {
       {/* 팀 목록 - 가로 스크롤 */}
       <div className="w-full max-w-[1300px] px-6">
         <h3 className="text-2xl font-bold text-left mb-1">TEAM</h3>
-        <div className="overflow-x-auto scrollbar-hide">
-          <div className="flex mx-4 gap-2 w-max">
-            {userTeam.map((team) => (
-              <TeamBoxCard
-                key={team.teamId}
-                team={team}
-                isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
-                onCardClick={(clickedTeam) =>
-                  setSelectedTeamId(clickedTeam.teamId)
-                }
-              />
-            ))}
+
+        {userTeam.length === 0 ? (
+          <p className="text-gray-400 italic text-center mt-4">
+            가입된 팀이 없습니다.
+          </p>
+        ) : (
+          <div className="overflow-x-auto scrollbar-hide">
+            <div className="flex mx-4 gap-2 w-max">
+              {userTeam.map((team) => (
+                <TeamBoxCard
+                  key={team.teamId}
+                  team={team}
+                  isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
+                  onCardClick={(clickedTeam) =>
+                    setSelectedTeamId(clickedTeam.teamId)
+                  }
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* 선택된 팀의 미팅 목록 */}
