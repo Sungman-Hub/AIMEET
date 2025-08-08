@@ -17,9 +17,9 @@ export default function HorizontalCardFreeMode() {
       <Swiper
         modules={[Mousewheel, FreeMode]}
         direction="horizontal"
-        slidesPerView={"auto"} // 카드 폭 자동
-        centeredSlides={true} // 중앙 정렬
-        spaceBetween={40}
+        slidesPerView={"auto"}
+        centeredSlides={true}
+        spaceBetween={8}
         freeMode={true}
         freeModeMomentum={true}
         freeModeMomentumRatio={0.5}
@@ -27,20 +27,7 @@ export default function HorizontalCardFreeMode() {
         speed={400}
         loop={false}
         watchSlidesProgress={true}
-        onProgress={(swiper) => {
-          swiper.slides.forEach((slide) => {
-            const progress = Math.abs(slide.progress); // 중앙 기준 거리
-            const scale = Math.max(0.8, 1.1 - progress * 0.25); // 중앙 크기 강조
-            const opacity = Math.max(0.6, 1 - progress * 0.25); // 부드러운 투명도
-            const blur = Math.min(progress * 1.5, 3); // 은은한 blur
-
-            slide.style.transform = `scale(${scale})`;
-            slide.style.opacity = opacity;
-            slide.style.filter = `blur(${blur}px)`;
-            slide.style.transition =
-              "transform 0.45s ease, opacity 0.45s ease, filter 0.45s ease";
-          });
-        }}
+        // onProgress={(swiper) => { ... }}  // 주석 처리
         className="max-w-6xl"
       >
         {cards.map((card) => (

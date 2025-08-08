@@ -3,7 +3,6 @@ import TeamBoxCard from "../components/TeamBoxCard";
 import TeamMeetingList from "../components/TeamMeetingList";
 import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
-import defaultProfile from "@/assets/icon/logo_purple.svg";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profileBg from "@/assets/icon/profile_background.png";
@@ -12,15 +11,14 @@ import admissionIcon from "@/assets/icon/admission_icon.png";
 import maleIcon from "@/assets/icon/male_icon.png";
 import femaleIcon from "@/assets/icon/female_icon.png";
 import editIcon from "@/assets/icon/edit_icon.png";
-
 //
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Mousewheel, FreeMode } from "swiper/modules";
+import { FreeMode } from "swiper/modules";
 import "swiper/css";
-import "swiper/css/mousewheel";
 import "swiper/css/free-mode";
-import "./TeamSwiper.css"; // 스타일 분리
+import "./CardSwiper.css";
 //
+
 const MyPage = function () {
   const [userData, setUserData] = useState(null);
   const [userTeam, setUserTeam] = useState(null);
@@ -79,8 +77,7 @@ const MyPage = function () {
           {/* 왼쪽: 프로필 */}
           <div className="flex items-center gap-8">
             <img
-              src={userData.profileImage || defaultProfile}
-              onError={(e) => (e.currentTarget.src = defaultProfile)}
+              src={userData.profileImage}
               className="w-[150px] h-[150px] object-cover border border-white shadow-md rounded-lg"
               alt="프로필"
             />
@@ -134,60 +131,32 @@ const MyPage = function () {
       <div className="w-full max-w-[1300px] px-6">
         <h3 className="text-2xl font-bold text-left mb-1">TEAM</h3>
 
-        <Swiper
-          modules={[Mousewheel, FreeMode]}
-          direction="horizontal"
-          slidesPerView={"auto"}
-          centeredSlides={true}
-          spaceBetween={20}
-          freeMode={true}
-          freeModeMomentum={true}
-          freeModeMomentumRatio={0.5}
-          mousewheel={true}
-          speed={400}
-          loop={false}
-          watchSlidesProgress={true}
-          onProgress={(swiper) => {
-            const swiperRect = swiper.el.getBoundingClientRect();
-            const viewportCenter = swiperRect.left + swiperRect.width / 2;
-
-            swiper.slides.forEach((slide) => {
-              const rect = slide.getBoundingClientRect();
-              const slideCenter = rect.left + rect.width / 2;
-              const dist = Math.abs(viewportCenter - slideCenter);
-
-              const maxDist = swiperRect.width / 2;
-              const ratio = Math.min(dist / maxDist, 1);
-
-              const scale = 1.1 - ratio * 0.25; // 중앙 1.1 → 양끝 0.85
-              const blur = ratio * 3; // 중앙 0px → 양끝 3px
-              const opacity = 1 - ratio * 0.4; // 중앙 1 → 양끝 0.6
-
-              slide.style.transform = `scale(${scale})`;
-              slide.style.filter = `blur(${blur}px)`;
-              slide.style.opacity = opacity;
-              slide.style.transition = "none"; // 이동 중 즉시 반영
-            });
-          }}
-          onSetTransition={(swiper, duration) => {
-            // 스크롤 멈췄을 때만 부드럽게 전환
-            swiper.slides.forEach((slide) => {
-              slide.style.transition = `transform ${duration}ms ease, filter ${duration}ms ease, opacity ${duration}ms ease`;
-            });
-          }}
-        >
-          {userTeam.map((team) => (
-            <SwiperSlide key={team.teamId} className="team-slide">
-              <TeamBoxCard
-                team={team}
-                isSelected={selectedTeamId === team.teamId}
-                onCardClick={(clickedTeam) =>
-                  setSelectedTeamId(clickedTeam.teamId)
-                }
-              />
-            </SwiperSlide>
-          ))}
-        </Swiper>
+        {userTeam.length === 0 ? (
+          <p className="text-gray-400 italic text-center mt-4">
+            가입된 팀이 없습니다.
+          </p>
+        ) : (
+          <Swiper
+            modules={[FreeMode]}
+            slidesPerView={"auto"}
+            freeMode={true}
+            spaceBetween={8}
+            className="mySwiper"
+            style={{ padding: "0 1rem" }}
+          >
+            {userTeam.map((team) => (
+              <SwiperSlide key={team.teamId} style={{ width: "auto" }}>
+                <TeamBoxCard
+                  team={team}
+                  isSelected={selectedTeamId === team.teamId}
+                  onCardClick={(clickedTeam) =>
+                    setSelectedTeamId(clickedTeam.teamId)
+                  }
+                />
+              </SwiperSlide>
+            ))}
+          </Swiper>
+        )}
       </div>
 
       {/* 선택된 팀의 미팅 목록 */}
