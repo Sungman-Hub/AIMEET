@@ -2,3 +2,30 @@
 *.bat text eol=crlf
 *.jar binary
 * text eol=lf
+
+
+# 1) 텍스트 자동 판별 + 저장소는 LF로 정규화
+* text=auto
+
+# 2) 소스 파일은 LF 강제 (원하면)
+*.java  text eol=lf
+*.kt    text eol=lf
+*.js    text eol=lf
+*.jsx   text eol=lf
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.sh    text eol=lf
+
+# 3) 바이너리는 절대 변환 금지
+*.png   -text
+*.jpg   -text
+*.jpeg  -text
+*.gif   -text
+*.webp  -text
+*.pdf   -text
+*.ico   -text
+*.zip   -text
