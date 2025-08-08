@@ -3,7 +3,7 @@ import TeamBoxCard from "../components/TeamBoxCard";
 import TeamMeetingList from "../components/TeamMeetingList";
 import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
-// import defaultProfile from "@/assets/icon/logo_purple.svg";
+import defaultProfile from "@/assets/icon/logo_purple.svg";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profileBg from "@/assets/icon/profile_background.png";
@@ -132,7 +132,9 @@ const MyPage = function () {
                 key={team.teamId}
                 team={team}
                 isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
-                onCardClick={(clickedTeam) => setSelectedTeamId(clickedTeam.teamId)}
+                onCardClick={(clickedTeam) =>
+                  setSelectedTeamId(clickedTeam.teamId)
+                }
               />
             ))}
           </div>
@@ -152,8 +154,7 @@ const MyPage = function () {
               i
             </button>
             {/* tooltip */}
-            <span
-              className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-md bg-black/80 text-white text-xs px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-md bg-black/80 text-white text-xs px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
               최근 5개 회의입니다.
             </span>
           </span>
@@ -162,7 +163,9 @@ const MyPage = function () {
         {selectedTeamId ? (
           <TeamMeetingList teamId={selectedTeamId} />
         ) : (
-          <p className="text-gray-400 italic text-center mt-4">팀을 선택해주세요.</p>
+          <p className="text-gray-400 italic text-center mt-4">
+            팀을 선택해주세요.
+          </p>
         )}
       </div>
 
