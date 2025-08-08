@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "@/apis/axiosInstance";
 
 const MeetingStatusBadge = ({ status }) => {
@@ -29,6 +30,7 @@ const formatDateRange = (start, end) => {
 
 const TeamMeetingList = ({ teamId }) => {
   const [meetings, setMeetings] = useState([]);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!teamId) return;
@@ -36,9 +38,7 @@ const TeamMeetingList = ({ teamId }) => {
     axios
       .get(`/teams/${teamId}/meetings`)
       .then((res) => {
-        const sorted = res.data
-          .sort((a, b) => new Date(b.start_time) - new Date(a.start_time))
-          .slice(0, 5);
+        const sorted = res.data.sort((a, b) => new Date(b.start_time) - new Date(a.start_time)).slice(0, 5);
         setMeetings(sorted);
       })
       .catch((err) => {
@@ -62,22 +62,31 @@ const TeamMeetingList = ({ teamId }) => {
       {meetings.map((meeting) => {
         const status = getMeetingStatus(meeting.start_time, meeting.end_time);
 
+        const openDetail = () => {
+          navigate(`/teams/${teamId}/meetingMinutes/${meeting.meeting_id}`);
+        };
+
         return (
           <div
             key={meeting.meeting_id}
-            className="bg-white border border-purple-200 rounded-2xl p-4 shadow-md flex justify-between items-center"
+            onClick={openDetail}
+            role="button" tabIndex={0}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openDetail()}
+            className="flex justify-between items-center w-full bg-white rounded-2xl p-4 cursor-pointer hover:bg-gray-50 transition-colors border border-gray-100"
           >
             <div>
-              <p className="font-bold">
+              <p className="font-bold text-gray-900">
                 <span className="text-gray-700">제목 :</span> {meeting.title}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-1 text-gray-600">
                 <span className="font-semibold">담당자 :</span> {meeting.creator_name}
               </p>
             </div>
             <div className="text-right space-y-1">
               <MeetingStatusBadge status={status} />
-              <p className="text-sm">{formatDateRange(meeting.start_time, meeting.end_time)}</p>
+              <p className="text-sm text-gray-500">
+                {formatDateRange(meeting.start_time, meeting.end_time)}
+              </p>
             </div>
           </div>
         );

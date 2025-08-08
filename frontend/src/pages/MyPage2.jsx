@@ -124,13 +124,14 @@ const MyPage = function () {
 
       {/* 팀 목록 - 가로 스크롤 */}
       <div className="w-full max-w-[1300px] px-6">
-        <h3 className="text-3xl font-bold text-left mb-1">TEAM</h3>
+        <h3 className="text-2xl font-bold text-left mb-1">TEAM</h3>
         <div className="overflow-x-auto scrollbar-hide">
-          <div className="flex mr-4 gap-2 w-max">
+          <div className="flex mx-4 gap-2 w-max">
             {userTeam.map((team) => (
               <TeamBoxCard
                 key={team.teamId}
                 team={team}
+                isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
                 onCardClick={(clickedTeam) => setSelectedTeamId(clickedTeam.teamId)}
               />
             ))}
@@ -139,8 +140,8 @@ const MyPage = function () {
       </div>
 
       {/* 선택된 팀의 미팅 목록 */}
-      <div className="w-full max-w-[1300px] px-6">
-        <h3 className="text-2xl font-bold mt-1 mb-4">MEETING</h3>
+      <div className="w-full max-w-[1300px] px-6 pb-12">
+        <h3 className="text-xl font-bold mt-1 mb-4">MEETING</h3>
 
         {selectedTeamId ? (
           <TeamMeetingList teamId={selectedTeamId} />
