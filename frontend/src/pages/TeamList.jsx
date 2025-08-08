@@ -25,6 +25,20 @@ const TeamList = function () {
   const [teamList, setTeamList] = useState([]);
   const [selected, setSelected] = useState(null);
 
+  // 내팀 정보 가져오기
+  const userId = localStorage.getItem("userId");
+  const raw = localStorage.getItem(`myTeams:${userId}`);
+  const parsed = raw ? JSON.parse(raw) : null;
+  const acceptedSet = new Set(
+    parsed?.teams
+      ?.filter((t) => String(t.status).toUpperCase() === "ACCEPTED")
+      .map((t) => Number(t.teamId ?? t.id ?? t.team_id)) ?? []
+  );
+  const pendedSet = new Set(
+    parsed?.teams
+      ?.filter((t) => String(t.status).toUpperCase() === "PENDING")
+      .map((t) => Number(t.teamId ?? t.id ?? t.team_id)) ?? []
+  );
   // ★ 플러스 버튼으로 여는 팀 생성 모달
   const [openCreate, setOpenCreate] = useState(false);
 
@@ -243,7 +257,9 @@ const TeamList = function () {
                   <TeamListCard
                     key={team.teamId}
                     team={team}
-                    onCardClick={(t) => setSelected(t)}
+                    acceptedSet={acceptedSet}
+                    pendedSet={pendedSet}
+                    onCardClick={(team) => setSelected(team)}
                   />
                 ))}
                 <div ref={sentinelRef} className="h-1 col-span-full" />
@@ -258,15 +274,17 @@ const TeamList = function () {
       </div>
 
       {/* 모달들 */}
-      <TeamInfoModal
-        open={!!selected}
-        team={selected}
-        onClose={() => setSelected(null)}
-        onRequestJoin={(id) => {
-          console.log("참여 요청:", id);
-          setSelected(null);
-        }}
-      />
+      {!!selected && (
+        <TeamInfoModal
+          open={!!selected}
+          team={selected}
+          onClose={() => setSelected(null)}
+          onRequestJoin={(id) => {
+            console.log("참여 요청:", id);
+            setSelected(null);
+          }}
+        />
+      )}
 
       <TeamCreateModal
         isOpen={openCreate}
