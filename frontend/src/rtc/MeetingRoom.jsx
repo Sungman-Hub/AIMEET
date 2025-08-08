@@ -1,5 +1,5 @@
 // ───────────────────────── src/rtc/MeetingRoom.jsx
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import MeetingTools from "../components/MeetingTools";
 import useGroupCall from "./useGroupCall.js";
 import ParticipantView from "./ParticipantView.jsx";
@@ -11,13 +11,15 @@ import ParticipantView from "./ParticipantView.jsx";
  * – 화면공유 ON  ⇒ 아래쪽 ‘공유 화면’ 영역 + 위쪽 썸네일 슬라이드
  */
 const MeetingRoom = ({ token, myName, roomName }) => {
-  /* ──────────── WebRTC / signaling 관련 상태(useGroupCall hook) */
+  /* ──────────── WebRTC / signaling 관련 상태(useGroupCall 훅) */
   const {
     participants,
     micOn,
+    cameraOn,          // ⭐ 새로 추출
     joinRoom,
     leaveRoom,
     toggleMic,
+    toggleCamera,      // ⭐ 새로 추출
     isScreenSharing,
     sharingName,
     toggleScreenShare,
@@ -28,15 +30,10 @@ const MeetingRoom = ({ token, myName, roomName }) => {
   const [visibleStartIdx, setStartIdx] = useState(0);
   const [visibleCount, setVisCount] = useState(4);
 
-
   /* 참가자 배열로 변환 */
   const participantEntries = Object.entries(participants); // [ [name, obj], … ]
-  const nonSharedParticipants = participantEntries.filter(
-    ([name]) => name !== sharingName
-  );
-  const sharingParticipant = sharingName
-    ? participants[sharingName]
-    : null;
+  const nonSharedParticipants = participantEntries.filter(([name]) => name !== sharingName);
+  const sharingParticipant = sharingName ? participants[sharingName] : null;
 
   /* 최초 입장 */
   useEffect(() => { joinRoom(); }, [joinRoom]);
@@ -65,7 +62,7 @@ const MeetingRoom = ({ token, myName, roomName }) => {
       )
     );
 
-  /* ──────────── 렌더링 */
+  /* ──────────── 렌더링 ──────────── */
   return (
     <div className="meeting-room flex flex-col w-full h-full p-4 gap-4">
       {/* 방 제목 */}
@@ -75,7 +72,6 @@ const MeetingRoom = ({ token, myName, roomName }) => {
       {!sharing && (
         <>
           <div
-            /* auto-fit 으로 줄어들고 aspect-video 유지 */
             className="grid auto-rows-[1fr] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4 w-full h-full"
           >
             {participantEntries.map(([name, participant]) => (
@@ -88,8 +84,16 @@ const MeetingRoom = ({ token, myName, roomName }) => {
               </div>
             ))}
           </div>
-          {/* 공유 OFF 상태에서도 도구 표시 */}
-          <MeetingTools sharing={sharing} setSharing={toggleScreenShare} />
+
+          {/* 공유 OFF 상태에도 도구 표시 */}
+          <MeetingTools
+            micOn={micOn}            // ⭐
+            cameraOn={cameraOn}      // ⭐
+            sharing={sharing}
+            onToggleMic={toggleMic}
+            onToggleCamera={toggleCamera}    // ⭐
+            onToggleScreen={toggleScreenShare}
+          />
         </>
       )}
 
@@ -148,7 +152,14 @@ const MeetingRoom = ({ token, myName, roomName }) => {
           </div>
 
           {/* 공유 ON 상태에서도 도구 표시 */}
-          <MeetingTools sharing={sharing} setSharing={toggleScreenShare} />
+          <MeetingTools
+            micOn={micOn}           // ⭐
+            cameraOn={cameraOn}     // ⭐
+            sharing={sharing}
+            onToggleMic={toggleMic}
+            onToggleCamera={toggleCamera}   // ⭐
+            onToggleScreen={toggleScreenShare}
+          />
         </>
       )}
 

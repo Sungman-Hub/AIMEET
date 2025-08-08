@@ -2,61 +2,96 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import createParticipant from "./createParticipant";
 
+/**
+ * Kurento 기반 다자간 화상회의용 커스텀 훅
+ *
+ * @param {string}  token     – JWT(쿼리 파라미터로 전달)
+ * @param {string}  myName    – 내 닉네임(= WebSocket userId)
+ * @param {string}  roomName  – 회의(Room) ID
+ * @returns 회의 참가·퇴장 / 미디어 제어 API와 상태 집합
+ */
 export default function useGroupCall(token, myName, roomName) {
-    const wsRef = useRef(null);
+    /* ──────────── 내부 참조 및 상태 ──────────── */
+    const wsRef                 = useRef(null);       // WebSocket 인스턴스
+    const participantsRef       = useRef({});         // 직접 수정용(불변성 無)
+    const pendingCandidatesRef  = useRef({});         // ICE 큐
+
     const [participants, setParticipants] = useState({});
-    const participantsRef = useRef(participants);
-    const pendingCandidatesRef = useRef({});
+    const [micOn,        setMicOn]        = useState(true);
+    const [cameraOn,     setCameraOn]     = useState(true);
+    const [isScreenSharing, setIsScreenSharing] = useState(false);
+    const [sharingName,  setSharingName]  = useState(null);  // 현재 ‘공유 중’ 참가자
 
-    useEffect(() => {
-        participantsRef.current = participants;
-    }, [participants]);
-    const meRef = useRef(null);
-    const [micOn, setMicOn] = useState(true);
-    const [isScreenSharing, setIsScreenSharing] = useState(false); // 내 상태
-    const [sharingName, setSharingName] = useState(null);  // 방 전체의 ‘현재 공유자’
+    const meRef = useRef(null);                         // 내 participant 객체 보관
 
+    /* participantsRef 동기화 */
+    useEffect(() => { participantsRef.current = participants; }, [participants]);
+
+    /* ──────────── 공통 util ──────────── */
     const WS_URL = `wss://i13a503.p.ssafy.io:3001/groupcall?token=${token}`;
 
-    const sendMessage = useCallback((msg) => {
-        const json = JSON.stringify(msg);
-        console.log("📤 Send:", json);
-        wsRef.current?.send(json);
-    }, []);
+    const sendMessage = useCallback(
+        (msg) => {
+            if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+            wsRef.current.send(JSON.stringify(msg));
+        },
+        []
+    );
 
+    /* ──────────── 미디어 트랙 토글 ──────────── */
+    const toggleMic = () => {
+        setMicOn((prev) => {
+            const next = !prev;
+            const sender = meRef.current?.rtcPeer
+                ?.peerConnection
+                ?.getSenders()
+                .find((s) => s.track && s.track.kind === "audio");
+            if (sender?.track) sender.track.enabled = next;
+            return next;
+        });
+    };
+
+    const toggleCamera = () => {
+        setCameraOn((prev) => {
+            const next = !prev;
+            meRef.current?.toggleCamera?.(next);   // createParticipant에서 구현
+            return next;
+        });
+    };
+
+    /* ──────────── 화면 공유 ──────────── */
     const toggleScreenShare = () => {
         const next = !isScreenSharing;
         setIsScreenSharing(next);
-        const source = next ? "screen" : "webcam";
-        meRef.current?.switchSource?.(source);   // createParticipant에 위임
 
-        /* 모든 참가자에게 알림 */
+        /* 로컬 소스 전환 */
+        meRef.current?.switchSource?.(next ? "screen" : "webcam");
+
+        /* 방 전체에 알림 */
         sendMessage({
             id: "switchSource",
             name: myName,
-            source,           // 'screen' | 'webcam'
+            source: next ? "screen" : "webcam",
         });
 
-        /* UI 전역 상태 업데이트 */
+        /* UI 상태 */
         setSharingName(next ? myName : null);
     };
 
-    const addParticipant = useCallback((name, isLocal = false) => {
-        const participant = createParticipant(name, sendMessage);
-        console.log("✅ addParticipant called for:", name);
+    /* ──────────── 참가자 관리 ──────────── */
+    const addParticipant = useCallback(
+        (name, isLocal = false) => {
+            if (participantsRef.current[name]) return;      // 중복 방지
 
-        if (isLocal) {
-            meRef.current = participant;
-        }
+            const participant = createParticipant(name, sendMessage);
+            if (isLocal) meRef.current = participant;
 
-        setParticipants((prev) => ({
-            ...prev,
-            [name]: participant,
-        }));
-    }, [sendMessage]);
+            setParticipants((prev) => ({ ...prev, [name]: participant }));
+        },
+        [sendMessage]
+    );
 
     const removeParticipant = useCallback((name) => {
-        console.log(`❌ [${name}] 퇴장`);
         setParticipants((prev) => {
             const updated = { ...prev };
             if (updated[name]) {
@@ -67,150 +102,137 @@ export default function useGroupCall(token, myName, roomName) {
         });
     }, []);
 
-    const handleMessage = useCallback((message) => {
-        const parsed = JSON.parse(message.data);
-        console.log("📩 Received:", parsed);
+    /* ──────────── WebSocket 메시지 핸들러 ──────────── */
+    const handleMessage = useCallback(
+        (evt) => {
+            const parsed = JSON.parse(evt.data);
 
-        switch (parsed.id) {
-            case "existingParticipants": {
-                addParticipant(myName, true);
-                parsed.data.forEach((name) => addParticipant(name, false));
-                break;
-            }
+            switch (parsed.id) {
+                /* ---------- 1) 최초 입장 시 기존 참가자 목록 ---------- */
+                case "existingParticipants": {
+                    addParticipant(myName, true);
+                    parsed.data.forEach((name) => addParticipant(name, false));
+                    break;
+                }
 
-            case "newParticipantArrived": {
-                addParticipant(parsed.name, false);
-                break;
-            }
+                /* ---------- 2) 새 참가자 ---------- */
+                case "newParticipantArrived": {
+                    addParticipant(parsed.name, false);
+                    break;
+                }
 
-            case "participantLeft": {
-                removeParticipant(parsed.name);
-                break;
-            }
+                /* ---------- 3) 참가자 퇴장 ---------- */
+                case "participantLeft": {
+                    removeParticipant(parsed.name);
+                    break;
+                }
 
-            case "receiveVideoAnswer": {
-                const name = parsed.name;
-                const sdp = parsed.sdpAnswer;
+                /* ---------- 4) SDP Answer ---------- */
+                case "receiveVideoAnswer": {
+                    const { name, sdpAnswer } = parsed;
 
-                const tryProcessAnswer = (retry = 0) => {
-                    const participant = participantsRef.current[name];
-
-                    if (!participant || !participant.rtcPeer) {
-                        if (retry >= 10) {
-                            console.warn(`[${name}] ❌ rtcPeer 없음 → 처리 실패`);
+                    const applyAnswer = (retry = 0) => {
+                        const p = participantsRef.current[name];
+                        if (!p?.rtcPeer) {
+                            if (retry >= 10) {
+                                console.warn(`[${name}] rtcPeer 없음 – processAnswer 포기`);
+                                return;
+                            }
+                            setTimeout(() => applyAnswer(retry + 1), 300);
                             return;
                         }
-                        console.warn(`[${name}] ⏳ rtcPeer 없음 → ${retry + 1}번째 재시도`);
-                        setTimeout(() => tryProcessAnswer(retry + 1), 300);
-                        return;
-                    }
+                        p.rtcPeer.processAnswer(sdpAnswer);
 
-                    console.log(`[${name}] ✅ processAnswer 실행`);
-                    participant.rtcPeer.processAnswer(sdp);
-                };
-
-                tryProcessAnswer();
-                break;
-            }
-
-            case "iceCandidate": {
-                const { name, candidate } = parsed;
-                const participant = participantsRef.current[name];
-
-                if (participant?.rtcPeer) {
-                    participant.rtcPeer.addIceCandidate(candidate, (err) => {
-                        if (err) console.error("ICE candidate error:", err);
-                    });
-                } else {
-                    // ❗ 큐에 저장
-                    if (!pendingCandidatesRef.current[name]) {
+                        /* 큐에 저장된 ICE 적용 */
+                        const queued = pendingCandidatesRef.current[name] || [];
+                        queued.forEach((c) =>
+                            p.rtcPeer.addIceCandidate(c, (err) => err && console.error(err))
+                        );
                         pendingCandidatesRef.current[name] = [];
+                    };
+                    applyAnswer();
+                    break;
+                }
+
+                /* ---------- 5) ICE Candidate ---------- */
+                case "iceCandidate": {
+                    const { name, candidate } = parsed;
+                    const p = participantsRef.current[name];
+                    if (p?.rtcPeer) {
+                        p.rtcPeer.addIceCandidate(candidate, (err) => err && console.error(err));
+                    } else {
+                        if (!pendingCandidatesRef.current[name])
+                            pendingCandidatesRef.current[name] = [];
+                        pendingCandidatesRef.current[name].push(candidate);
                     }
-                    pendingCandidatesRef.current[name].push(candidate);
-                    console.warn(`[${name}] ⏳ ICE 대상 없음 → 큐에 저장`);
+                    break;
                 }
-                break;
-            }
-            /* 🔄 누군가 화면공유/해제 */
-            case "switchSource": {
-                const { name, source } = parsed;
-                if (source === "screen") {
-                    setSharingName(name);            // 새 공유자
-                    if (name !== myName) setIsScreenSharing(false); // 내가 끊김
-                } else {
-                    // 본인이 공유를 끊었을 경우에만 sharingName 해제
-                    setSharingName((prev) => (prev === name ? null : prev));
+
+                /* ---------- 6) 화면공유 / 해제 ---------- */
+                case "switchSource": {
+                    const { name, source } = parsed;
+                    if (source === "screen") {
+                        setSharingName(name);
+                        if (name !== myName) setIsScreenSharing(false); // 내 공유가 아님
+                    } else {
+                        setSharingName((prev) => (prev === name ? null : prev));
+                    }
+                    break;
                 }
-                break;
-            }
 
-            default: {
-                console.warn("❓ Unknown message:", parsed);
-                break;
+                /* ---------- default ---------- */
+                default:
+                    console.warn("Unknown message:", parsed);
             }
-        }
-    }, [participants, addParticipant, removeParticipant, myName]);
+        },
+        [addParticipant, removeParticipant, myName]
+    );
 
+    /* ──────────── WebSocket 연결 ──────────── */
+    useEffect(() => {
+        const ws = new WebSocket(WS_URL);
+        wsRef.current = ws;
+
+        ws.onmessage = handleMessage;
+        ws.onerror   = (e) => console.error("WebSocket error:", e);
+        ws.onclose   = () => console.warn("WebSocket closed");
+
+        window.addEventListener("beforeunload", () => ws.close());
+        return () => ws.close();
+    }, [handleMessage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    /* ──────────── 방 참가 / 퇴장 ──────────── */
     const joinRoom = useCallback(() => {
         if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
-            console.warn("⏳ WebSocket 아직 연결 안됨. 재시도 중...");
+            console.warn("WebSocket 미연결 – 재시도");
             setTimeout(joinRoom, 500);
             return;
         }
-
-        sendMessage({
-            id: "joinRoom",
-            userId: myName,
-            meetingId: roomName,
-        });
+        sendMessage({ id: "joinRoom", userId: myName, meetingId: roomName });
     }, [myName, roomName, sendMessage]);
 
     const leaveRoom = useCallback(() => {
         sendMessage({ id: "leaveRoom" });
-
-        Object.values(participants).forEach((p) => p.dispose?.());
+        Object.values(participantsRef.current).forEach((p) => p.dispose());
         setParticipants({});
         meRef.current = null;
-
         wsRef.current?.close();
-        wsRef.current = null;
-    }, [sendMessage, participants]);
+    }, [sendMessage]);
 
-    const toggleMic = () => {
-        setMicOn((prev) => {
-            const next = !prev;
-            const stream = meRef.current?.rtcPeer?.peerConnection?.getLocalStreams?.()[0];
-            const track = stream?.getAudioTracks?.()[0];
-            if (track) track.enabled = next;
-            return next;
-        });
-    };
-
-    useEffect(() => {
-        const ws = new WebSocket(WS_URL);
-        wsRef.current = ws;
-        ws.onmessage = handleMessage;
-        ws.onerror = (err) => console.error("WebSocket error:", err);
-        ws.onclose = () => console.warn("🔌 WebSocket closed");
-
-        window.onbeforeunload = () => {
-            ws?.close();
-        };
-
-        return () => {
-            ws?.close();
-        };
-    }, []);
-
+    /* ──────────── 반환값 ──────────── */
     return {
+        /* 상태 */
         participants,
-        me: meRef,
         micOn,
+        cameraOn,
         isScreenSharing,
         sharingName,
+
+        /* 제어 함수 */
         joinRoom,
         leaveRoom,
         toggleMic,
+        toggleCamera,
         toggleScreenShare,
     };
 }
