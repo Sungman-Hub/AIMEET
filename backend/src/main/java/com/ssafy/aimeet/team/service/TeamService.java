@@ -318,6 +318,19 @@ public class TeamService {
             sendLeaderChangedNotifications(team, oldLeaderId, requestDto.getLeaderId());
         }
 
+        // 팀 정보 업데이트 전, 카테고리 변경 시 기본 이미지 업데이트 로직 추가
+        TeamCategory newCategory = requestDto.getCategory();
+        if (newCategory != null && team.getCategory() != newCategory && isDefaultImage(team.getProfileImage())) {
+            String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (newCategory) {
+                case SELF_DEV -> "selfDev_default.jpeg";
+                case HOBBY -> "hobby_default.png";
+                case BUSINESS -> "business_default.jpg";
+                case SOCIAL -> "social_default.png";
+            };
+            team.setProfileImage(defaultImageUrl);
+            log.info("카테고리 변경으로 팀 기본 이미지 업데이트: {}", team.getProfileImage());
+        }
+
         // 팀 정보 업데이트
         updateTeamFields(team, requestDto);
 
