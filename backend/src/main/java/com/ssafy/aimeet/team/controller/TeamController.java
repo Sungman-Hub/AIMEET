@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -168,7 +169,7 @@ public class TeamController {
         log.info("팀 목록 조회 요청 - page: {}, size: {}, keyword: {}, searchTarget: {}, category: {}", 
                 page, size, keyword, searchTarget, category);
         
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "teamId"));
         Page<TeamResponseDto> teams;
         
         // 검색 조건이 있는 경우
