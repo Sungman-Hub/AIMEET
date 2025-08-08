@@ -160,16 +160,33 @@ const SummaryPage = () => {
 
     const updatedFields = {};
     if (editableFields.includes("title")) updatedFields.title = editData.title;
-    if (editableFields.includes("startTime") && editableFields.includes("date")) {
+    if (
+      editableFields.includes("startTime") &&
+      editableFields.includes("date")
+    ) {
       const [year, month, day] = editData.date.split("-").map(Number);
-      const start = new Date(editData.startTime); 
-      const startDateTime = new Date(year, month - 1, day, start.getHours(), start.getMinutes(), 0);
+      const start = new Date(editData.startTime);
+      const startDateTime = new Date(
+        year,
+        month - 1,
+        day,
+        start.getHours(),
+        start.getMinutes(),
+        0
+      );
       updatedFields.startTime = startDateTime.toISOString();
     }
     if (editableFields.includes("endTime") && editableFields.includes("date")) {
       const [year, month, day] = editData.date.split("-").map(Number);
       const end = new Date(editData.endTime);
-      const endDateTime = new Date(year, month - 1, day, end.getHours(), end.getMinutes(), 0);
+      const endDateTime = new Date(
+        year,
+        month - 1,
+        day,
+        end.getHours(),
+        end.getMinutes(),
+        0
+      );
       updatedFields.endTime = endDateTime.toISOString();
     }
     if (editableFields.includes("summary"))
@@ -209,19 +226,22 @@ const SummaryPage = () => {
     switch (meetingStatus) {
       case "before":
         return {
-          text: "회의 시작 전",
-          color: "text-blue-600",
-          bg: "bg-blue-50",
+          status: false,
+          text: "예정",
+          color: "text-green-600",
+          bg: "bg-gray-50",
         };
       case "ongoing":
         return {
-          text: "회의 진행 중",
-          color: "text-green-600",
-          bg: "bg-green-50",
+          status: true,
+          text: "입장하기",
+          color: "text-blue-600",
+          bg: "bg-blue-50",
         };
       case "after":
         return {
-          text: "회의 종료됨",
+          status: false,
+          text: "종료",
           color: "text-gray-600",
           bg: "bg-gray-50",
         };
@@ -264,11 +284,19 @@ const SummaryPage = () => {
               </div>
 
               {/* 상태 표시 */}
-              <div
-                className={`px-3 py-1 rounded-full text-sm font-medium ${statusInfo.color} ${statusInfo.bg}`}
-              >
-                {statusInfo.text}
-              </div>
+              {statusInfo.status ? (
+                <button
+                  className={`cursor-pointer px-3 py-1 rounded-full text-sm font-medium ${statusInfo.color} ${statusInfo.bg}`}
+                >
+                  {statusInfo.text}
+                </button>
+              ) : (
+                <div
+                  className={`px-3 py-1 rounded-full text-sm font-medium ${statusInfo.color} ${statusInfo.bg}`}
+                >
+                  {statusInfo.text}
+                </div>
+              )}
             </div>
           </div>
 
