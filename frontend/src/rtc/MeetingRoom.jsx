@@ -1,4 +1,4 @@
-// ───────────────────────── src/pages/MeetingRoom.jsx
+// ───────────────────────── src/rtc/MeetingRoom.jsx
 import React, { useEffect, useState, useRef } from "react";
 import MeetingTools from "../components/MeetingTools";
 import useGroupCall from "./useGroupCall.js";

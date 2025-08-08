@@ -1,4 +1,4 @@
-// ───────────────────────── src/components/ParticipantView.jsx
+// ───────────────────────── src/rtc/ParticipantView.jsx
 import React, { useEffect, useRef } from "react";
 
 /**

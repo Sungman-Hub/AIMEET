@@ -1,4 +1,4 @@
-// src/pages/MeetingRoomWrapper.jsx
+// src/rtc/MeetingRoomWrapper.jsx
 import { useLocation, Navigate } from "react-router-dom";
 import MeetingRoom from "./MeetingRoom";
 

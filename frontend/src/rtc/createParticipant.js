@@ -1,4 +1,4 @@
-// src/lib/createParticipant.js
+// src/rtc/createParticipant.js
 import * as kurentoUtils from "@/lib/kurento-utils/lib/WebRtcPeer.esm.js";
 
 /**

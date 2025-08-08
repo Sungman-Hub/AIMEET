@@ -1,4 +1,4 @@
-// src/hooks/useGroupCall.js
+// src/rtc/useGroupCall.js
 import { useEffect, useRef, useState, useCallback } from "react";
 import createParticipant from "./createParticipant";
 
