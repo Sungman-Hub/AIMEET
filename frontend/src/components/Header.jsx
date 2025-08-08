@@ -17,12 +17,12 @@ const Header = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false); // 유저 드롭다운 메뉴 상태
   const navigate = useNavigate();
   const userMenuRef = useRef(null); // 드롭다운 영역 참조
-   
+
   // 닉네임 가져오기
   const nickname = localStorage.getItem("nickname");
   const handleLogoClick = () => {
-    // 로고 클릭 시 메인으로 이동
-    navigate("/");
+    // 로고 클릭 시 Teams로 이동
+    navigate("/teams");
   };
 
   const handleNotificationClick = () => {
@@ -96,7 +96,6 @@ const Header = () => {
 
           {/* 우측 아이콘들 */}
           <div className="flex items-center gap-5">
-            
             {/* 유저 메뉴 */}
             {isLoggedIn ? (
               <div className="relative" ref={userMenuRef}>
@@ -108,13 +107,20 @@ const Header = () => {
                   <span className="text-sm font-medium text-gray-700">
                     {nickname || "사용자"}님
                   </span>
-                  <svg 
-                    className={`w-4 h-4 text-gray-500 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} 
-                    fill="none" 
-                    stroke="currentColor" 
+                  <svg
+                    className={`w-4 h-4 text-gray-500 transition-transform ${
+                      userMenuOpen ? "rotate-180" : ""
+                    }`}
+                    fill="none"
+                    stroke="currentColor"
                     viewBox="0 0 24 24"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
                   </svg>
                 </div>
 
