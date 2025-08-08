@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Builder
@@ -25,4 +26,6 @@ public class MeetingListResponse {
     private Instant endTime;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
     private Instant createdAt;
+
+    private List<AttendeeDto> attendees;
 }
