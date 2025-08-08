@@ -90,7 +90,14 @@ public class TeamService {
             }
         } else {
             // 이미지가 없으면 카테고리에 맞는 기본 이미지로 설정
-            savedTeam.setProfileImage(getDefaultImageForCategory(savedTeam.getCategory()));
+            String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (savedTeam.getCategory()) {
+                case SELF_DEV -> "selfDev_default.jpeg";
+                case HOBBY -> "hobby_default.png";
+                case BUSINESS -> "business_default.jpg";
+                case SOCIAL -> "social_default.png";
+                default -> "team_default.jpg";
+            };
+            savedTeam.setProfileImage(defaultImageUrl);
             teamRepository.save(savedTeam);
             log.info("팀 기본 이미지 설정: {}", savedTeam.getProfileImage());
         }
@@ -242,7 +249,14 @@ public class TeamService {
         if (deleteImage != null && "true".equals(deleteImage.trim())) {
             if (team.getProfileImage() != null) {
                 fileStorageService.delete(team.getProfileImage());
-                team.setProfileImage(getDefaultImageForCategory(team.getCategory())); // 카테고리에 맞는 기본 이미지로 설정
+                String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (team.getCategory()) {
+                    case SELF_DEV -> "selfDev_default.jpeg";
+                    case HOBBY -> "hobby_default.png";
+                    case BUSINESS -> "business_default.jpg";
+                    case SOCIAL -> "social_default.png";
+                    default -> "team_default.jpg";
+                };
+                team.setProfileImage(defaultImageUrl);
                 log.info("팀 이미지 삭제 완료, 기본 이미지로 설정: {}", team.getProfileImage());
             }
         }
