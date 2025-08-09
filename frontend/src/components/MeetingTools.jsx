@@ -8,9 +8,9 @@ import WhiteBoard from "@/assets/icon/whiteboard_icon.svg";
 import NoWhiteBoard from "@/assets/icon/no_whiteboard_icon.svg";
 import { useState } from "react";
 
-const MeetingTools = ({ sharing, setSharing }) => {
-  const [onMic, setOnMic] = useState(true);
-  const [onCamera, setOnCamera] = useState(true);
+const MeetingTools = ({ sharing, setSharing, onMic, setOnMic, onCamera, setOnCamera }) => {
+  //const [onMic, setOnMic] = useState(true);
+  //const [onCamera, setOnCamera] = useState(true);
   const [onWhiteBoard, setOnWhiteBoard] = useState(true);
 
   const handleMic = function () {

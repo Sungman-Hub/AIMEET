@@ -13,6 +13,7 @@ export default function useGroupCall(token, myName, roomName) {
     }, [participants]);
     const meRef = useRef(null);
     const [micOn, setMicOn] = useState(true);
+    const [cameraOn, setCameraOn] = useState(true);
     const [isScreenSharing, setIsScreenSharing] = useState(false); // 내 상태
     const [sharingName, setSharingName] = useState(null);  // 방 전체의 ‘현재 공유자’
 
@@ -24,11 +25,9 @@ export default function useGroupCall(token, myName, roomName) {
         wsRef.current?.send(json);
     }, []);
 
-    const toggleScreenShare = () => {
-        const next = !isScreenSharing;
-        console.log('isScreenSharing = ', isScreenSharing);
-        setIsScreenSharing(next);
-        const source = next ? "screen" : "webcam";
+    const toggleScreenShare = (sharing) => {
+        setIsScreenSharing(sharing);
+        const source = sharing ? "screen" : "webcam";
         console.log("meRef.current = ", meRef.current);
         meRef.current.switchSource(source, toggleScreenShare);   // createParticipant에 위임
         if(source === "screen") {
@@ -43,8 +42,27 @@ export default function useGroupCall(token, myName, roomName) {
         });
 
         /* UI 전역 상태 업데이트 */
-        setSharingName(next ? myName : null);
+        setSharingName(sharing ? myName : null);
+        return sharing;
     };
+
+    const toggleMic = (onMic) => {
+        setMicOn(onMic);
+        const stream = meRef.current?.rtcPeer?.peerConnection?.getLocalStreams?.()[0];
+        const track = stream?.getAudioTracks?.()[0];
+        if (track) track.enabled = onMic;
+        console.log(track)
+        return onMic;
+    };
+
+    const toggleCamera = (onCamera) => {
+        setCameraOn(onCamera);
+        const stream = meRef.current?.rtcPeer?.peerConnection?.getLocalStreams?.()[0];
+        const track = stream?.getVideoTracks?.()[0];
+        if(track) track.enabled = onCamera;
+        console.log(track);
+        return onCamera;
+    }
 
     const addParticipant = useCallback((name, isLocal = false) => {
         const participant = createParticipant(name, sendMessage);
@@ -182,16 +200,6 @@ export default function useGroupCall(token, myName, roomName) {
         wsRef.current = null;
     }, [sendMessage, participants]);
 
-    const toggleMic = () => {
-        setMicOn((prev) => {
-            const next = !prev;
-            const stream = meRef.current?.rtcPeer?.peerConnection?.getLocalStreams?.()[0];
-            const track = stream?.getAudioTracks?.()[0];
-            if (track) track.enabled = next;
-            return next;
-        });
-    };
-
     useEffect(() => {
         const ws = new WebSocket(WS_URL);
         wsRef.current = ws;
@@ -212,11 +220,13 @@ export default function useGroupCall(token, myName, roomName) {
         participants,
         me: meRef,
         micOn,
+        cameraOn,
         isScreenSharing,
         sharingName,
         joinRoom,
         leaveRoom,
         toggleMic,
+        toggleCamera,
         toggleScreenShare,
     };
 }

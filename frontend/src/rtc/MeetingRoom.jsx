@@ -15,11 +15,13 @@ const MeetingRoom = ({ token, myName, roomName }) => {
   const {
     participants,
     micOn,
+    cameraOn,
     joinRoom,
     leaveRoom,
-    toggleMic,
     isScreenSharing,
     sharingName,
+    toggleMic,
+    toggleCamera,
     toggleScreenShare,
   } = useGroupCall(token, myName, roomName);
 
@@ -89,7 +91,7 @@ const MeetingRoom = ({ token, myName, roomName }) => {
             ))}
           </div>
           {/* 공유 OFF 상태에서도 도구 표시 */}
-          <MeetingTools sharing={sharing} setSharing={toggleScreenShare} />
+          <MeetingTools sharing={sharing} setSharing={toggleScreenShare} onMic={micOn} setOnMic={toggleMic} onCamera={cameraOn} setOnCamera={toggleCamera} />
         </>
       )}
 
@@ -115,7 +117,7 @@ const MeetingRoom = ({ token, myName, roomName }) => {
           </div>
 
           {/* 공유 ON 상태에서도 도구 표시 */}
-          <MeetingTools sharing={sharing} setSharing={toggleScreenShare} />
+          <MeetingTools sharing={sharing} setSharing={toggleScreenShare} onMic={micOn} setOnMic={toggleMic} onCamera={cameraOn} setOnCamera={toggleCamera} />
         </>
       )}
 
