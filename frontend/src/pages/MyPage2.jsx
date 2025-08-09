@@ -123,28 +123,54 @@ const MyPage = function () {
       {/* 팀 목록 - 가로 스크롤 */}
       <div className="w-full max-w-[1300px] px-6">
         <h3 className="text-2xl font-bold text-left mb-1">TEAM</h3>
-        <div className="overflow-x-auto scrollbar-hide">
-          <div className="flex mx-4 gap-2 w-max">
-            {userTeam.map((team) => (
-              <TeamBoxCard
-                key={team.teamId}
-                team={team}
-                isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
-                onCardClick={(clickedTeam) => setSelectedTeamId(clickedTeam.teamId)}
-              />
-            ))}
+
+        {userTeam.length === 0 ? (
+          <p className="text-gray-400 italic text-center mt-4">
+            가입된 팀이 없습니다.
+          </p>
+        ) : (
+          <div className="overflow-x-auto scrollbar-hide">
+            <div className="flex mx-4 gap-2 w-max">
+              {userTeam.map((team) => (
+                <TeamBoxCard
+                  key={team.teamId}
+                  team={team}
+                  isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
+                  onCardClick={(clickedTeam) =>
+                    setSelectedTeamId(clickedTeam.teamId)
+                  }
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* 선택된 팀의 미팅 목록 */}
       <div className="w-full max-w-[1300px] px-6 pb-12">
-        <h3 className="text-xl font-bold mt-1 mb-4">MEETING</h3>
+        <h3 className="text-xl font-bold mt-1 mb-4 flex items-center gap-2">
+          MEETING
+          <span className="relative group">
+            <button
+              type="button"
+              aria-label="최근 5개 회의 안내"
+              className="w-5 h-5 rounded-full border border-gray-300 text-gray-600 text-[10px] flex items-center justify-center cursor-help"
+            >
+              i
+            </button>
+            {/* tooltip */}
+            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-md bg-black/80 text-white text-xs px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+              최근 5개 회의입니다.
+            </span>
+          </span>
+        </h3>
 
         {selectedTeamId ? (
           <TeamMeetingList teamId={selectedTeamId} />
         ) : (
-          <p className="text-gray-400 italic text-center mt-4">팀을 선택해주세요.</p>
+          <p className="text-gray-400 italic text-center mt-4">
+            팀을 선택해주세요.
+          </p>
         )}
       </div>
 

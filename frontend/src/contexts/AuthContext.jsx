@@ -80,6 +80,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     eventSourceRef.current = es; // 나중에 logout 때 닫아 주기 위해 저장
+    navigate("/teams");
   };
 
   const logout = () => {
@@ -95,7 +96,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, login, logout, notifications, setNotifications, }}>
+    <AuthContext.Provider
+      value={{ isLoggedIn, login, logout, notifications, setNotifications }}
+    >
       {children}
     </AuthContext.Provider>
   );
