@@ -3,6 +3,7 @@ import { Button } from "@/components/Button";
 import axios from "@/apis/axiosInstance";
 import defaultProfile from "@/assets/icon/logo_purple.svg";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ensureMyTeams,
   loadMyTeams,
@@ -37,7 +38,9 @@ const TeamInfoModal = ({ open, onClose, team }) => {
 
   const isJoined = myState === "ACCEPTED";
   const isPending = myState === "PENDING";
-  const disabled = isJoined || isPending;
+  const disabled = isPending;
+
+  const navigate = useNavigate();
 
   // ⛔ 여기서 반환
   if (!shouldOpen) return null;
@@ -46,7 +49,11 @@ const TeamInfoModal = ({ open, onClose, team }) => {
   const { teamId, profileImage, name, leaderNickname, category, description } =
     team;
 
-  const handleJoin = async () => {
+  const handleJoin = async (event) => {
+    if (event.target.title === "이동하기") {
+      navigate(`/teams/${curTeamId}`);
+      return;
+    }
     try {
       await axios.post("/team-members", { teamId });
       upsertTeamState(userId, Number(teamId), "PENDING"); // 로컬 캐시 즉시 반영
@@ -107,7 +114,7 @@ const TeamInfoModal = ({ open, onClose, team }) => {
             team.locked
               ? "잠김"
               : isJoined
-              ? "이미 가입된 팀입니다"
+              ? "이동하기"
               : isPending
               ? "가입 승인 대기 중"
               : undefined
@@ -116,7 +123,7 @@ const TeamInfoModal = ({ open, onClose, team }) => {
           {team.locked
             ? "잠김"
             : isJoined
-            ? "이미 가입됨"
+            ? "이동하기"
             : isPending
             ? "승인 대기"
             : "참여 요청"}

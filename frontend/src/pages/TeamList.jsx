@@ -92,6 +92,17 @@ const TeamList = function () {
       fetchTeamList();
     }
   };
+
+  const resetListState = () => {
+    setTeamList([]);
+    setSearchPage(0);
+    page.current = 0;
+    setHasNext(true);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0; // 스크롤 맨 위로
+    }
+  };
+
   const fetchNextPage = async function () {
     if (!hasNext) return;
     page.current = searchPage + 1; // 현재페이지 + 1
@@ -110,15 +121,22 @@ const TeamList = function () {
   };
 
   const fetchTeamList = () => {
-    setSearchPage(0);
-    page.current = 0;
+    resetListState();
+
     axios({
       method: "GET",
       url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=${searchParams.size}`,
     })
       .then((res) => {
-        console.log(res.data.content);
-        setTeamList(res.data.content);
+        const data = res.data.content;
+        setTeamList(data);
+
+        setHasNext(data.length >= searchParams.size);
+
+        // DOM 업데이트 직후 보정 (한 번 더)
+        requestAnimationFrame(() => {
+          if (scrollRef.current) scrollRef.current.scrollTop = 0;
+        });
       })
       .catch((err) => {
         console.log("에러 발생", err);
