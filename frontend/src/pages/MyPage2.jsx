@@ -3,7 +3,6 @@ import TeamBoxCard from "../components/TeamBoxCard";
 import TeamMeetingList from "../components/TeamMeetingList";
 import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
-// import defaultProfile from "@/assets/icon/logo_purple.svg";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profileBg from "@/assets/icon/profile_background.png";
@@ -71,8 +70,7 @@ const MyPage = function () {
           {/* 왼쪽: 프로필 */}
           <div className="flex items-center gap-8">
             <img
-              src={userData.profileImage || defaultProfile}
-              onError={(e) => (e.currentTarget.src = defaultProfile)}
+              src={userData.profileImage}
               className="w-[150px] h-[150px] object-cover border border-white shadow-md rounded-lg"
               alt="프로필"
             />

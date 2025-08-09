@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import Header from "../components/Header";
 import Home from "../pages/home/Home.jsx";
+import Home2 from "../pages/home/Home2.jsx";
 import ComponentTest from "../pages/CompnentTest.jsx";
 import Test2 from "@/pages/Test2";
 import MyPage from "@/pages/MyPage";
@@ -13,6 +14,7 @@ import JoinForm from "../rtc/JoinForm.jsx";
 import MeetingRoomWrapper from "../rtc/MeetingRoomWrapper.jsx";
 import MyPage2 from "../pages/MyPage2.jsx";
 
+
 const token = localStorage.getItem("accessToken");
 import SummaryPage from "../pages/summaryPage.jsx";
 const AppRoutes = () => {
@@ -23,6 +25,7 @@ const AppRoutes = () => {
       <div className="flex-1 bg-[#FFFFFF]">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/1" element={<Home2 />} />
           <Route path="/test" element={<ComponentTest />} />
           <Route path="/test2" element={<Test2 />} />
           <Route path="/mypage1" element={<MyPage />} />

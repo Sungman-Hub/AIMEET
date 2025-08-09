@@ -18,6 +18,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "events": "^3.3.0",
+    "framer-motion": "^12.23.12",
     "freeice": "^2.2.2",
     "hark": "^1.2.3",
     "inherits": "^2.0.4",
