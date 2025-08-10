@@ -3,6 +3,7 @@ import { createContext, useContext, useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ensureMyTeams } from "../utils/myTeamsStore";
 import axios from "@/apis/axiosInstance";
+import { toast } from "react-toastify";
 const AuthContext = createContext();
 const baseUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -27,6 +28,51 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener("storage", handler);
   }, []);
 
+  const bootstrapAuth = async (token, userid) => {
+    /* ❸ 알림 초기 로드 */
+    try {
+      const { data } = await axios.get("/notifications", {
+        headers: { Authorization: `Bearer ${token}` },
+        withCredentials: true,
+      });
+      setNotifications(data);
+    } catch (e) {
+      console.error("알림 목록 불러오기 실패:", e);
+    }
+
+    /* ❹ SSE 구독 */
+    const es = new EventSource(
+      `${baseUrl}/notifications/subscribe?token=${encodeURIComponent(token)}`,
+      { withCredentials: true }
+    );
+
+    es.addEventListener("notification", (ev) => {
+      const payload = JSON.parse(ev.data);
+      setNotifications((prev) => [payload, ...prev]);
+      toast.info(payload.message);           // ← 토스트
+    });
+
+    es.addEventListener("connect", (ev) =>
+      console.log("✅ SSE 연결:", ev.data)
+    );
+    es.onerror = (err) => {
+      console.error("SSE 오류:", err);
+      es.close();
+    };
+
+    eventSourceRef.current = es;             // 전역 ref 저장
+  };
+
+  /* ───────────────────────── ③ 새로고침 부트스트랩 ───────────────────────── */
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    const userid = localStorage.getItem("userId");
+    if (token && userid && !eventSourceRef.current) {
+      setIsLoggedIn(true);              // 헤더 등 즉시 반영
+      bootstrapAuth(token, userid);     // 알림·SSE 복구
+    }
+  }, []);
+
   /* 로그인 / 로그아웃 헬퍼 */
   const login = async (token, userid, nickname) => {
     localStorage.setItem("accessToken", token);
@@ -41,45 +87,7 @@ export const AuthProvider = ({ children }) => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
     }
-    // 알림 초기 로드
-    try {
-      const { data } = await axios.get("/notifications", {
-        headers: { Authorization: `Bearer ${token}` }, // 필요하면
-        withCredentials: true,
-      });
-      setNotifications(data); // 초기 목록 저장
-      console.log(data);
-    } catch (e) {
-      console.error("알림 목록 불러오기 실패:", e);
-    }
-
-    // 4) SSE 구독 (EventSource)
-    /**
-     *  Authorization 헤더를 붙일 수 없으므로
-     *  ① 쿠키 기반 인증을 쓰거나
-     *  ② 쿼리 스트링으로 토큰을 넘겨야 합니다. ↓ 예시는 ②
-     */
-    const es = new EventSource(
-      `${baseUrl}/notifications/subscribe?token=${encodeURIComponent(token)}`,
-      { withCredentials: true } // 쿠키 인증이면 true
-    );
-
-    es.addEventListener("notification", (event) => {
-      console.log("알림 수신됨:", event.data);
-      const payload = JSON.parse(event.data);
-      setNotifications((prev) => [payload, ...prev]);
-    });
-
-    es.addEventListener("connect", (event) => {
-      console.log("✅ 연결 확인:", event.data); // "SSE 연결이 성공했습니다."
-    });
-
-    es.onerror = (err) => {
-      console.error("SSE 오류:", err);
-      es.close(); // 연결 종료(재연결 로직은 필요에 따라)
-    };
-
-    eventSourceRef.current = es; // 나중에 logout 때 닫아 주기 위해 저장
+    await bootstrapAuth(token, userid);
     navigate("/teams");
   };
 
