@@ -14,6 +14,8 @@ const MeetingRoomWrapper = () => {
       token={state.token}
       myName={state.myName}
       roomName={state.roomName}
+      creatorId={state.creatorId}
+      title={state.title}
     />
   );
 };
