@@ -41,5 +41,5 @@ public class UserProfileResponseDto {
     private int meetingCount;
 
     @Schema(description = "내가 출석한 회의 수", example = "27")
-    private int attendenceCount; // *attendanceCount 권장
+    private int attendanceCount;
 }
