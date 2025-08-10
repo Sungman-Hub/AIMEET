@@ -5,7 +5,7 @@ import bellIcon2 from "@/assets/icon/bell_icon2.svg";
 import loginIcon from "@/assets/icon/login_icon.svg";
 import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
 
@@ -17,10 +17,13 @@ const Header = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false); // 유저 드롭다운 메뉴 상태
   const navigate = useNavigate();
   const userMenuRef = useRef(null); // 드롭다운 영역 참조
+  const { pathname } = useLocation(); // 현재 경로
+  const isLanding = pathname === "/"; // 분기값만 계산
   const notificationRef = useRef(null);
 
   // 닉네임 가져오기
   const nickname = localStorage.getItem("nickname");
+
   const handleLogoClick = () => {
     // 로고 클릭 시 Teams로 이동
     navigate("/teams");
@@ -96,6 +99,9 @@ const Header = () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [userMenuOpen, onNotification]);
+
+  // ✅ 모든 훅 호출 후에 렌더링 분기
+  if (isLanding) return null;
 
   return (
     <>
