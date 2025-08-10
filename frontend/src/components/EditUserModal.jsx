@@ -165,7 +165,6 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
       className="fixed inset-0 z-50 bg-black/30 flex justify-center items-center"
       role="dialog"
       aria-modal="true"
-      onClick={(e) => e.currentTarget === e.target && onClose()}
     >
       <div className="bg-white p-6 rounded-xl shadow-lg w-[400px] relative">
         {/* 닫기 */}
