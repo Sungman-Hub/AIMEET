@@ -5,7 +5,7 @@ import bellIcon2 from "@/assets/icon/bell_icon2.svg";
 import loginIcon from "@/assets/icon/login_icon.svg";
 import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
 
@@ -17,9 +17,14 @@ const Header = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false); // 유저 드롭다운 메뉴 상태
   const navigate = useNavigate();
   const userMenuRef = useRef(null); // 드롭다운 영역 참조
+  const { pathname } = useLocation(); // 현재 경로
+  const isLanding = pathname === "/"; // 분기값만 계산
+  const notificationRef = useRef(null);
 
   // 닉네임 가져오기
-  const nickname = localStorage.getItem("nickname");
+  const nickname = user?.nickname ?? "사용자";
+  const profileImage = user?.profileImage; // 필요하면 사용
+
   const handleLogoClick = () => {
     // 로고 클릭 시 Teams로 이동
     navigate("/teams");
@@ -64,22 +69,40 @@ const Header = () => {
     }
   };
 
-  // 외부 클릭 시 드롭다운 메뉴 닫기
+  /* ───────────────────────── 바깥 클릭 감지 */
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+    const handleClickOutside = (e) => {
+      /* 유저 드롭다운 닫기 */
+      if (
+        userMenuOpen &&
+        userMenuRef.current &&
+        !userMenuRef.current.contains(e.target)
+      ) {
         setUserMenuOpen(false);
+      }
+
+      /* 알림 모달 닫기 (벨 아이콘 클릭은 예외) */
+      if (
+        onNotification &&
+        notificationRef.current &&
+        !notificationRef.current.contains(e.target) &&
+        !e.target.closest('[data-bell]')          // ← 벨 아이콘
+      ) {
+        setOnNotification(false);
       }
     };
 
-    if (userMenuOpen) {
+    /* ✅ 둘 중 하나라도 열려 있으면 리스너 등록 */
+    if (userMenuOpen || onNotification) {
       document.addEventListener("mousedown", handleClickOutside);
     }
-
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [userMenuOpen]);
+  }, [userMenuOpen, onNotification]);
+
+  // ✅ 모든 훅 호출 후에 렌더링 분기
+  if (isLanding) return null;
 
   return (
     <>
@@ -108,9 +131,8 @@ const Header = () => {
                     {nickname || "사용자"}님
                   </span>
                   <svg
-                    className={`w-4 h-4 text-gray-500 transition-transform ${
-                      userMenuOpen ? "rotate-180" : ""
-                    }`}
+                    className={`w-4 h-4 text-gray-500 transition-transform ${userMenuOpen ? "rotate-180" : ""
+                      }`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -137,9 +159,8 @@ const Header = () => {
                       <button
                         onClick={handleLogoutClick}
                         disabled={isLoggingOut}
-                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${
-                          isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
-                        }`}
+                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
+                          }`}
                       >
                         {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
                       </button>
@@ -167,7 +188,11 @@ const Header = () => {
                   onClick={handleNotificationClick}
                 />
               )}
-              {onNotification && <Notification />}
+              {onNotification && (
+                <div ref={notificationRef}>
+                  <Notification />
+                </div>
+              )}
             </div>
           </div>
 

@@ -2,19 +2,35 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "@/apis/axiosInstance";
 
-const MeetingStatusBadge = ({ status }) => {
+// 기존 컴포넌트 교체
+const MeetingStatusBadge = ({ status, onEnter }) => {
   const colorMap = {
     입장하기: "bg-green-400 text-white",
     예정: "bg-sky-400 text-white",
     종료: "bg-red-400 text-white",
   };
+  const base = `px-3 py-1 rounded-full text-sm font-semibold ${colorMap[status]}`;
 
-  return (
-    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${colorMap[status]}`}>
-      {status}
-    </span>
-  );
+  // 상태가 "입장하기"일 때만 클릭 가능 버튼으로 렌더
+  if (status === "입장하기") {
+    return (
+      <button
+        type="button"
+        className={`${base} cursor-pointer hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-400`}
+        onClick={(e) => {
+          e.stopPropagation();     // 카드 onClick 방지
+          onEnter?.();
+        }}
+      >
+        {status}
+      </button>
+    );
+  }
+
+  // 나머지는 기존처럼 뱃지(span)
+  return <span className={base}>{status}</span>;
 };
+
 
 const formatDateRange = (start, end) => {
   const startDate = new Date(start);
@@ -40,6 +56,7 @@ const TeamMeetingList = ({ teamId }) => {
       .then((res) => {
         const sorted = res.data.sort((a, b) => new Date(b.start_time) - new Date(a.start_time)).slice(0, 5);
         setMeetings(sorted);
+        console.log(sorted);
       })
       .catch((err) => {
         console.error("회의 목록 불러오기 실패:", err);
@@ -64,6 +81,15 @@ const TeamMeetingList = ({ teamId }) => {
 
         const openDetail = () => {
           navigate(`/teams/${teamId}/meetingMinutes/${meeting.meeting_id}`);
+        };
+
+        const enterRoom = () => {
+          const token = localStorage.getItem("accessToken");
+          const myName = localStorage.getItem("userId");
+          const roomName = meeting.meeting_id;
+          const creatorId = meeting.creator_id;
+          const title = meeting.title;
+          navigate("/meeting/room", { state: { token, myName, roomName, creatorId, title } });
         };
 
         return (
@@ -107,7 +133,7 @@ const TeamMeetingList = ({ teamId }) => {
               </div>
             </div>
             <div className="text-right space-y-1">
-              <MeetingStatusBadge status={status} />
+              <MeetingStatusBadge status={status} onEnter={enterRoom}/>
               <p className="text-sm text-gray-500">
                 {formatDateRange(meeting.start_time, meeting.end_time)}
               </p>
