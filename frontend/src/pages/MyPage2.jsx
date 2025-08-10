@@ -11,6 +11,7 @@ import admissionIcon from "@/assets/icon/admission_icon.png";
 import maleIcon from "@/assets/icon/male_icon.png";
 import femaleIcon from "@/assets/icon/female_icon.png";
 import editIcon from "@/assets/icon/edit_icon.png";
+import { useAuth } from "@/contexts/AuthContext";
 
 const MyPage = function () {
   const [userData, setUserData] = useState(null);
@@ -18,6 +19,20 @@ const MyPage = function () {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState(null);
   const curYear = new Date().getFullYear();
+  const { updateUser } = useAuth();
+
+  const handleModalUpdate = async (updated) => {
+    try {
+      updateUser(updated);
+      const userId = localStorage.getItem("userId");
+      if (!userId) return;
+
+      const { data } = await axios.get(`/users/${userId}/profile`);
+      setUserData(data);
+    } catch (e) {
+      console.error("프로필 재조회 실패:", e);
+    }
+  };
 
   useEffect(() => {
     // 로컬 스토리지에서 userId 가져오기
@@ -113,7 +128,7 @@ const MyPage = function () {
             </div>
             <div className="w-px h-35 bg-white opacity-70"></div>
             <div>
-              <p className="text-6xl font-bold">{userData.attendenceCount}</p>
+              <p className="text-6xl font-bold">{userData.attendanceCount}</p>
               <p className="text-m">attendance</p>
             </div>
           </div>
@@ -179,7 +194,7 @@ const MyPage = function () {
         <EditUserModal
           userData={userData}
           onClose={() => setShowEditModal(false)}
-          onUpdate={(updated) => setUserData(updated)}
+          onUpdate={handleModalUpdate}
         />
       )}
     </div>
