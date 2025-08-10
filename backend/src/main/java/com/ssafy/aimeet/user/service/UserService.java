@@ -73,7 +73,7 @@ public class UserService {
                 .createdAt(user.getCreatedAt())
                 .teamCount(teamCount)
                 .meetingCount(meetingCount)
-                .attendenceCount(attendanceCount)
+                .attendanceCount(attendanceCount)
                 .build();
     }
 
