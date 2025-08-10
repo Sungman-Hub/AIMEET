@@ -6,6 +6,7 @@ import defaultProfile from "@/assets/icon/logo_purple.svg";
 import axios from "@/apis/axiosInstance";
 
 const EditUserModal = ({ userData, onClose, onUpdate }) => {
+  const MAX_NICK = 10;
   // ───────────────── 상태 ─────────────────
   const defaultNicknameRef = useRef(userData.nickname || "");
   const [form, setForm] = useState({
@@ -14,7 +15,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
     previewImage: userData.profileImage || null,
     // 새로 업로드한 파일 객체
     file: null,
-    // 삭제 의도 플래그 (요구사항 #2)
+    // 삭제 의도 플래그
     deleteProfileImage: false,
   });
 
@@ -27,15 +28,13 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
   const objectUrlRef = useRef(null);                   // URL.createObjectURL 정리용
 
   // ───────────────── 파생 값 ─────────────────
-  const nicknameValid = form.nickname.trim().length >= 2;
+  const trimmedNick = form.nickname.trim();
+  const nicknameValid = trimmedNick.length >= 2 && trimmedNick.length <= MAX_NICK;
   const nicknameChanged = form.nickname.trim() !== defaultNicknameRef.current.trim();
   const imageChanged =
     !!form.file || form.deleteProfileImage; // 새 파일 업로드 or 삭제 클릭
 
-  // “수정 완료” 활성 조건 (요구사항 #6)
-  // - 닉네임/이미지 둘 중 하나라도 변경이 있어야 함
-  // - 닉네임을 변경한 경우: 중복확인 OK && 닉네임 2글자 이상
-  // - 닉네임을 변경하지 않은 경우: 이미지 변경만으로 활성화 가능
+  // “수정 완료” 활성 조건
   const canSubmit =
     (nicknameChanged || imageChanged) &&
     (!nicknameChanged || (nickStatus === "ok" && nicknameValid));
@@ -73,7 +72,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
     e.target.value = ""; // 같은 파일 재선택 가능
   };
 
-  // 이미지 삭제(X) 클릭 (요구사항 #1, #2)
+  // 이미지 삭제(X) 클릭
   const onDeleteImage = () => {
     // 미리보기 및 파일 제거 + 삭제 의도 true
     if (objectUrlRef.current) {
@@ -91,7 +90,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
 
   // 닉네임 입력
   const onChangeNickname = (e) => {
-    const value = e.target.value;
+    const value = e.target.value.slice(0, MAX_NICK);
     setForm((p) => ({ ...p, nickname: value }));
     setNickStatus(null);   // 변경 시 중복결과 리셋
     setErrorMsg("");       // 에러 리셋
@@ -100,7 +99,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
   // 닉네임 중복확인 (요구사항 #5: 변경된 경우에만 버튼 노출)
   const handleNicknameCheck = async () => {
     if (!nicknameValid) {
-      setErrorMsg("닉네임은 2글자 이상 작성해주세요.");
+      setErrorMsg(`닉네임은 2~${MAX_NICK}글자 이내로 작성해주세요.`);
       return;
     }
     setLoading(true);
@@ -231,7 +230,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
             />
           </div>
 
-          {/* 닉네임 (요구사항 #5: 라벨 + 변경시에만 중복확인 버튼 + 2글자 미만 경고) */}
+          {/* 닉네임 (라벨 + 변경시에만 중복확인 버튼 + 2글자 미만 경고) */}
           <div className="w-full">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               닉네임
@@ -239,6 +238,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
             <div className="flex gap-2">
               <input
                 type="text"
+                maxLength={MAX_NICK}
                 className={`border rounded px-3 py-2 flex-1 ${
                   !nicknameValid ? "border-red-400" : "border-gray-300"
                 }`}
@@ -258,10 +258,9 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
                 </Button>
               )}
             </div>
-            {/* 2글자 미만 경고 */}
             {!nicknameValid && (
               <p className="text-red-500 text-sm mt-1">
-                닉네임은 2글자 이상 작성해주세요.
+                닉네임은 2~{MAX_NICK}글자 이내로 작성해주세요.
               </p>
             )}
             {/* 중복확인 결과 메시지 */}
