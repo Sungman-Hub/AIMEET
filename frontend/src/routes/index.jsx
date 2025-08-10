@@ -12,6 +12,10 @@ import JoinForm from "../rtc/JoinForm.jsx";
 import MeetingRoomWrapper from "../rtc/MeetingRoomWrapper.jsx";
 import MyPage2 from "../pages/MyPage2.jsx";
 
+//
+import SSMTeamSchedule from "@/pages/SSMTeamSchedule";
+//
+
 const token = localStorage.getItem("accessToken");
 import SummaryPage from "../pages/summaryPage.jsx";
 const AppRoutes = () => {
@@ -39,6 +43,7 @@ const AppRoutes = () => {
             path="/teams/:teamId/meetingMinutes/:meetingId"
             element={<SummaryPage />}
           />
+          <Route path="/team_test/:teamId" element={<SSMTeamSchedule />} />
         </Routes>
       </div>
     </div>
