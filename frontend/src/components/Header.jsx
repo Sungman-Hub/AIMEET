@@ -22,7 +22,8 @@ const Header = () => {
   const notificationRef = useRef(null);
 
   // 닉네임 가져오기
-  const nickname = localStorage.getItem("nickname");
+  const nickname = user?.nickname ?? "사용자";
+  const profileImage = user?.profileImage; // 필요하면 사용
 
   const handleLogoClick = () => {
     // 로고 클릭 시 Teams로 이동
