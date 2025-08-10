@@ -5,15 +5,6 @@ import { useAuth } from "../contexts/AuthContext";
 const Notification = () => {
   const { notifications, setNotifications } = useAuth();
 
-  const noti = [
-    "5분 뒤 ○○팀에서 회의가 시작됩니다.",
-    "○○ 팀에 참가요청이 있습니다.",
-    "○○ 팀에서 회의가 생성 되었습니다.",
-    "○○ 팀에서 내보내졌습니다.",
-    "○○ 팀에서 △△회의가 삭제 되었습니다.",
-    "안녕",
-  ];
-
   const readAll = async function () {
     await axios({
       method: "PATCH",
@@ -36,6 +27,7 @@ const Notification = () => {
       );
     });
   };
+  
   return (
     <div className="absolute top-6 right-0 z-50 rounded-3xl border border-teamColor shadow-lg w-[420px] bg-white overflow-hidden">
       {/* 헤더 */}
