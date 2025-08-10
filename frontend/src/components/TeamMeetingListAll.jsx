@@ -4,7 +4,7 @@ import axios from "@/apis/axiosInstance";
 
 const MeetingStatusBadge = ({ status }) => {
   const colorMap = {
-    입장하기: "bg-green-400 text-white",
+    진행중: "bg-green-400 text-white",
     예정: "bg-sky-400 text-white",
     종료: "bg-red-400 text-white",
   };
@@ -54,7 +54,7 @@ const TeamMeetingListAll = ({ teamId }) => {
     const now = new Date();
     if (now < new Date(startTime)) return "예정";
     if (now > new Date(endTime)) return "종료";
-    return "입장하기";
+    return "진행중";
   };
 
   if (meetings.length === 0) {

@@ -6,8 +6,8 @@ export default function TeamSelectMeeting({
   title,
   time,
   owner,
-  start, // Date 또는 파싱 가능한 문자열
-  end, // Date 또는 파싱 가능한 문자열
+  start,
+  end,
   teamId,
   meetingId,
 }) {

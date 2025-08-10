@@ -2,12 +2,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "@/apis/axiosInstance";
 import { useParams, useNavigate } from "react-router-dom";
-import { Calendar, Users, Lock, Edit, Crown } from "lucide-react";
+import { Calendar, Users, Lock, Unlock, Edit } from "lucide-react";
 import TeamCalendar from "@/components/TeamCalendar";
 import TeamSelectMeeting from "@/components/TeamSelectMeeting";
 import CreateMeetingModal from "@/components/CreateMeetingModal";
 import TeamEditModal from "@/components/TeamEditModal";
 import TeamMeetingListAll from "@/components/TeamMeetingListAll";
+import MemberRow from "@/components/TeamMemberRow";
+import TeamStatistics from "@/components/TeamStatistics";
 
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
@@ -20,38 +22,35 @@ const isSameDay = (a, b) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
-// ---------- UI ----------
-function MemberRow({ isLeader, name, email, avatar }) {
-  return (
-    <div className="group flex items-center gap-4 rounded-2xl border border-purple-100/50 bg-gradient-to-r from-white via-blue-50/20 to-purple-50/10 px-4 py-4 shadow-sm transition-all duration-300 hover:shadow-md hover:scale-[1.01] backdrop-blur-sm">
-      <div className="relative">
-        <img
-          src={avatar}
-          alt="member"
-          className="h-12 w-12 rounded-full object-cover ring-2 ring-purple-100 group-hover:ring-purple-300 transition-all duration-300"
-        />
-        {isLeader && (
-          <div className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-yellow-400 to-orange-500 shadow-lg">
-            <Crown className="h-3 w-3 text-white" />
-          </div>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-col">
-        <span className="flex items-center gap-2 truncate text-sm font-bold text-gray-800">
-          {name}
-          {isLeader && (
-            <span className="text-xs font-medium text-orange-600 bg-orange-100 px-2 py-0.5 rounded-full">
-              리더
-            </span>
-          )}
-        </span>
-        <span className="truncate text-xs text-gray-500 font-medium">
-          {email}
-        </span>
-      </div>
-    </div>
-  );
-}
+// 공통 에러 핸들러
+const useAxiosErrorHandler = () => {
+  const navigate = useNavigate();
+  return (err, { context = "요청" } = {}) => {
+    const status = err?.response?.status;
+    if (status === 401) {
+      // 세션 만료 등
+      navigate("/auth/login", { replace: true });
+      return {
+        message: `${context} 실패 (로그인이 필요합니다)`,
+        handled: true,
+      };
+    }
+    if (status === 403 || status === 404) {
+      // 권한 없음 / 리소스 없음
+      navigate("/teams", { replace: true });
+      return {
+        message: `${context} 실패 (접근 권한 또는 리소스를 확인해 주세요)`,
+        handled: true,
+      };
+    }
+    // 네트워크/5xx/기타
+    console.error(`${context} 실패:`, err);
+    return {
+      message: `${context} 실패${status ? ` (HTTP ${status})` : ""}`,
+      handled: false,
+    };
+  };
+};
 
 // ---------- 메인 ----------
 export default function TeamMain2() {
@@ -73,6 +72,8 @@ export default function TeamMain2() {
   const [err, setErr] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  const handleAxiosError = useAxiosErrorHandler();
+
   // 뱃지 스타일 매핑
   const categoryStyle = {
     BUSINESS: "bg-indigo-100 text-indigo-700",
@@ -90,7 +91,7 @@ export default function TeamMain2() {
   // 달력 카드 높이를 관찰해서 다른 패널에도 동일 적용
   const calBoxRef = useRef(null);
   const [calBoxHeight, setCalBoxHeight] = useState(0);
-  // 미팅 카드 높이
+  // 미팅 카드 헤더 높이
   const rightHeaderRef = useRef(null);
   const [rightHeaderH, setRightHeaderH] = useState(0);
 
@@ -100,11 +101,29 @@ export default function TeamMain2() {
     [team, myUserId]
   );
 
-  // APIs
+  // API 래퍼
+  const normalizeMeeting = (m) => {
+    const start = toDate(m.start_time);
+    const end =
+      toDate(m.end_time) ||
+      (start ? new Date(start.getTime() + 60 * 60 * 1000) : null);
+    return {
+      id: m.meeting_id,
+      title: m.title,
+      start,
+      end,
+      owner: m.creator_name,
+      status: m.status ?? null,
+    };
+  };
+
   const apiGetTeam = async () => (await axios.get(`/teams/${teamId}`)).data;
+
   const apiGetMembers = async () =>
     (await axios.get(`/team-members/${teamId}`)).data ?? [];
+
   const apiGetRequests = async () => {
+    // 리더만 접근 가능한 API
     try {
       const { data } = await axios.get(
         `/team-members/${teamId}/member-requests`
@@ -115,26 +134,191 @@ export default function TeamMain2() {
       throw e;
     }
   };
+
   const apiGetMeetings = async () => {
     const { data } = await axios.get(`/teams/${teamId}/meetings`);
     const list = data ?? [];
-    return list.map((m) => {
-      const start = toDate(m.start_time ?? m.startTime);
-      const end =
-        toDate(m.end_time ?? m.endTime) ||
-        (start ? new Date(start.getTime() + 60 * 60 * 1000) : null);
-      return {
-        id: m.meeting_id ?? m.id,
-        title: m.title,
-        start,
-        end,
-        owner: m.creator_name ?? m.creatorName,
-        status: m.status ?? null,
-      };
-    });
+    return list.map(normalizeMeeting);
+  };
+
+  // Handlers
+  const handleKick = (kickedTeamMemberId) => {
+    axios
+      .delete(`/team-members/${kickedTeamMemberId}`)
+      .then(() => {
+        setMembers((prev) =>
+          prev.filter((m) => m.teamMemberId !== kickedTeamMemberId)
+        );
+      })
+      .catch((error) => {
+        const { message } = handleAxiosError(error, { context: "멤버 추방" });
+        setErr(message);
+      });
+  };
+
+  const acceptRequest = (teamMemberId) => {
+    axios
+      .patch(`/team-members/${teamMemberId}`)
+      .then((res) => {
+        setRequests((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
+        const newMember = res.data;
+        setMembers((prev) => {
+          const exists = prev.some(
+            (mm) => Number(mm.userId) === Number(newMember.userId)
+          );
+          if (exists) return prev;
+          return [
+            ...prev,
+            {
+              teamMemberId: newMember.teamMemberId ?? null,
+              userId: newMember.userId,
+              nickname: newMember.nickname,
+              birth: newMember.birth ?? null,
+              gender: newMember.gender ?? null,
+              profileImage: newMember.profileImage ?? null,
+              joinedAt: newMember.joinedAt,
+              isLeader: false,
+            },
+          ];
+        });
+      })
+      .catch((error) => {
+        const { message } = handleAxiosError(error, { context: "요청 승인" });
+        setErr(message);
+      });
+  };
+
+  const refuseRequest = (teamMemberId) => {
+    axios
+      .delete(`/team-members/${teamMemberId}`)
+      .then(() => {
+        setRequests((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
+      })
+      .catch((error) => {
+        const { message } = handleAxiosError(error, { context: "요청 거절" });
+        setErr(message);
+      });
+  };
+
+  const refreshMeetings = async () => {
+    try {
+      const mtgs = await apiGetMeetings();
+      setMeetings(mtgs);
+    } catch (error) {
+      const { message } = handleAxiosError(error, { context: "미팅 불러오기" });
+      setErr(message);
+    }
   };
 
   // 초기 로드
+  useEffect(() => {
+    if (!teamId) return;
+    let alive = true;
+
+    const bootstrap = async () => {
+      try {
+        setLoading(true);
+        setErr("");
+
+        // 1) 멤버십 확인
+        let rawMembers;
+        try {
+          rawMembers = await apiGetMembers();
+        } catch (error) {
+          const { message, handled } = handleAxiosError(error, {
+            context: "멤버 조회",
+          });
+          if (!handled) setErr(message);
+          return;
+        }
+        if (!alive) return;
+
+        const isMember = rawMembers.some(
+          (m) => Number(m.userId) === Number(myUserId)
+        );
+        if (!isMember) {
+          navigate("/teams", { replace: true });
+          return;
+        }
+
+        // 2) 팀/미팅 병렬
+        let t, mtgs;
+        try {
+          [t, mtgs] = await Promise.all([apiGetTeam(), apiGetMeetings()]);
+        } catch (error) {
+          const { message, handled } = handleAxiosError(error, {
+            context: "팀/미팅 조회",
+          });
+          if (!handled) setErr(message);
+          return;
+        }
+        if (!alive) return;
+
+        // 3) 요청 목록(리더일 때만)
+        let reqs = [];
+        try {
+          if (Number(t.leaderId) === Number(myUserId)) {
+            reqs = await apiGetRequests();
+          }
+        } catch (error) {
+          const { message } = handleAxiosError(error, {
+            context: "요청 목록 조회",
+          });
+          setErr(message);
+        }
+        if (!alive) return;
+
+        // 멤버 정규화 + 정렬
+        const leaderId = t.leaderId;
+        const normalizedMembers = rawMembers
+          .map((m) => ({
+            teamMemberId:
+              m.teamMemberId ??
+              m.team_member_id ??
+              m["team_member_id "] ??
+              null,
+            userId: m.userId,
+            nickname: m.nickname || "이름없음",
+            email: m.email || "",
+            profileImage: m.profileImage,
+            joinedAt: m.joinedAt ?? null,
+            isLeader: Number(m.userId) === Number(leaderId),
+          }))
+          .sort((a, b) =>
+            a.isLeader === b.isLeader ? 0 : a.isLeader ? -1 : 1
+          );
+
+        setTeam(t);
+        setMembers(normalizedMembers);
+        setMeetings(mtgs);
+        setRequests(reqs);
+      } finally {
+        alive && setLoading(false);
+      }
+    };
+
+    bootstrap();
+    return () => {
+      alive = false;
+    };
+  }, [teamId, myUserId, navigate]);
+
+  // ResizeObserver: 달력 컨테이너
+  useEffect(() => {
+    if (!calBoxRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      const h = entries?.[0]?.contentRect?.height || 0;
+      setCalBoxHeight(h);
+    });
+    ro.observe(calBoxRef.current);
+    return () => ro.disconnect();
+  }, [showAllMinutes, meetings]);
+
+  // ResizeObserver: 오른쪽 헤더
   useEffect(() => {
     if (!rightHeaderRef.current) return;
     const ro = new ResizeObserver((entries) => {
@@ -145,66 +329,14 @@ export default function TeamMain2() {
     return () => ro.disconnect();
   }, []);
 
+  // 파일 프리뷰 revoke
   useEffect(() => {
-    if (!teamId) return;
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        setErr("");
-        const t = await apiGetTeam();
-        if (!alive) return;
-        setTeam(t);
-
-        const [rawMembers, mtgs] = await Promise.all([
-          apiGetMembers(),
-          apiGetMeetings(),
-        ]);
-
-        let reqs = [];
-        if (Number(t.leaderId) === myUserId) reqs = await apiGetRequests();
-
-        if (!alive) return;
-
-        const leaderId = t.leaderId;
-        const normalized = rawMembers
-          .map((m) => ({
-            userId: m.userId,
-            nickname: m.nickname || m.userName || "이름없음",
-            email:
-              m.email || m.userEmail || m.providerEmail || m.loginEmail || "",
-            profileImage: m.profileImage,
-            isLeader: Number(m.userId) === Number(leaderId),
-          }))
-          .sort((a, b) =>
-            a.isLeader === b.isLeader ? 0 : a.isLeader ? -1 : 1
-          );
-
-        setMembers(normalized);
-        setMeetings(mtgs);
-        setRequests(reqs);
-      } catch (e) {
-        console.error(e);
-        setErr("데이터를 불러오지 못했습니다.");
-      } finally {
-        alive && setLoading(false);
-      }
-    })();
     return () => {
-      alive = false;
+      if (editForm.previewImage?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(editForm.previewImage);
+      }
     };
-  }, [teamId, myUserId]);
-
-  // 달력 박스 높이 동기화
-  useEffect(() => {
-    if (!calBoxRef.current) return;
-    const ro = new ResizeObserver((entries) => {
-      const h = entries?.[0]?.contentRect?.height || 0;
-      setCalBoxHeight(h);
-    });
-    ro.observe(calBoxRef.current);
-    return () => ro.disconnect();
-  }, [showAllMinutes, meetings]);
+  }, []);
 
   // 날짜별 미팅
   const dayMeetings = useMemo(
@@ -218,15 +350,6 @@ export default function TeamMain2() {
   // 이벤트
   const handleDateSelect = (value) =>
     value && setSelectedDate(value instanceof Date ? value : new Date(value));
-
-  const refreshMeetings = async () => {
-    try {
-      const mtgs = await apiGetMeetings();
-      setMeetings(mtgs);
-    } catch (e) {
-      console.error(e);
-    }
-  };
 
   // 관리자 토글
   const ToggleSwitch = () =>
@@ -257,28 +380,37 @@ export default function TeamMain2() {
     maxMembers: "",
     previewImage: "",
     file: null,
+    adminLocked: false,
   });
 
   useEffect(() => {
     if (!team) return;
-    setEditForm({
-      name: team.name || "",
-      category: team.category || "",
-      description: team.description || "",
-      maxMembers: team.maxMembers ?? "",
-      previewImage: team.profileImage || "",
-      file: null,
+    setEditForm((prev) => {
+      // 기존 blob URL revoke
+      if (prev.previewImage?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(prev.previewImage);
+      }
+      return {
+        name: team.name || "",
+        category: team.category || "",
+        description: team.description || "",
+        maxMembers: team.maxMembers ?? "",
+        previewImage: team.profileImage || "",
+        file: null,
+        adminLocked: !!team.adminLocked,
+      };
     });
   }, [team]);
 
   const onFile = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    setEditForm((p) => ({
-      ...p,
-      file: f,
-      previewImage: URL.createObjectURL(f),
-    }));
+    setEditForm((p) => {
+      if (p.previewImage?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(p.previewImage);
+      }
+      return { ...p, file: f, previewImage: URL.createObjectURL(f) };
+    });
   };
 
   const onSaveTeam = async () => {
@@ -289,7 +421,7 @@ export default function TeamMain2() {
         description: editForm.description,
         maxMembers: Number(editForm.maxMembers),
         leader_id: team.leaderId,
-        adminLocked: true,
+        adminLocked: !!editForm.adminLocked,
       };
       const fd = new FormData();
       fd.append(
@@ -303,20 +435,35 @@ export default function TeamMain2() {
       const t = await apiGetTeam();
       setTeam(t);
       setEditOpen(false);
-    } catch (e) {
-      console.error(e);
-      alert("수정 실패");
+    } catch (error) {
+      const { message } = handleAxiosError(error, { context: "팀 정보 수정" });
+      setErr(message || "수정 실패");
     }
   };
 
-  const rightListH = Math.max(0, (calBoxHeight || 0) - rightHeaderH - 12);
-
   if (loading) return <div className="p-10 text-center">로딩 중…</div>;
-  if (err) return <div className="p-10 text-center text-red-500">{err}</div>;
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-blue-50/50 via-white to-purple-50/30">
       <main className="mx-auto max-w-[1440px] px-6 py-8 items-stretch">
+        {/* 에러 배너 + 재시도 */}
+        {err ? (
+          <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700 flex items-center justify-between">
+            <span className="text-sm font-medium">{err}</span>
+            <div className="flex gap-2">
+              <button
+                className="rounded-lg border bg-white px-3 py-1 text-sm"
+                onClick={() => {
+                  setErr("");
+                  refreshMeetings();
+                }}
+              >
+                미팅 다시 불러오기
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {/* 같은 행 높이 공유 */}
         <div className="grid grid-cols-12 gap-8 items-stretch">
           {/* Left */}
@@ -367,8 +514,19 @@ export default function TeamMain2() {
 
                     <div className="flex items-center gap-4 text-gray-700">
                       <div className="flex items-center gap-2">
-                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-gray-400 to-gray-600">
-                          <Lock className="h-3 w-3 text-white" />
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg 
+                          ${
+                            team?.adminLocked
+                              ? "bg-gradient-to-br from-purple-500 to-pink-400"
+                              : "bg-gradient-to-br from-purple-500 to-emerald-400"
+                          }`}
+                        >
+                          {team?.adminLocked ? (
+                            <Lock className="h-3 w-3 text-white" />
+                          ) : (
+                            <Unlock className="h-3 w-3 text-white" />
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -410,22 +568,30 @@ export default function TeamMain2() {
             <div className="mt-4 hidden md:block">
               <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh]">
                 {showRequests && isLeader
-                  ? (requests ?? []).map((r, i) => (
+                  ? (requests ?? []).map((r) => (
                       <MemberRow
-                        key={`req-${r.teamMemberId ?? r.userId ?? i}`}
+                        key={`req-${r.teamMemberId}`}
                         isLeader={false}
                         name={r.nickname}
-                        email={r.email}
                         avatar={r.profileImage}
+                        mode="request"
+                        teamMemberId={r.teamMemberId}
+                        onAccept={acceptRequest}
+                        onRefuse={refuseRequest}
                       />
                     ))
                   : (members ?? []).map((m) => (
                       <MemberRow
-                        key={`${m.userId}-${m.isLeader ? "leader" : "member"}`}
+                        key={`mem-${m.teamMemberId ?? m.userId}`}
                         isLeader={m.isLeader}
                         name={m.nickname}
-                        email={m.email}
                         avatar={m.profileImage}
+                        mode={isLeader && !m.isLeader ? "kick" : undefined}
+                        teamMemberId={m.teamMemberId}
+                        joinedAt={m.joinedAt}
+                        onKick={
+                          isLeader && !m.isLeader ? handleKick : undefined
+                        }
                       />
                     ))}
               </div>
@@ -496,7 +662,7 @@ export default function TeamMain2() {
           </section>
 
           {/* Right */}
-          {!showAllMinutes && (
+          {!showAllMinutes ? (
             <aside className="col-span-12 md:col-span-3 h-full flex flex-col min-h-0">
               <div className="rounded-3xl h-full flex flex-col min-h-0">
                 {/* 헤더 */}
@@ -532,18 +698,19 @@ export default function TeamMain2() {
                     </div>
                   ) : (
                     dayMeetings.map((m, idx) => {
-                      const start = m.start ? fmtHM(m.start) : "--:--";
-                      const end = m.end ? fmtHM(m.end) : "--:--";
+                      const _fmt = (d) =>
+                        d?.toLocaleTimeString("ko-KR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                        }) ?? "--:--";
                       return (
                         <TeamSelectMeeting
                           key={`${m.id ?? "noid"}-${
                             m.start?.getTime?.() ?? idx
                           }`}
                           title={m.title}
-                          time={`${m.start.toLocaleString()} ~ ${m.end.toLocaleTimeString(
-                            [],
-                            { hour: "2-digit", minute: "2-digit" }
-                          )}`}
+                          time={`${_fmt(m.start)} ~ ${_fmt(m.end)}`}
                           owner={m.owner}
                           start={m.start}
                           end={m.end}
@@ -556,6 +723,8 @@ export default function TeamMain2() {
                 </div>
               </div>
             </aside>
+          ) : (
+            <TeamStatistics meetings={meetings} />
           )}
         </div>
       </main>
