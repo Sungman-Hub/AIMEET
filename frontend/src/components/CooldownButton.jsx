@@ -1,21 +1,40 @@
+// components/CooldownButton.jsx
+import React from "react";
 import useCooldownClick from "@/hooks/useCooldownClick";
 import { Button } from "@/components/Button";
+import { cn } from "@/lib/utils";
 
-const CooldownButton = function () {
-  const { withCooldown, cooling } = useCooldownClick(1500);
+export default function CooldownButton({
+  cooldown = 1500,
+  onClick,
+  className,
+  coolingClassName = "cursor-wait opacity-70",
+  children,
+  asChild, // 받아서 아래로 넘김
+  disabled, // 외부에서 강제 disabled도 허용
+  loadingText = "회의 생성",
+  ...props // variant, size 등
+}) {
+  const { withCooldown, cooling } = useCooldownClick(cooldown);
+
+  const isDisabled = Boolean(disabled) || cooling;
+
+  const handleClick = (e) => {
+    if (isDisabled) return; // asChild일 때도 클릭 무력화
+    return withCooldown(onClick)?.(e);
+  };
 
   return (
     <Button
-      onClick={withCooldown(() => {
-        console.log("실행!");
-      })}
-      // 시각 피드백만 추가 (클릭은 받아도 onClick은 무시됨)
-      className={cooling ? "cursor-wait opacity-70" : ""}
+      {...props}
+      asChild={asChild}
+      onClick={handleClick}
+      disabled={!asChild ? isDisabled : undefined} // 실제 <button>일 때만 disabled 속성
+      aria-disabled={isDisabled} // asChild 대응 + 스타일 훅
       aria-busy={cooling}
+      className={cn(className, isDisabled && coolingClassName)}
     >
-      {cooling ? "잠시만요..." : "생성"}
+      {isDisabled ? loadingText : children}
     </Button>
   );
-};
-
-export default CooldownButton;
+}

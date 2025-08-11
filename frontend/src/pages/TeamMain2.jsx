@@ -1,5 +1,11 @@
 // TeamMain2.jsx
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  startTransition,
+} from "react";
 import axios from "@/apis/axiosInstance";
 import { useParams, useNavigate } from "react-router-dom";
 import { Calendar, Users, Lock, Unlock, Edit } from "lucide-react";
@@ -12,6 +18,7 @@ import MemberRow from "@/components/TeamMemberRow";
 import TeamStatistics from "@/components/TeamStatistics";
 import { Button } from "@/components/Button";
 import { ensureMyTeams } from "../utils/myTeamsStore";
+import { upsertById } from "../utils/upsertById";
 
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
@@ -209,7 +216,9 @@ export default function TeamMain2() {
   const refreshMeetings = async () => {
     try {
       const mtgs = await apiGetMeetings();
-      setMeetings(mtgs);
+      startTransition(() => {
+        setMeetings(mtgs);
+      });
     } catch (error) {
       const { message } = handleAxiosError(error, { context: "미팅 불러오기" });
       setErr(message);
@@ -797,9 +806,14 @@ export default function TeamMain2() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         meetings={meetings}
-        onCreated={() => {
-          setIsModalOpen(false);
-          refreshMeetings();
+        onCreated={(createdRaw) => {
+          const created = normalizeMeeting(createdRaw);
+          setTimeout(() => {
+            startTransition(() => {
+              setMeetings((prev) => upsertById(prev, created));
+            });
+          }, 0);
+          setTimeout(refreshMeetings, 0);
         }}
       />
 
