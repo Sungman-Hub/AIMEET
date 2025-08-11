@@ -73,7 +73,7 @@ export default function useGroupCall(token, myName, roomName) {
         // action: "start" | "stop"
         sendMessage({ id: "sttControl", action, name: myName, room: roomName });
         // 내 화면에서도 즉시 반영되도록 로컬 state도 업데이트
-        setSttSignal({ action, from: myName, ts: Date.now() });
+        // setSttSignal({ action, from: myName, ts: Date.now() });
     }, [sendMessage, myName, roomName]);
 
     const toggleMic = (onMic) => {
