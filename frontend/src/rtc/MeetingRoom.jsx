@@ -1,5 +1,5 @@
 // ───────────────────────── src/pages/MeetingRoom.jsx
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import MeetingTools from "../components/MeetingTools";
 import useGroupCall from "./useGroupCall.js";
 import ParticipantView from "./ParticipantView.jsx";
@@ -29,8 +29,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     broadcastStt,
     roomClosed,
     roomCloseReason,
-    roomClosed,
-    roomCloseReason,
   } = useGroupCall(token, myName, roomName);
   const [focusedName, setFocusedName] = useState(null);
   // ─────────── STT (SpeechRecognition) 상태/참조
@@ -47,7 +45,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   const handleExit = async () => {
     try {
       // STT 중이면 먼저 중지
-      try { recognitionRef.current?.stop(); } catch { }
+      try { recognitionRef.current?.stop(); } catch { /* noop */ }
       setRecOn(false);
       if (!roomClosed) {
         await leaveRoom(); // 서버가 이미 닫은 상태면 중복 호출 방지
@@ -131,7 +129,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       // 연속 녹음: onend 후 재시작
       if (recOnRef.current) {
         setTimeout(() => {
-          try { recognitionRef.current?.start(); } catch (e) { /* noop */ }
+          try { recognitionRef.current?.start(); } catch { /* noop */ }
         }, 150);
       } else {
         console.log("🎙 STT 종료");
@@ -140,7 +138,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     recognitionRef.current = rec;
     // 언마운트 시 정리
     return () => {
-      try { recognitionRef.current?.stop(); } catch { }
+      try { recognitionRef.current?.stop(); } catch { /* noop */ }
       recognitionRef.current = null;
     };
   }, [SpeechRecognition, isCreator, roomName]);
@@ -197,16 +195,16 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
         });
     } else if (action === "stop") {
       setNotice(`${who}님이 녹음을 중지했습니다.`);
-      try { recognitionRef.current?.stop(); } catch { }
+      try { recognitionRef.current?.stop(); } catch { /* noop */ }
       setRecOn(false);
     }
     const t = setTimeout(() => setNotice(null), 2500);
     return () => clearTimeout(t);
-  }, [sttSignal]);
+  }, [sttSignal, getDisplayName]);
   // 서버에서 방 종료(roomClosed) 통지 오면: STT 정리 → 안내 → 페이지 이동
   useEffect(() => {
     if (!roomClosed) return;
-    try { recognitionRef.current?.stop(); } catch { }
+    try { recognitionRef.current?.stop(); } catch { /* noop */ }
     setRecOn(false);
     setNotice(roomCloseReason || "회의가 종료되었습니다.");
     const t = setTimeout(() => {
@@ -231,7 +229,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     };
   }, []);
   const entries = Object.entries(participants); // [ [name, participant], ... ]
-  const getDisplayName = (name) => nickMap?.[name] ?? name;
+  const getDisplayName = useCallback((name) => nickMap?.[name] ?? name, [nickMap]);
   // 포커스 여부에 따라 그리드 구성만 변경 (컴포넌트는 동일 인스턴스 유지)
   const gridClass = focusedName
     ? "grid w-full h-full gap-3 grid-cols-[repeat(auto-fit,minmax(160px,1fr))] grid-rows-[auto_1fr]"
