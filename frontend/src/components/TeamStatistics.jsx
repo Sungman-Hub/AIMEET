@@ -158,45 +158,6 @@ export default function TeamStatistics({ meetings = [] }) {
     [meetings, THIS_Y, THIS_M]
   );
 
-  // 지난 달 회의 수
-  const prevMonthCount = React.useMemo(() => {
-    const prev = new Date(THIS_Y, THIS_M - 1, 1);
-    const PY = prev.getFullYear();
-    const PM = prev.getMonth();
-    return meetings.filter(
-      (m) =>
-        m?.start instanceof Date &&
-        m.start.getFullYear() === PY &&
-        m.start.getMonth() === PM
-    ).length;
-  }, [meetings, THIS_Y, THIS_M]);
-
-  // 변화(전월<3면 ±N회, 아니면 %; %는 300% 상한)
-  const changeInfo = React.useMemo(() => {
-    const diff = monthlyCount - prevMonthCount;
-    if (prevMonthCount < 3) {
-      const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
-      const label = diff === 0 ? "변동 없음" : `${sign}${Math.abs(diff)}회`;
-      const tone =
-        diff > 0
-          ? "text-emerald-600"
-          : diff < 0
-          ? "text-rose-500"
-          : "text-slate-500";
-      return { type: "delta", label, tone };
-    }
-    const raw = (diff / prevMonthCount) * 100;
-    const pct = Math.max(-300, Math.min(300, Math.round(raw)));
-    const label = `${pct > 0 ? "+" : ""}${pct}%`;
-    const tone =
-      pct > 0
-        ? "text-emerald-600"
-        : pct < 0
-        ? "text-rose-500"
-        : "text-slate-500";
-    return { type: "percent", label, tone };
-  }, [monthlyCount, prevMonthCount]);
-
   // 다음 모임
   const nextMeeting = React.useMemo(() => {
     const upcoming = meetings
@@ -278,9 +239,6 @@ export default function TeamStatistics({ meetings = [] }) {
             </p>
             <div className="mb-2">
               <p className="text-slate-600 font-semibold">회</p>
-              <p className={`text-sm font-semibold ${changeInfo.tone}`}>
-                {changeInfo.label}
-              </p>
             </div>
           </div>
 

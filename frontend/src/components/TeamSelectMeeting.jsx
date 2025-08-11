@@ -6,6 +6,7 @@ export default function TeamSelectMeeting({
   title,
   time,
   owner,
+  ownerId,
   start,
   end,
   teamId,
@@ -29,11 +30,16 @@ export default function TeamSelectMeeting({
     종료: "bg-gray-300 text-gray-600 cursor-not-allowed", // 회색
   }[status];
 
-  const disabled = status === "종료" || status == "예정";
+const enterRoom = () => {
+  const token = localStorage.getItem("accessToken");
+  const myName = localStorage.getItem("userId");
+  const roomName = meetingId;
+  const creatorId = ownerId;
 
-  const openDetail = () => {
-    if (!disabled) navigate(`/teams/${teamId}/meetingMinutes/${meetingId}`);
-  };
+  navigate("/meeting/room", {
+    state: { token, myName, roomName, creatorId, title },
+  });
+};
 
   return (
     <div className="pb-2 group relative overflow-hidden rounded-2xl border border-purple-100/50 bg-gradient-to-br from-white via-blue-50/30 to-purple-50/20 p-5 shadow-sm transition-all duration-300 hover:shadow-lg backdrop-blur-sm">
@@ -67,8 +73,12 @@ export default function TeamSelectMeeting({
         {/* 상태 버튼 */}
         <button
           type="button"
-          onClick={!disabled ? openDetail : undefined}
-          disabled={disabled}
+          onClick={() => {
+            if (status === "참여하기") {
+              enterRoom();
+            }
+          }}
+          disabled={status !== "참여하기"}
           className={`w-full rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300 ${statusBtnClass}`}
         >
           {status}
