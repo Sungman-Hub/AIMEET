@@ -265,7 +265,7 @@ export default function useGroupCall(token, myName, roomName) {
         });
     }, [ensureNickname, myName, roomName, sendMessage]);
 
-    // ⬇️ 모든 캡처를 강제로 중지하는 유틸
+    // 모든 캡처를 강제로 중지하는 유틸
     const hardStopAllCapture = () => {
         const stopStream = (s) => s && s.getTracks().forEach(t => { try { t.stop(); } catch { } });
 

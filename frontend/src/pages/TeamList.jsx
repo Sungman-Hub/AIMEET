@@ -55,6 +55,10 @@ const TeamList = function () {
   const page = useRef(0);
   const [hasNext, setHasNext] = useState(true);
 
+  // 빠르게 카테고리 클릭 시 axios 요청 경합으로 인한 axios요청 error 해결을 위한 변수 선언
+  const controllerRef = useRef(null);
+
+
   // select option 변수 선언
   const searchTargeOptions = [
     { value: "ALL", label: "전체" },
@@ -120,12 +124,26 @@ const TeamList = function () {
       .catch((err) => console.log("에러발생", err));
   };
 
+  // axios 경합을 피하기 위한 이전 요청 cancel 함수 선언 (추가 했을때 생기는 문제가 있을까여...?)
+  const cancelOngoing = () => {
+  if (controllerRef.current) {
+    controllerRef.current.abort(); // 이전 요청 취소
+  }
+};
+
   const fetchTeamList = () => {
+    // 이전 요청 취소
+    cancelOngoing();
+    // 새로운 컨트롤서 생성
+    controllerRef.current = new AbortController();
+
     resetListState();
 
     axios({
       method: "GET",
       url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=${searchParams.size}`,
+      // axios 요청에 "취소 신호"를 연결하는 역할
+      signal: controllerRef.current.signal,
     })
       .then((res) => {
         const data = res.data.content;
@@ -139,10 +157,15 @@ const TeamList = function () {
         });
       })
       .catch((err) => {
+        // 취소된 요청이면 로그 생략
+        if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
         console.log("에러 발생", err);
       });
   };
 
+  useEffect(() => {
+    return () => cancelOngoing();
+  }, [])
   // onMounted일 때 서버로 TeamList를 받아오기 위해 useEffect 함수
   useEffect(() => {
     fetchTeamList();
@@ -161,6 +184,8 @@ const TeamList = function () {
     io.observe(sentinelRef.current); // 🔗 항상 최신 노드 관찰
     return () => io.disconnect();
   }, [teamList]); // ← teamList 바뀔 때마다(=sentinel 재생성) 재연결
+
+  
 
   return (
     <div className="flex h-[calc(100vh-70px)] bg-gray-50 max-w-7xl mx-auto">

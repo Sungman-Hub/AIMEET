@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useCallback } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
-import styles from "./Calender.module.css";
+import styles from "@/components/Calender.module.css";
 
-import PlusButton from "./PlusButton";
-import CreateMeetingModal from "./CreateMeetingModal";
+import PlusButton from "@/components/PlusButton";
+import CreateMeetingModal from "@/components/CreateMeetingModal";
 
 // Pastel palette (7색 순환)
 const COLORS = [
@@ -101,6 +101,10 @@ export default function MeetingCalendar({
           setIsModalOpen(false);
           onCreated?.();
         }}
+        // ✅ 현재 화면의 회의 목록을 모달로 넘겨서 겹침 비활성화/검증에 사용
+        meetings={meetings}
+        // ✅ (선택) 달력에서 고른 날짜를 기본 선택 날짜로
+        defaultDate={value}
       />
 
       {/* 우측 하단 플러스 버튼 */}
