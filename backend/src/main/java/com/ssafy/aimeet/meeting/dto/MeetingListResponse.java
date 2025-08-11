@@ -3,6 +3,7 @@ package com.ssafy.aimeet.meeting.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.ssafy.aimeet.common.enums.MeetingStatus;
 import lombok.*;
 
 import java.time.Instant;
@@ -19,6 +20,8 @@ public class MeetingListResponse {
     private Long teamId;
 
     private String title;
+
+    private MeetingStatus meetingStatus;
 
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
     private Instant startTime;
