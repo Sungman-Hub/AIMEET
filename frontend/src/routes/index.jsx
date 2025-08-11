@@ -12,7 +12,7 @@ import TeamMeeting from "../pages/meetingroomtest.jsx";
 import JoinForm from "../rtc/JoinForm.jsx";
 import MeetingRoomWrapper from "../rtc/MeetingRoomWrapper.jsx";
 import MyPage2 from "../pages/MyPage2.jsx";
-
+import TeamMain2 from "../pages/TeamMain2.jsx";
 //
 import SSMTeamSchedule from "@/pages/SSMTeamSchedule";
 //
@@ -33,7 +33,8 @@ const AppRoutes = () => {
           <Route path="/teams/:teamId/detail" element={<TeamDetail />} />
           <Route path="/teams" element={<TeamList />} />
           <Route path="/mypage" element={<MyPage2 />} />
-          <Route path="/teams/:teamId" element={<TeamMain />} />
+          {/* <Route path="/teams/:teamId" element={<TeamMain />} /> */}
+          <Route path="/teams/:teamId" element={<TeamMain2 />} />
           <Route path="/teams/:teamId/manager" element={<TeamManager />} />
           <Route
             path="/teams/:teamId/meetings/:meetingId"

@@ -1,0 +1,757 @@
+// TeamMain2.jsx
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import axios from "@/apis/axiosInstance";
+import { useParams, useNavigate } from "react-router-dom";
+import { Calendar, Users, Lock, Unlock, Edit } from "lucide-react";
+import TeamCalendar from "@/components/TeamCalendar";
+import TeamSelectMeeting from "@/components/TeamSelectMeeting";
+import CreateMeetingModal from "@/components/CreateMeetingModal";
+import TeamEditModal from "@/components/TeamEditModal";
+import TeamMeetingListAll from "@/components/TeamMeetingListAll";
+import MemberRow from "@/components/TeamMemberRow";
+import TeamStatistics from "@/components/TeamStatistics";
+
+// ---------- Util ----------
+const toDate = (v) => (v ? new Date(v) : null);
+const pad2 = (n) => String(n).padStart(2, "0");
+const fmtHM = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const isSameDay = (a, b) =>
+  a &&
+  b &&
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+// 공통 에러 핸들러
+const useAxiosErrorHandler = () => {
+  const navigate = useNavigate();
+  return (err, { context = "요청" } = {}) => {
+    const status = err?.response?.status;
+    if (status === 401) {
+      // 세션 만료 등
+      navigate("/auth/login", { replace: true });
+      return {
+        message: `${context} 실패 (로그인이 필요합니다)`,
+        handled: true,
+      };
+    }
+    if (status === 403 || status === 404) {
+      // 권한 없음 / 리소스 없음
+      navigate("/teams", { replace: true });
+      return {
+        message: `${context} 실패 (접근 권한 또는 리소스를 확인해 주세요)`,
+        handled: true,
+      };
+    }
+    // 네트워크/5xx/기타
+    console.error(`${context} 실패:`, err);
+    return {
+      message: `${context} 실패${status ? ` (HTTP ${status})` : ""}`,
+      handled: false,
+    };
+  };
+};
+
+// ---------- 메인 ----------
+export default function TeamMain2() {
+  const { teamId } = useParams();
+  const navigate = useNavigate();
+
+  // 서버 데이터
+  const [team, setTeam] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [meetings, setMeetings] = useState([]);
+
+  // UI 상태
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [showRequests, setShowRequests] = useState(false);
+  const [showAllMinutes, setShowAllMinutes] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const handleAxiosError = useAxiosErrorHandler();
+
+  // 뱃지 스타일 매핑
+  const categoryStyle = {
+    BUSINESS: "bg-indigo-100 text-indigo-700",
+    HOBBY: "bg-green-100 text-green-700",
+    SOCIAL: "bg-yellow-100 text-yellow-700",
+    SELF_DEV: "bg-pink-100 text-pink-700",
+  };
+  const categoryLabel = {
+    BUSINESS: "비즈니스",
+    HOBBY: "취미",
+    SOCIAL: "소셜",
+    SELF_DEV: "자기개발",
+  };
+
+  // 달력 카드 높이를 관찰해서 다른 패널에도 동일 적용
+  const calBoxRef = useRef(null);
+  const [calBoxHeight, setCalBoxHeight] = useState(0);
+  // 미팅 카드 헤더 높이
+  const rightHeaderRef = useRef(null);
+  const [rightHeaderH, setRightHeaderH] = useState(0);
+
+  const myUserId = Number(localStorage.getItem("userId") || 0);
+  const isLeader = useMemo(
+    () => team && Number(team.leaderId) === myUserId,
+    [team, myUserId]
+  );
+
+  // API 래퍼
+  const normalizeMeeting = (m) => {
+    const start = toDate(m.start_time);
+    const end =
+      toDate(m.end_time) ||
+      (start ? new Date(start.getTime() + 60 * 60 * 1000) : null);
+    return {
+      id: m.meeting_id,
+      title: m.title,
+      start,
+      end,
+      owner: m.creator_name,
+      status: m.status ?? null,
+    };
+  };
+
+  const apiGetTeam = async () => (await axios.get(`/teams/${teamId}`)).data;
+
+  const apiGetMembers = async () =>
+    (await axios.get(`/team-members/${teamId}`)).data ?? [];
+
+  const apiGetRequests = async () => {
+    // 리더만 접근 가능한 API
+    try {
+      const { data } = await axios.get(
+        `/team-members/${teamId}/member-requests`
+      );
+      return data ?? [];
+    } catch (e) {
+      if (e?.response?.status === 403) return [];
+      throw e;
+    }
+  };
+
+  const apiGetMeetings = async () => {
+    const { data } = await axios.get(`/teams/${teamId}/meetings`);
+    const list = data ?? [];
+    return list.map(normalizeMeeting);
+  };
+
+  // Handlers
+  const handleKick = (kickedTeamMemberId) => {
+    axios
+      .delete(`/team-members/${kickedTeamMemberId}`)
+      .then(() => {
+        setMembers((prev) =>
+          prev.filter((m) => m.teamMemberId !== kickedTeamMemberId)
+        );
+      })
+      .catch((error) => {
+        const { message } = handleAxiosError(error, { context: "멤버 추방" });
+        setErr(message);
+      });
+  };
+
+  const acceptRequest = (teamMemberId) => {
+    axios
+      .patch(`/team-members/${teamMemberId}`)
+      .then((res) => {
+        setRequests((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
+        const newMember = res.data;
+        setMembers((prev) => {
+          const exists = prev.some(
+            (mm) => Number(mm.userId) === Number(newMember.userId)
+          );
+          if (exists) return prev;
+          return [
+            ...prev,
+            {
+              teamMemberId: newMember.teamMemberId ?? null,
+              userId: newMember.userId,
+              nickname: newMember.nickname,
+              birth: newMember.birth ?? null,
+              gender: newMember.gender ?? null,
+              profileImage: newMember.profileImage ?? null,
+              joinedAt: newMember.joinedAt,
+              isLeader: false,
+            },
+          ];
+        });
+      })
+      .catch((error) => {
+        const { message } = handleAxiosError(error, { context: "요청 승인" });
+        setErr(message);
+      });
+  };
+
+  const refuseRequest = (teamMemberId) => {
+    axios
+      .delete(`/team-members/${teamMemberId}`)
+      .then(() => {
+        setRequests((prev) =>
+          prev.filter((m) => m.teamMemberId !== teamMemberId)
+        );
+      })
+      .catch((error) => {
+        const { message } = handleAxiosError(error, { context: "요청 거절" });
+        setErr(message);
+      });
+  };
+
+  const refreshMeetings = async () => {
+    try {
+      const mtgs = await apiGetMeetings();
+      setMeetings(mtgs);
+    } catch (error) {
+      const { message } = handleAxiosError(error, { context: "미팅 불러오기" });
+      setErr(message);
+    }
+  };
+
+  // 초기 로드
+  useEffect(() => {
+    if (!teamId) return;
+    let alive = true;
+
+    const bootstrap = async () => {
+      try {
+        setLoading(true);
+        setErr("");
+
+        // 1) 멤버십 확인
+        let rawMembers;
+        try {
+          rawMembers = await apiGetMembers();
+        } catch (error) {
+          const { message, handled } = handleAxiosError(error, {
+            context: "멤버 조회",
+          });
+          if (!handled) setErr(message);
+          return;
+        }
+        if (!alive) return;
+
+        const isMember = rawMembers.some(
+          (m) => Number(m.userId) === Number(myUserId)
+        );
+        if (!isMember) {
+          navigate("/teams", { replace: true });
+          return;
+        }
+
+        // 2) 팀/미팅 병렬
+        let t, mtgs;
+        try {
+          [t, mtgs] = await Promise.all([apiGetTeam(), apiGetMeetings()]);
+        } catch (error) {
+          const { message, handled } = handleAxiosError(error, {
+            context: "팀/미팅 조회",
+          });
+          if (!handled) setErr(message);
+          return;
+        }
+        if (!alive) return;
+
+        // 3) 요청 목록(리더일 때만)
+        let reqs = [];
+        try {
+          if (Number(t.leaderId) === Number(myUserId)) {
+            reqs = await apiGetRequests();
+          }
+        } catch (error) {
+          const { message } = handleAxiosError(error, {
+            context: "요청 목록 조회",
+          });
+          setErr(message);
+        }
+        if (!alive) return;
+
+        // 멤버 정규화 + 정렬
+        const leaderId = t.leaderId;
+        const normalizedMembers = rawMembers
+          .map((m) => ({
+            teamMemberId:
+              m.teamMemberId ??
+              m.team_member_id ??
+              m["team_member_id "] ??
+              null,
+            userId: m.userId,
+            nickname: m.nickname || "이름없음",
+            email: m.email || "",
+            profileImage: m.profileImage,
+            joinedAt: m.joinedAt ?? null,
+            isLeader: Number(m.userId) === Number(leaderId),
+          }))
+          .sort((a, b) =>
+            a.isLeader === b.isLeader ? 0 : a.isLeader ? -1 : 1
+          );
+
+        setTeam(t);
+        setMembers(normalizedMembers);
+        setMeetings(mtgs);
+        setRequests(reqs);
+      } finally {
+        alive && setLoading(false);
+      }
+    };
+
+    bootstrap();
+    return () => {
+      alive = false;
+    };
+  }, [teamId, myUserId, navigate]);
+
+  // ResizeObserver: 달력 컨테이너
+  useEffect(() => {
+    if (!calBoxRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      const h = entries?.[0]?.contentRect?.height || 0;
+      setCalBoxHeight(h);
+    });
+    ro.observe(calBoxRef.current);
+    return () => ro.disconnect();
+  }, [showAllMinutes, meetings]);
+
+  // ResizeObserver: 오른쪽 헤더
+  useEffect(() => {
+    if (!rightHeaderRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      const h = entries?.[0]?.contentRect?.height || 0;
+      setRightHeaderH(h);
+    });
+    ro.observe(rightHeaderRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  // 파일 프리뷰 revoke
+  useEffect(() => {
+    return () => {
+      if (editForm.previewImage?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(editForm.previewImage);
+      }
+    };
+  }, []);
+
+  // 날짜별 미팅
+  const dayMeetings = useMemo(
+    () =>
+      meetings
+        .filter((m) => m.start && isSameDay(m.start, selectedDate))
+        .sort((a, b) => a.start - b.start),
+    [meetings, selectedDate]
+  );
+
+  // 이벤트
+  const handleDateSelect = (value) =>
+    value && setSelectedDate(value instanceof Date ? value : new Date(value));
+
+  // 관리자 토글
+  const ToggleSwitch = () =>
+    !isLeader ? null : (
+      <button
+        type="button"
+        onClick={() => setShowRequests((prev) => !prev)}
+        title="요청 목록 보기"
+        className={`relative h-7 w-14 p-0.5 rounded-full shadow-inner transition-colors duration-300 ${
+          showRequests
+            ? "bg-gradient-to-r from-[#A594E0] to-[#8B74C9]"
+            : "bg-gray-300"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow-lg transition-transform duration-300 ease-out ${
+            showRequests ? "translate-x-7" : "translate-x-0"
+          }`}
+        />
+      </button>
+    );
+
+  // 팀 정보 수정 모달 상태
+  const [editForm, setEditForm] = useState({
+    name: "",
+    category: "",
+    description: "",
+    maxMembers: "",
+    previewImage: "",
+    file: null,
+    adminLocked: false,
+  });
+
+  useEffect(() => {
+    if (!team) return;
+    setEditForm((prev) => {
+      // 기존 blob URL revoke
+      if (prev.previewImage?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(prev.previewImage);
+      }
+      return {
+        name: team.name || "",
+        category: team.category || "",
+        description: team.description || "",
+        maxMembers: team.maxMembers ?? "",
+        previewImage: team.profileImage || "",
+        file: null,
+        adminLocked: !!team.adminLocked,
+      };
+    });
+  }, [team]);
+
+  const onFile = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setEditForm((p) => {
+      if (p.previewImage?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(p.previewImage);
+      }
+      return { ...p, file: f, previewImage: URL.createObjectURL(f) };
+    });
+  };
+
+  const onSaveTeam = async () => {
+    try {
+      const payload = {
+        name: editForm.name,
+        category: editForm.category,
+        description: editForm.description,
+        maxMembers: Number(editForm.maxMembers),
+        leader_id: team.leaderId,
+        adminLocked: !!editForm.adminLocked,
+      };
+      const fd = new FormData();
+      fd.append(
+        "team",
+        new Blob([JSON.stringify(payload)], { type: "application/json" })
+      );
+      if (editForm.file) fd.append("teamImage", editForm.file);
+      await axios.patch(`/teams/${teamId}`, fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const t = await apiGetTeam();
+      setTeam(t);
+      setEditOpen(false);
+    } catch (error) {
+      const { message } = handleAxiosError(error, { context: "팀 정보 수정" });
+      setErr(message || "수정 실패");
+    }
+  };
+
+  if (loading) return <div className="p-10 text-center">로딩 중…</div>;
+
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-br from-blue-50/50 via-white to-purple-50/30">
+      <main className="mx-auto max-w-[1440px] px-6 py-8 items-stretch">
+        {/* 에러 배너 + 재시도 */}
+        {err ? (
+          <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700 flex items-center justify-between">
+            <span className="text-sm font-medium">{err}</span>
+            <div className="flex gap-2">
+              <button
+                className="rounded-lg border bg-white px-3 py-1 text-sm"
+                onClick={() => {
+                  setErr("");
+                  refreshMeetings();
+                }}
+              >
+                미팅 다시 불러오기
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* 같은 행 높이 공유 */}
+        <div className="grid grid-cols-12 gap-8 items-stretch">
+          {/* Left */}
+          <aside className="col-span-12 md:col-span-3 flex flex-col min-h-0">
+            {/* 팀 카드 */}
+            <div className="group relative overflow-hidden rounded-3xl bg-white shadow-xl border border-purple-100/50 backdrop-blur-sm transition-all duration-500 hover:shadow-2xl">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-400/5 to-purple-400/5" />
+              <div className="relative">
+                <div className="relative overflow-hidden">
+                  <img
+                    src={team?.profileImage}
+                    alt="group"
+                    className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                </div>
+
+                <div className="-mt-8 px-6 pb-6">
+                  <div className="relative rounded-2xl border border-purple-100/50 bg-white/95 p-5 shadow-lg backdrop-blur-sm">
+                    {isLeader && (
+                      <button
+                        type="button"
+                        onClick={() => setEditOpen(true)}
+                        className="absolute right-4 top-4 rounded-xl p-2 transition-all duration-300 hover:bg-purple-100 active:scale-95"
+                        title="팀 정보 수정"
+                      >
+                        <Edit className="h-4 w-4 text-gray-600" />
+                      </button>
+                    )}
+
+                    <div className="mb-3 flex items-center gap-3">
+                      <h2 className="text-lg font-black text-gray-800 leading-tight">
+                        {team?.name ?? "팀명"}
+                      </h2>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          categoryStyle[team?.category] ??
+                          "bg-gray-100 text-gray-700"
+                        }`}
+                      >
+                        #{categoryLabel[team?.category] ?? "카테고리"}
+                      </span>
+                    </div>
+
+                    <p className="mb-4 text-sm text-gray-600 leading-relaxed">
+                      {team?.description ?? "팀 설명이 없습니다."}
+                    </p>
+
+                    <div className="flex items-center gap-4 text-gray-700">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg 
+                          ${
+                            team?.adminLocked
+                              ? "bg-gradient-to-br from-purple-500 to-pink-400"
+                              : "bg-gradient-to-br from-purple-500 to-emerald-400"
+                          }`}
+                        >
+                          {team?.adminLocked ? (
+                            <Lock className="h-3 w-3 text-white" />
+                          ) : (
+                            <Unlock className="h-3 w-3 text-white" />
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#A594E0] to-[#8B74C9]">
+                          <Users className="h-3 w-3 text-white" />
+                        </div>
+                        <span className="text-sm font-bold">
+                          <span className="text-purple-600">
+                            {team?.currentMembers ?? "-"}
+                          </span>
+                          <span className="text-gray-400 mx-1">/</span>
+                          <span className="text-gray-600">
+                            {team?.maxMembers ?? "-"}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 멤버/요청 헤더 */}
+            <div className="mt-8 flex items-center justify-between">
+              <h3 className="text-lg font-black text-gray-800">
+                {showRequests && isLeader ? (
+                  <span className="flex items-center gap-2">
+                    요청 목록
+                    <div className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
+                  </span>
+                ) : (
+                  "멤버 목록"
+                )}
+              </h3>
+              <ToggleSwitch />
+            </div>
+
+            {/* 목록 */}
+            <div className="mt-4 hidden md:block">
+              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh]">
+                {showRequests && isLeader
+                  ? (requests ?? []).map((r) => (
+                      <MemberRow
+                        key={`req-${r.teamMemberId}`}
+                        isLeader={false}
+                        name={r.nickname}
+                        avatar={r.profileImage}
+                        mode="request"
+                        teamMemberId={r.teamMemberId}
+                        onAccept={acceptRequest}
+                        onRefuse={refuseRequest}
+                      />
+                    ))
+                  : (members ?? []).map((m) => (
+                      <MemberRow
+                        key={`mem-${m.teamMemberId ?? m.userId}`}
+                        isLeader={m.isLeader}
+                        name={m.nickname}
+                        avatar={m.profileImage}
+                        mode={isLeader && !m.isLeader ? "kick" : undefined}
+                        teamMemberId={m.teamMemberId}
+                        joinedAt={m.joinedAt}
+                        onKick={
+                          isLeader && !m.isLeader ? handleKick : undefined
+                        }
+                      />
+                    ))}
+              </div>
+            </div>
+          </aside>
+
+          {/* Center */}
+          <section className="col-span-12 md:col-span-6">
+            <div className="relative overflow-hidden rounded-3xl border border-purple-100/50 bg-white/95 shadow-xl backdrop-blur-sm h-full">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-400/5 to-purple-400/5" />
+              <div className="relative p-6 h-full flex flex-col">
+                <div className="mb-6 flex items-center justify-between">
+                  <h2 className="text-xl font-black text-gray-800">
+                    일정 관리
+                  </h2>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="rounded-xl bg-gradient-to-r from-blue-100 to-purple-100 px-5 py-2.5 text-sm font-bold text-[#8B74C9] shadow-sm transition-all duration-300 hover:shadow-md hover:scale-105 active:scale-95"
+                      onClick={() => setShowAllMinutes((p) => !p)}
+                    >
+                      {showAllMinutes ? "달력 보기" : "전체 회의록"}
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-xl bg-gradient-to-r from-[#A594E0] to-[#8B74C9] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-300 hover:shadow-md hover:scale-105 active:scale-95"
+                      onClick={() => setIsModalOpen(true)}
+                    >
+                      회의 생성
+                    </button>
+                  </div>
+                </div>
+
+                {/* 컨텐츠 */}
+                <div className="flex-1 min-h-0">
+                  {showAllMinutes ? (
+                    // 전체 회의록일 때만 스크롤 + 최대 높이 제한
+                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto">
+                      {meetings.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-20">
+                          <Calendar className="h-16 w-16 text-gray-300 mb-4" />
+                          <div className="text-gray-500 font-medium">
+                            등록된 회의록이 없습니다.
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          <TeamMeetingListAll teamId={teamId} />
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      ref={calBoxRef}
+                      className="rounded-2xl border border-purple-100/50 bg-white/50 p-4"
+                      style={{ maxHeight: "150vh" }}
+                    >
+                      <TeamCalendar
+                        meetings={meetings}
+                        onDateSelect={handleDateSelect}
+                        selectedDate={selectedDate}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Right */}
+          {!showAllMinutes ? (
+            <aside className="col-span-12 md:col-span-3 h-full flex flex-col min-h-0">
+              <div className="rounded-3xl h-full flex flex-col min-h-0">
+                {/* 헤더 */}
+                <div
+                  ref={rightHeaderRef}
+                  className="mb-4 flex items-center gap-3"
+                >
+                  <div className="rounded-2xl bg-gradient-to-r from-[#A594E0] to-[#8B74C9] p-3 shadow-lg">
+                    <Calendar className="h-6 w-6 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-xl font-black text-gray-800">
+                      {selectedDate.getFullYear()}.
+                      {pad2(selectedDate.getMonth() + 1)}.
+                      {pad2(selectedDate.getDate())}
+                    </div>
+                    <div className="text-sm font-medium text-gray-600">
+                      {selectedDate.toLocaleDateString("ko-KR", {
+                        weekday: "long",
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 고정 상한 + 독립 스크롤 */}
+                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh]">
+                  {dayMeetings.length === 0 ? (
+                    <div className="h-full rounded-2xl border border-purple-100/50 bg-white/95 p-8 text-center shadow-lg backdrop-blur-sm flex flex-col items-center justify-center">
+                      <Calendar className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                      <div className="text-gray-500 font-medium">
+                        선택한 날짜의 미팅이 없습니다.
+                      </div>
+                    </div>
+                  ) : (
+                    dayMeetings.map((m, idx) => {
+                      const _fmt = (d) =>
+                        d?.toLocaleTimeString("ko-KR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                        }) ?? "--:--";
+                      return (
+                        <TeamSelectMeeting
+                          key={`${m.id ?? "noid"}-${
+                            m.start?.getTime?.() ?? idx
+                          }`}
+                          title={m.title}
+                          time={`${_fmt(m.start)} ~ ${_fmt(m.end)}`}
+                          owner={m.owner}
+                          start={m.start}
+                          end={m.end}
+                          teamId={teamId}
+                          meetingId={m.id}
+                        />
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </aside>
+          ) : (
+            <TeamStatistics meetings={meetings} />
+          )}
+        </div>
+      </main>
+
+      {/* 회의 생성 모달 */}
+      <CreateMeetingModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onCreated={() => {
+          setIsModalOpen(false);
+          refreshMeetings();
+        }}
+      />
+
+      {/* 팀 정보 수정 모달 */}
+      {editOpen && isLeader && (
+        <TeamEditModal
+          open={editOpen && isLeader}
+          form={editForm}
+          onChange={(key, value) =>
+            setEditForm((prev) => ({ ...prev, [key]: value }))
+          }
+          onFileChange={onFile}
+          onSubmit={onSaveTeam}
+          onCancel={() => setEditOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

@@ -17,7 +17,6 @@ const Google = ({ onClose }) => {
   };
 
   useEffect(() => {
-
     const initializeGoogleSignIn = () => {
       if (!window.google) return;
 
@@ -92,11 +91,16 @@ const Google = ({ onClose }) => {
               })
             );
 
-            await axios.patch(`https://i13a503.p.ssafy.io:3001/users/${data.user.userId}`, formData, {
-              headers: { "Content-Type": "multipart/form-data",
-                Authorization: `Bearer ${data.accessToken}`,
-               },
-            });
+            await axios.patch(
+              `https://i13a503.p.ssafy.io:3001/users/${data.user.userId}`,
+              formData,
+              {
+                headers: {
+                  "Content-Type": "multipart/form-data",
+                  Authorization: `Bearer ${data.accessToken}`,
+                },
+              }
+            );
 
             alert("계정이 복구되었습니다.");
           } catch (err) {
@@ -113,7 +117,6 @@ const Google = ({ onClose }) => {
       })
       .catch((err) => console.error("로그인 통신 오류:", err));
   };
-
 
   /* ⑤ JSX */
   return (

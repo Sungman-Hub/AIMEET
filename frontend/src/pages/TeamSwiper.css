@@ -1,6 +1,0 @@
-.team-slide {
-  width: 260px; /* 카드 폭 (TeamBoxCard 크기에 맞춰 조절) */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
