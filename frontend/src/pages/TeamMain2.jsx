@@ -570,7 +570,7 @@ export default function TeamMain2() {
                     <div className="flex items-center gap-4 text-gray-700">
                       <div className="flex items-center gap-2">
                         <div
-                          className={`flex h-7 w-7 items-center justify-center rounded-lg 
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg
                           ${
                             team?.adminLocked
                               ? "bg-gradient-to-br from-purple-500 to-pink-400"
