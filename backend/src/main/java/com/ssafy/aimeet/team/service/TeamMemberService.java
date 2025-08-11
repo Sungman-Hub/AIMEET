@@ -554,7 +554,7 @@ public class TeamMemberService {
         }
 
         String token = jwtProvider.generateInviteToken(teamId);
-        String baseUrl = "https://aimeet.com/invite";
+        String baseUrl = "https://i13a503.p.ssafy.io/invite";
         String inviteLink = baseUrl + "?token=" + token;
 
         return new InviteLinkResponseDto(inviteLink);
