@@ -19,8 +19,7 @@ class WebSocketServer:
         self.room_users_map = {}  # {room_id: set(user_ids)}
         self.client_websocket_map = {}  # {client_id: websocket}
         
-        # 손들기 추적을 위한 데이터 구조
-        self.hand_raise_tracker = {}  # {client_id: {"start_time": timestamp, "duration": seconds}}
+        # 손들기 추적용 서버 로직 제거: MotionDetector 이벤트에만 의존
         
     def get_all_rooms_info(self):
         """모든 방 정보를 조회하는 메서드 (콘솔 명령어용)"""
@@ -131,9 +130,7 @@ class WebSocketServer:
             self.motion_detector.cleanup_client(client_id)
             self.clients.remove(websocket)
             
-            # 손들기 추적 정보 삭제
-            if client_id in self.hand_raise_tracker:
-                del self.hand_raise_tracker[client_id]
+            # 손들기 추적 정보 삭제 로직 제거 (서버 측 추적 미사용)
             
             # 클라이언트-웹소켓 매핑 삭제
             if client_id in self.client_websocket_map:
@@ -301,88 +298,51 @@ class WebSocketServer:
                     # 손 감지 처리
                     if detection_result.get("total_detections", 0) > 0:
                         print(f"[INFO] 총 {detection_result['total_detections']}개의 손 감지됨 (사용자: {user_id}, 방: {room_id})")
-                        
-                        # 손들기 시작 시간 기록
-                        current_time = datetime.now().timestamp()
-                        
-                        if client_id not in self.hand_raise_tracker:
-                            # 처음 손 감지
-                            self.hand_raise_tracker[client_id] = {
-                                "start_time": current_time,
-                                "duration": 0,
-                                "notified": False
-                            }
-                        else:
-                            # 손들기 지속 시간 계산
-                            start_time = self.hand_raise_tracker[client_id]["start_time"]
-                            duration = current_time - start_time
-                            self.hand_raise_tracker[client_id]["duration"] = duration
-                            
-                            # 2초 이상 손들기 유지 시 발언권 요청 처리
-                            if duration >= 2.0 and not self.hand_raise_tracker[client_id]["notified"]:
-                                self.hand_raise_tracker[client_id]["notified"] = True
-                                
-                                # 발언권 요청 메시지 생성 (닉네임 정보 포함)
-                                nickname = self.user_room_map[client_id].get("nickname", user_id)
-                                print(f"[DEBUG] 발언권 요청 시 사용자 정보: user_id={user_id}, nickname={nickname}")
-                                
-                                # 발언권 요청 토스트 메시지 생성
-                                toast_message = {
-                                    "type": "hand_raise_toast",
-                                    "user_id": user_id,
-                                    "nickname": nickname,
-                                    "room": room_id,
-                                    "message": f"{nickname}님이 발언권을 요청합니다.",
-                                    "timestamp": datetime.now().isoformat(),
-                                    "event": "hand_raised"
-                                }
-                                
-                                # 같은 방의 모든 사용자에게 토스트 메시지 전송
-                                await self.broadcast_to_room(room_id, toast_message)
-                                print(f"[INFO] 사용자 '{user_id}'의 발언권 요청 토스트가 방 '{room_id}'의 모든 사용자에게 전송되었습니다.")
-                                
-                                # 기존 발언권 요청 메시지도 전송 (기존 기능 유지)
-                                request_message = {
-                                    "type": "request_speak",
-                                    "user_id": user_id,
-                                    "name": nickname,
-                                    "room": room_id,
-                                    "room_id": room_id,
-                                    "message": "손을 2초간 들어서 발언권을 요청합니다",
-                                    "timestamp": datetime.now().isoformat(),
-                                    "event": "hand_raised"
-                                }
-                                
-                                # 같은 방의 모든 사용자에게 메시지 전송
-                                await self.broadcast_to_room(room_id, request_message)
-                                print(f"[INFO] 사용자 '{user_id}'의 발언권 요청이 방 '{room_id}'에 전송되었습니다.")
-                    else:
-                        # 손이 감지되지 않으면 추적 정보 초기화
-                        if client_id in self.hand_raise_tracker:
-                            del self.hand_raise_tracker[client_id]
                 
                 # 감지된 모션에 따른 명령 전송
                 await self.send_motion_command(websocket, detection_result)
                 
-                # 두 손 감지 시 토스트 메시지 전송
-                if detection_result.get("type") == "hand_raise_toast":
-                    nickname = detection_result.get("nickname", detection_result.get("name", "Unknown"))
-                    room_id = detection_result.get("room", room_id)
-                    
-                    # 토스트 메시지 생성
+                # 두 손 흔들기 → 퇴장: 서버 측 브로드캐스트 처리
+                if detection_result.get("type") == "leave_meeting":
+                    leave_message = {
+                        "type": "leave_meeting",
+                        "user_id": detection_result.get("user_id", user_id),
+                        "name": detection_result.get("name", user_id),
+                        "room": detection_result.get("room", room_id),
+                        "message": detection_result.get("message", "두 손을 흔들어서 회의에서 퇴장합니다"),
+                        "timestamp": detection_result.get("timestamp", datetime.now().isoformat()),
+                        "event": detection_result.get("event", "two_hands_wave")
+                    }
+                    await self.broadcast_to_room(room_id, leave_message)
+                    print(f"[INFO] 두 손 흔들기 퇴장 이벤트가 방 '{room_id}' 전체에 전송되었습니다.")
+
+                # 한 손 2초 유지 → 발언권 요청: 토스트 + 요청 브로드캐스트
+                if detection_result.get("type") == "request_speak":
+                    nickname = self.user_room_map[client_id].get("nickname", user_id)
                     toast_message = {
                         "type": "hand_raise_toast",
-                        "user_id": detection_result.get("user_id", user_id),
+                        "user_id": user_id,
                         "nickname": nickname,
                         "room": room_id,
                         "message": f"{nickname}님이 발언권을 요청합니다.",
                         "timestamp": detection_result.get("timestamp", datetime.now().isoformat()),
                         "event": detection_result.get("event", "hand_raised")
                     }
-                    
-                    # 같은 방의 모든 사용자에게 토스트 메시지 전송
                     await self.broadcast_to_room(room_id, toast_message)
-                    print(f"[INFO] 두 손 감지 발언권 요청 토스트가 방 '{room_id}'의 모든 사용자에게 전송되었습니다.")
+                    print(f"[INFO] 사용자 '{user_id}'의 발언권 요청 토스트가 방 '{room_id}'의 모든 사용자에게 전송되었습니다.")
+
+                    request_message = {
+                        "type": "request_speak",
+                        "user_id": user_id,
+                        "name": nickname,
+                        "room": room_id,
+                        "room_id": room_id,
+                        "message": detection_result.get("message", "발언권을 요청합니다"),
+                        "timestamp": detection_result.get("timestamp", datetime.now().isoformat()),
+                        "event": detection_result.get("event", "hand_raised")
+                    }
+                    await self.broadcast_to_room(room_id, request_message)
+                    print(f"[INFO] 사용자 '{user_id}'의 발언권 요청이 방 '{room_id}'에 전송되었습니다.")
                 
         except Exception as e:
             print(f"[ERROR] 프레임 처리 오류: {e}")

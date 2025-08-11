@@ -171,23 +171,18 @@ class MotionDetector:
             return None
 
     def _handle_two_hands_motion(self, state, room_name, client_name):
-        """두 손 모션 처리"""
-        state.consecutive_frames += 1
-        
-        if (state.consecutive_frames >= self.wave_threshold and
-            not state.wave_detected):
+        """두 손 모션 처리: 두 손 흔들기 → 회의실 나가기"""
+        # 두 손이 감지되면 즉시 1회만 퇴장 이벤트 발생
+        if not state.wave_detected:
             state.wave_detected = True
-            print(f"[ACTION] 두 손 흔들기 동작 감지! (사용자: {client_name}, 방: {room_name})")
-            
-            # 두 손을 들면 발언권 요청 (기존 퇴장 기능 대신)
+            print(f"[ACTION] 두 손 감지 → 퇴장! (사용자: {client_name}, 방: {room_name})")
+
             return {
-                "type": "hand_raise_toast",
-                "event": "two_hands_raised",
-                "message": f"{client_name}님이 발언권을 요청합니다.",
+                "type": "leave_meeting",
+                "event": "two_hands_detected",
+                "message": "두 손이 감지되어 회의에서 퇴장합니다",
                 "room": room_name,
                 "name": client_name,
-                "user_id": client_name,
-                "nickname": client_name,
                 "timestamp": datetime.now().isoformat()
             }
         return None
