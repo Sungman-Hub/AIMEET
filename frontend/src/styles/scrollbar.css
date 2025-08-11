@@ -1,0 +1,25 @@
+/* 🎨 커스텀 스크롤바 */
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #A594E0, #8B74C9);
+  border-radius: 9999px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #B5A8E8, #9A87D2);
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: rgba(240, 240, 240, 0.7);
+  border-radius: 9999px;
+}
+
+@media (max-width: 768px) {
+  .custom-scroll::-webkit-scrollbar {
+    display: none;
+  }
+}

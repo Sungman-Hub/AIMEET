@@ -17,13 +17,14 @@ import TeamMeetingListAll from "@/components/TeamMeetingListAll";
 import MemberRow from "@/components/TeamMemberRow";
 import TeamStatistics from "@/components/TeamStatistics";
 import { Button } from "@/components/Button";
+import InviteLinkButton from "@/components/InviteLinkButton";
 import { ensureMyTeams } from "../utils/myTeamsStore";
 import { upsertById } from "../utils/upsertById";
+import "@/styles/scrollbar.css";
 
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
 const pad2 = (n) => String(n).padStart(2, "0");
-const fmtHM = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const isSameDay = (a, b) =>
   a &&
   b &&
@@ -102,7 +103,6 @@ export default function TeamMain2() {
   const [calBoxHeight, setCalBoxHeight] = useState(0);
   // 미팅 카드 헤더 높이
   const rightHeaderRef = useRef(null);
-  const [rightHeaderH, setRightHeaderH] = useState(0);
 
   const myUserId = Number(localStorage.getItem("userId") || 0);
   const isLeader = useMemo(
@@ -121,6 +121,7 @@ export default function TeamMain2() {
       title: m.title,
       start,
       end,
+      ownerId: m.creator_id,
       owner: m.creator_name,
       status: m.status ?? null,
     };
@@ -529,7 +530,7 @@ export default function TeamMain2() {
                   <img
                     src={team?.profileImage}
                     alt="group"
-                    className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="h-48 w-full object-cover transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
                 </div>
@@ -596,6 +597,11 @@ export default function TeamMain2() {
                           </span>
                         </span>
                       </div>
+                      {isLeader && (
+                        <div>
+                          <InviteLinkButton teamId={teamId} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -608,7 +614,9 @@ export default function TeamMain2() {
                 {showRequests && isLeader ? (
                   <span className="flex items-center gap-2">
                     요청 목록
-                    <div className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
+                    {(requests?.length ?? 0) > 0 && (
+                      <span className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
+                    )}
                   </span>
                 ) : (
                   "멤버 목록"
@@ -618,8 +626,8 @@ export default function TeamMain2() {
             </div>
 
             {/* 목록 */}
-            <div className="mt-4 hidden md:block">
-              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh]">
+            <div className="mt-4">
+              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh] pb-6 custom-scroll">
                 {showRequests && isLeader
                   ? (requests ?? []).map((r) => (
                       <MemberRow
@@ -641,6 +649,7 @@ export default function TeamMain2() {
                         avatar={m.profileImage}
                         mode={isLeader && !m.isLeader ? "kick" : undefined}
                         teamMemberId={m.teamMemberId}
+                        email={m.email}
                         joinedAt={m.joinedAt}
                         onKick={
                           isLeader && !m.isLeader ? handleKick : undefined
@@ -701,7 +710,7 @@ export default function TeamMain2() {
                 <div className="flex-1 min-h-0">
                   {showAllMinutes ? (
                     // 전체 회의록일 때만 스크롤 + 최대 높이 제한
-                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto">
+                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto custom-scroll">
                       {meetings.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20">
                           <Calendar className="h-16 w-16 text-gray-300 mb-4" />
@@ -760,7 +769,7 @@ export default function TeamMain2() {
                 </div>
 
                 {/* 고정 상한 + 독립 스크롤 */}
-                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh]">
+                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh] pb-2 custom-scroll">
                   {dayMeetings.length === 0 ? (
                     <div className="h-full rounded-2xl border border-purple-100/50 bg-white/95 p-8 text-center shadow-lg backdrop-blur-sm flex flex-col items-center justify-center">
                       <Calendar className="h-12 w-12 text-gray-300 mx-auto mb-3" />
@@ -783,6 +792,7 @@ export default function TeamMain2() {
                           }`}
                           title={m.title}
                           time={`${_fmt(m.start)} ~ ${_fmt(m.end)}`}
+                          ownerId={m.ownerId}
                           owner={m.owner}
                           start={m.start}
                           end={m.end}

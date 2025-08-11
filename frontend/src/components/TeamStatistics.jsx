@@ -107,7 +107,7 @@ function MiniBar({ data, height = 100, radius = 12 }) {
 function StatCard({ children, gradient, className = "" }) {
   return (
     <div
-      className={`rounded-3xl ${gradient} p-8 shadow-lg hover:shadow-xl transition-all duration-300 ${className}`}
+      className={`rounded-3xl ${gradient} p-8 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 ${className}`}
     >
       {children}
     </div>
@@ -157,45 +157,6 @@ export default function TeamStatistics({ meetings = [] }) {
       ).length,
     [meetings, THIS_Y, THIS_M]
   );
-
-  // 지난 달 회의 수
-  const prevMonthCount = React.useMemo(() => {
-    const prev = new Date(THIS_Y, THIS_M - 1, 1);
-    const PY = prev.getFullYear();
-    const PM = prev.getMonth();
-    return meetings.filter(
-      (m) =>
-        m?.start instanceof Date &&
-        m.start.getFullYear() === PY &&
-        m.start.getMonth() === PM
-    ).length;
-  }, [meetings, THIS_Y, THIS_M]);
-
-  // 변화(전월<3면 ±N회, 아니면 %; %는 300% 상한)
-  const changeInfo = React.useMemo(() => {
-    const diff = monthlyCount - prevMonthCount;
-    if (prevMonthCount < 3) {
-      const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
-      const label = diff === 0 ? "변동 없음" : `${sign}${Math.abs(diff)}회`;
-      const tone =
-        diff > 0
-          ? "text-emerald-600"
-          : diff < 0
-          ? "text-rose-500"
-          : "text-slate-500";
-      return { type: "delta", label, tone };
-    }
-    const raw = (diff / prevMonthCount) * 100;
-    const pct = Math.max(-300, Math.min(300, Math.round(raw)));
-    const label = `${pct > 0 ? "+" : ""}${pct}%`;
-    const tone =
-      pct > 0
-        ? "text-emerald-600"
-        : pct < 0
-        ? "text-rose-500"
-        : "text-slate-500";
-    return { type: "percent", label, tone };
-  }, [monthlyCount, prevMonthCount]);
 
   // 다음 모임
   const nextMeeting = React.useMemo(() => {
@@ -247,12 +208,14 @@ export default function TeamStatistics({ meetings = [] }) {
   }, [last6Months]);
 
   return (
-    <aside className="col-span-12 md:col-span-3 max-h-[120vh] min-h-[120vh] flex flex-col">
-      <div className="flex flex-col gap-6 h-full">
-        {/* 헤더 */}
-        <div className="text-center py-4">
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">팀 통계</h2>
-          <p className="text-slate-500 text-sm">Team Analytics</p>
+      <aside className="col-span-12 md:col-span-3">
+        <div className="sticky top-2">
+          <div className="flex flex-col gap-8 max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain pr-1 pb-8 min-h-0">
+          {/* 헤더 */}
+          <div className="text-center py-4">
+            <h2 className="text-2xl font-bold text-slate-800 mb-2">팀 통계</h2>
+            <p className="text-slate-500 text-sm">Team Analytics</p>
+          </div>
         </div>
 
         {/* 이번 달 회의 - 메인 카드 */}
@@ -260,7 +223,7 @@ export default function TeamStatistics({ meetings = [] }) {
           gradient="bg-gradient-to-br from-purple-50 via-white to-purple-100"
           className="flex-1 border border-purple-100"
         >
-          <div className="flex items-center gap-3 mb-4">
+          <div className="flex items-center gap-3 mb-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center text-white text-xl">
               📊
             </div>
@@ -276,9 +239,6 @@ export default function TeamStatistics({ meetings = [] }) {
             </p>
             <div className="mb-2">
               <p className="text-slate-600 font-semibold">회</p>
-              <p className={`text-sm font-semibold ${changeInfo.tone}`}>
-                {changeInfo.label}
-              </p>
             </div>
           </div>
 
@@ -290,7 +250,7 @@ export default function TeamStatistics({ meetings = [] }) {
           gradient="bg-gradient-to-br from-emerald-50 via-white to-teal-50"
           className="flex-1 border border-emerald-100"
         >
-          <div className="flex items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-xl">
               📅
             </div>
