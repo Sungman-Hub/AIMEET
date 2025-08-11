@@ -38,7 +38,7 @@ const TeamInfoModal = ({ open, onClose, team }) => {
 
   const isJoined = myState === "ACCEPTED";
   const isPending = myState === "PENDING";
-  const disabled = isPending;
+  const disabled = isPending || team.locked;
 
   const navigate = useNavigate();
 
