@@ -11,6 +11,8 @@ import TeamMeetingListAll from "@/components/TeamMeetingListAll";
 import MemberRow from "@/components/TeamMemberRow";
 import TeamStatistics from "@/components/TeamStatistics";
 import { Button } from "@/components/Button";
+import { ensureMyTeams } from "../utils/myTeamsStore";
+
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -451,6 +453,7 @@ export default function TeamMain2() {
           url: `teams/${teamId}`,
         })
           .then(() => {
+            ensureMyTeams();
             navigate("/teams");
           })
           .catch((err) => {
@@ -474,6 +477,7 @@ export default function TeamMain2() {
           url: `/teams/${teamId}/team-members`,
         })
           .then(() => {
+            ensureMyTeams();
             navigate("/teams");
           })
           .catch((err) => console.log("에러 발생", err));
