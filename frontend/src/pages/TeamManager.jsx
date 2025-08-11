@@ -6,6 +6,8 @@ import TextField from "@/components/TextField";
 import TextArea from "@/components/TextArea";
 import Select from "@/components/Select";
 import MemberCard from "@/components/MemberCard";
+// LeaveTeam Button import
+import LeaveTeam from "@/pages/Test2";
 
 const TeamManager = function () {
   const navigate = useNavigate();
@@ -194,6 +196,7 @@ const TeamManager = function () {
 
   return (
     <div className="flex gap-8 mt-10 justify-center">
+      <LeaveTeam teamMembers={teamMember} />
       {/* 왼쪽: 팀 정보 카드 */}
       <div className="relative w-[500px] min-h-[650px] border-2 border-teamColor rounded-3xl bg-white px-8 py-6">
         <div className="flex flex-col gap-6">

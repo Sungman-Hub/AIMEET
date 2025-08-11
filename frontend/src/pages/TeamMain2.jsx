@@ -10,7 +10,7 @@ import TeamEditModal from "@/components/TeamEditModal";
 import TeamMeetingListAll from "@/components/TeamMeetingListAll";
 import MemberRow from "@/components/TeamMemberRow";
 import TeamStatistics from "@/components/TeamStatistics";
-
+import { Button } from "@/components/Button";
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -441,6 +441,46 @@ export default function TeamMain2() {
     }
   };
 
+  // 팀 삭제
+  const deleteTeam = function () {
+    if (isLeader) {
+      const result = confirm("정말 삭제하시겠습니까?");
+      if (result) {
+        axios({
+          method: "DELETE",
+          url: `teams/${teamId}`,
+        })
+          .then(() => {
+            navigate("/teams");
+          })
+          .catch((err) => {
+            console.log("에러발생", err);
+          });
+      }
+    } else {
+      alert("관리자만이 팀을 삭제 할 수 있습니다.");
+    }
+  };
+
+  // 팀 탈퇴
+  const leaveTeam = function () {
+    const result = confirm("정말 삭제하시겠습니까?");
+    if (result) {
+      if (isLeader) {
+        alert("관리자는 팀을 탈퇴 할 수 없습니다.");
+      } else {
+        axios({
+          method: "DELETE",
+          url: `/teams/${teamId}/team-members`,
+        })
+          .then(() => {
+            navigate("/teams");
+          })
+          .catch((err) => console.log("에러 발생", err));
+      }
+    }
+  };
+
   if (loading) return <div className="p-10 text-center">로딩 중…</div>;
 
   return (
@@ -595,6 +635,25 @@ export default function TeamMain2() {
                       />
                     ))}
               </div>
+              {!showRequests && isLeader ? (
+                <Button
+                  size="sm"
+                  variant="lavender"
+                  onClick={deleteTeam}
+                  className="mt-4 mr-auto"
+                >
+                  팀 삭제
+                </Button>
+              ) : !showRequests && !isLeader ? (
+                <Button
+                  size="sm"
+                  variant="lavender"
+                  onClick={leaveTeam}
+                  className="mt-4 mr-auto"
+                >
+                  팀 탈퇴
+                </Button>
+              ) : null}
             </div>
           </aside>
 
@@ -733,6 +792,7 @@ export default function TeamMain2() {
       <CreateMeetingModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        meetings={meetings}
         onCreated={() => {
           setIsModalOpen(false);
           refreshMeetings();
