@@ -5,6 +5,7 @@ import Select from "@/components/Select";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
 import { Button } from "@/components/Button";
+import CooldownButton from "./CooldownButton";
 
 // ✅ meetings: TeamSchedulePage에서 내려받은 전체 회의 목록 (start/end가 ms 단위)
 const MeetingCreateForm = ({ formData, onChange, onSubmit, meetings = [] }) => {
@@ -207,12 +208,12 @@ const MeetingCreateForm = ({ formData, onChange, onSubmit, meetings = [] }) => {
       )}
 
       <div className="flex justify-end">
-        <Button
+        <CooldownButton
           variant={isFormValid ? "lavender" : "gray"}
           onClick={handleClick}
         >
           회의 생성
-        </Button>
+        </CooldownButton>
       </div>
     </div>
   );
