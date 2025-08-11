@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from "react";
 import axios from "@/apis/axiosInstance";
 import Header from "@/components/Header";
-// import MeetingCalendar from "@/components/Calender";
+import MeetingCalendar from "@/components/Calender";
 import { Button } from "@/components/Button";
 import MeetingList from "@/components/MeetingList";
 import { useParams, useNavigate } from "react-router-dom";
-//
-import MeetingCalendar from "./SSMCalendar";
 
 const tabs = [
   { key: "schedule", label: "일정" },
