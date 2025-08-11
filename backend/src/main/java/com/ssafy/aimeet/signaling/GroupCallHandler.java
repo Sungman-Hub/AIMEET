@@ -37,7 +37,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
     private final AttendanceLogRepository attendanceLogRepository;
-    
+
     @Autowired
     private UserRegistry registry;
 
@@ -74,6 +74,9 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 break;
             case "stopRecording":
                 handleStopRecording(session, jsonMessage);
+                break;
+            case "sttControl":   // ⬅️ 추가
+                handleSttControl(session, jsonMessage, user);
                 break;
             default:
                 log.warn("Unknown message ID: {}", id); // 정의되지 않은 메시지가 들어오면 경고를 출력
@@ -129,9 +132,9 @@ public class GroupCallHandler extends TextWebSocketHandler {
         JsonObject candidate = jsonMessage.get("candidate").getAsJsonObject();
 
         if (user != null) {
-          IceCandidate cand = new IceCandidate(candidate.get("candidate").getAsString(),
-              candidate.get("sdpMid").getAsString(), candidate.get("sdpMLineIndex").getAsInt());
-          user.addCandidate(cand, session.getAttributes().get("userId").toString());
+            IceCandidate cand = new IceCandidate(candidate.get("candidate").getAsString(),
+                    candidate.get("sdpMid").getAsString(), candidate.get("sdpMLineIndex").getAsInt());
+            user.addCandidate(cand, session.getAttributes().get("userId").toString());
         }
     }
 
@@ -187,7 +190,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
             log.error("receiveVideoFrom 처리 중 예외 발생", e);
         }
     }
-    
+
     private void handleLeaveRoom(WebSocketSession session, UserSession user) {
         try {
             // 세션 기반으로 사용자, 방 찾기
@@ -199,7 +202,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
 
                 // 출석 로그 left_at 업데이트
                 Long userId = (Long) session.getAttributes().get("userId");
-            
+
                 Long meetingId = Long.parseLong(room.getName()); // roomName = meetingId
 
                 Optional<User> userOpt = userRepository.findById(userId);
@@ -319,5 +322,54 @@ public class GroupCallHandler extends TextWebSocketHandler {
             log.error("녹음 종료 처리 중 예외 발생", e);
         }
     }
+
+    private void handleSttControl(WebSocketSession session, JsonObject message, UserSession user) {
+        try {
+            if (user == null) {
+                log.warn("sttControl 실패 - UserSession 없음");
+                return;
+            }
+
+            String action = message.has("action") ? message.get("action").getAsString() : "";
+            if (!"start".equals(action) && !"stop".equals(action)) {
+                log.warn("sttControl 실패 - 잘못된 action: {}", action);
+                return;
+            }
+
+            String roomId = user.getRoomName();
+            Room room = roomManager.getRoom(roomId);
+            if (room == null) {
+                log.warn("sttControl 실패 - 존재하지 않는 방: {}", roomId);
+                return;
+            }
+
+            // 호스트 검증
+            Long requesterId = (Long) session.getAttributes().get("userId");
+            Long meetingId = Long.parseLong(roomId);
+            Meeting meeting = meetingRepository.findById(meetingId)
+                    .orElseThrow(() -> new IllegalArgumentException("회의 없음"));
+
+            if (!meeting.getCreator().getUserId().equals(requesterId)) {
+                log.warn("sttControl 권한 없음 - 요청자: {}, 호스트: {}", requesterId, meeting.getCreator().getUserId());
+                return;
+            }
+
+            // 모두에게 브로드캐스트
+            JsonObject notify = new JsonObject();
+            notify.addProperty("id", "sttControl");
+            notify.addProperty("action", action);              // "start" | "stop"
+            notify.addProperty("name", String.valueOf(requesterId)); // 보낸 사람(호스트) 식별자
+
+            for (UserSession participant : room.getParticipants()) {
+                participant.getSession().sendMessage(new TextMessage(notify.toString()));
+            }
+
+            log.info("sttControl '{}' 전파 완료 - room: {}, from: {}", action, roomId, requesterId);
+
+        } catch (Exception e) {
+            log.error("sttControl 처리 중 예외 발생", e);
+        }
+    }
+
 
 }
