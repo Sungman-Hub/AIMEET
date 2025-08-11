@@ -43,6 +43,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
     private final ConcurrentMap<String, ScheduledFuture<?>> delayedClosers = new ConcurrentHashMap<>();
     private static final long CLOSE_GRACE_MS = 10_000L; // 10초 (원하면 설정값으로 빼세요)
+
     public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry) {
         this.roomManager = roomManager;
         this.jwtProvider = jwtProvider;
@@ -119,7 +120,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
                 session.sendMessage(new TextMessage(error.toString()));
                 return;
-            }else if (!roomExists && meeting.getCreator().getUserId().equals(userId)) {
+            } else if (!roomExists && meeting.getCreator().getUserId().equals(userId)) {
                 meeting.openNow();
                 meetingRepository.save(meeting);
             }
@@ -133,9 +134,9 @@ public class GroupCallHandler extends TextWebSocketHandler {
             log.warn("유저 " + user.getNickname() + " " + roomId + "에 접속");
             Room room = roomManager.getRoom(roomId);
             final UserSession userSession = room.join(userId.toString(), session);
-            
+
             registry.register(userSession);
-            
+
             // 전부 완료 이후 DB에 저장
             attendanceLogRepository.save(
                     AttendanceLog.builder()
@@ -215,7 +216,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
 
     private void handleLeaveRoom(WebSocketSession session, UserSession user) {
         try {
-        	log.info("user 정상종료, handleLeaveRoom에서는 아무것도 안 함\nuserId: " + user.getName() + ", roomName: " + user.getRoomName());
+            log.info("user 정상종료, handleLeaveRoom에서는 아무것도 안 함\nuserId: " + user.getName() + ", roomName: " + user.getRoomName());
         } catch (Exception e) {
             log.error("leaveRoom 처리 중 예외 발생", e);
         }
@@ -239,11 +240,11 @@ public class GroupCallHandler extends TextWebSocketHandler {
             Room room = roomManager.getRoom(user.getRoomName());
 
             if (room != null) {
+                // 기존 개별 사용자 leftAt 업데이트(⚠️ 기존 로직 유지)
+                Long userId = (Long) session.getAttributes().get("userId");
+                Long meetingId = Long.parseLong(room.getName());
+                Meeting meeting = meetingRepository.findById(meetingId).orElse(null);
                 try {
-                    // 기존 개별 사용자 leftAt 업데이트(⚠️ 기존 로직 유지)
-                    Long userId = (Long) session.getAttributes().get("userId");
-                    Long meetingId = Long.parseLong(room.getName());
-
                     userRepository.findById(userId).ifPresent(u ->
                             meetingRepository.findById(meetingId).ifPresent(m ->
                                     attendanceLogRepository.findFirstByMeetingAndUserOrderByJoinedAtDesc(m, u)
@@ -264,8 +265,6 @@ public class GroupCallHandler extends TextWebSocketHandler {
 
                 // ── ✅ 호스트가 나간 경우: 지연 종료 예약
                 try {
-                    Long meetingId = Long.parseLong(room.getName());
-                    Meeting meeting = meetingRepository.findById(meetingId).orElse(null);
                     if (meeting != null) {
                         Long hostId = meeting.getCreator().getUserId();
                         if (String.valueOf(hostId).equals(name)) {
@@ -283,6 +282,10 @@ public class GroupCallHandler extends TextWebSocketHandler {
                     log.info("{} 방이 비어서 삭제되었습니다.", room.getName());
                     // 지연 종료 스케줄이 있었다면 취소
                     cancelDelayedClose(room.getName());
+                    if (meeting != null) {
+                        meeting.closeNow();
+                        meetingRepository.save(meeting);
+                    }
                     roomManager.removeRoom(room);
                 }
             } else {
@@ -469,7 +472,8 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 JsonObject notify = new JsonObject();
                 notify.addProperty("id", "roomClosed");
                 ws.sendMessage(new TextMessage(notify.toString()));
-            } catch (Exception ignore) {}
+            } catch (Exception ignore) {
+            }
         }
 
         // 방 리소스 정리
