@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.Optional;
 
 import org.kurento.client.IceCandidate;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -14,6 +13,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.ssafy.aimeet.attendance.domain.AttendanceLog;
 import com.ssafy.aimeet.attendance.repository.AttendanceLogRepository;
 import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.meeting.domain.Meeting;
@@ -37,16 +37,15 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
     private final AttendanceLogRepository attendanceLogRepository;
-    
-    @Autowired
-    private UserRegistry registry;
+    private final UserRegistry registry;
 
-    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository) {
+    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry) {
         this.roomManager = roomManager;
         this.jwtProvider = jwtProvider;
         this.userRepository = userRepository;
         this.meetingRepository = meetingRepository;
         this.attendanceLogRepository = attendanceLogRepository;
+        this.registry = registry;
     }
 
     @Override
@@ -114,11 +113,24 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 session.sendMessage(new TextMessage(error.toString()));
                 return;
             }
+            
+            
 
             // 방 객체 가져오기 (없으면 생성됨)
+            log.warn("유저 " + user.getNickname() + " " + roomId + "에 접속");
             Room room = roomManager.getRoom(roomId);
             final UserSession userSession = room.join(userId.toString(), session);
+            
             registry.register(userSession);
+            
+            // 전부 완료 이후 DB에 저장
+            attendanceLogRepository.save(
+                    AttendanceLog.builder()
+                            .meeting(meeting)
+                            .user(user)
+                            .joinedAt(Instant.now())
+                            .build()
+            );
 
         } catch (Exception e) {
             log.error("joinRoom 처리 중 예외 발생", e);
@@ -190,38 +202,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
     
     private void handleLeaveRoom(WebSocketSession session, UserSession user) {
         try {
-            // 세션 기반으로 사용자, 방 찾기
-            final Room room = roomManager.getRoom(user.getRoomName());
-
-            if (user != null && room != null) {
-                room.leave(user);
-                log.info("{} 님이 {} 방에서 퇴장했습니다.", user.getName(), room.getName());
-
-                // 출석 로그 left_at 업데이트
-                Long userId = (Long) session.getAttributes().get("userId");
-            
-                Long meetingId = Long.parseLong(room.getName()); // roomName = meetingId
-
-                Optional<User> userOpt = userRepository.findById(userId);
-                Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
-
-                if (userOpt.isPresent() && meetingOpt.isPresent()) {
-                    attendanceLogRepository.findByMeetingAndUser(meetingOpt.get(), userOpt.get())
-                            .ifPresent(attendanceLog -> {
-                                attendanceLog.setLeftAt(Instant.now());
-                                attendanceLogRepository.save(attendanceLog);
-                                log.debug("출석 로그 leftAt 업데이트 완료 (userId: {}, meetingId: {})", userId, meetingId);
-                            });
-                }
-
-                // 방 비었으면 리소스 해제
-                if (room.getParticipants().isEmpty()) {
-                    log.info("{} 방이 비어서 삭제되었습니다.", room.getName());
-                    roomManager.removeRoom(room);
-                }
-            } else {
-                log.warn("퇴장 실패 - 세션 기반 사용자 또는 방 찾기 실패");
-            }
+        	log.info("user 정상종료, handleLeaveRoom에서는 아무것도 안 함\nuserId: " + user.getName() + ", roomName: " + user.getRoomName());
 
         } catch (Exception e) {
             log.error("leaveRoom 처리 중 예외 발생", e);
@@ -237,8 +218,43 @@ public class GroupCallHandler extends TextWebSocketHandler {
     // Spring이 자동으로 afterConnectionClosed() 실행
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
-        UserSession user = registry.removeBySession(session);
-        roomManager.getRoom(user.getRoomName()).leave(user);
+    	String name = session.getAttributes().get("userId").toString();
+    	log.info("name: " + name + " left the session");
+    	UserSession user = registry.getByName(name);
+        //UserSession user = registry.removeBySession(session);
+        if(user != null) {
+        	user = registry.removeByUserSession(user);
+        	Room room = roomManager.getRoom(user.getRoomName());
+        	if (user != null && room != null) {
+                //room.leave(user);
+                log.info("{} 님이 {} 방에서 퇴장했습니다.", user.getName(), room.getName());
+
+                // 출석 로그 left_at 업데이트
+                Long userId = (Long) session.getAttributes().get("userId");
+            
+                Long meetingId = Long.parseLong(room.getName()); // roomName = meetingId
+
+                Optional<User> userOpt = userRepository.findById(userId);
+                Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
+
+                if (userOpt.isPresent() && meetingOpt.isPresent()) {
+                    attendanceLogRepository.findFirstByMeetingAndUserOrderByJoinedAtDesc(meetingOpt.get(), userOpt.get())
+                            .ifPresent(attendanceLog -> {
+                                attendanceLog.setLeftAt(Instant.now());
+                                attendanceLogRepository.save(attendanceLog);
+                                log.debug("출석 로그 leftAt 업데이트 완료 (userId: {}, meetingId: {})", userId, meetingId);
+                            });
+                }
+            } else {
+                log.warn("퇴장 실패 - 세션 기반 사용자 또는 방 찾기 실패");
+            }
+        	room.leave(user);
+    		user.close();
+    		if (room.getParticipants().isEmpty()) {
+                log.info("{} 방이 비어서 삭제되었습니다.", room.getName());
+                roomManager.removeRoom(room);
+            }
+        }
     }
 
     private void handleStartRecording(WebSocketSession session, JsonObject message) {
