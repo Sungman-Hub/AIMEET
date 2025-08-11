@@ -223,7 +223,6 @@ import editIcon from "../assets/icon/edit_icon.png";
 
 import FreeModeSwiperCarousel from "./FreeModeSwiperCarousel";
 
-import { useAuth } from "@/contexts/AuthContext";
 const MyPage = function () {
   // ─────────────────────────────────────────────────────────────
   // 기본 상태
