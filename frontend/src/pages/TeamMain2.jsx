@@ -12,6 +12,8 @@ import MemberRow from "@/components/TeamMemberRow";
 import TeamStatistics from "@/components/TeamStatistics";
 import { Button } from "@/components/Button";
 import InviteLinkButton from "@/components/InviteLinkButton";
+import { ensureMyTeams } from "../utils/myTeamsStore";
+import "@/styles/scrollbar.css";
 
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
@@ -452,6 +454,7 @@ export default function TeamMain2() {
           url: `teams/${teamId}`,
         })
           .then(() => {
+            ensureMyTeams();
             navigate("/teams");
           })
           .catch((err) => {
@@ -475,6 +478,7 @@ export default function TeamMain2() {
           url: `/teams/${teamId}/team-members`,
         })
           .then(() => {
+            ensureMyTeams();
             navigate("/teams");
           })
           .catch((err) => console.log("에러 발생", err));
@@ -614,7 +618,7 @@ export default function TeamMain2() {
 
             {/* 목록 */}
             <div className="mt-4">
-              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh] pb-6">
+              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh] pb-6 custom-scroll">
                 {showRequests && isLeader
                   ? (requests ?? []).map((r) => (
                       <MemberRow
@@ -636,6 +640,7 @@ export default function TeamMain2() {
                         avatar={m.profileImage}
                         mode={isLeader && !m.isLeader ? "kick" : undefined}
                         teamMemberId={m.teamMemberId}
+                        email={m.email}
                         joinedAt={m.joinedAt}
                         onKick={
                           isLeader && !m.isLeader ? handleKick : undefined
@@ -696,7 +701,7 @@ export default function TeamMain2() {
                 <div className="flex-1 min-h-0">
                   {showAllMinutes ? (
                     // 전체 회의록일 때만 스크롤 + 최대 높이 제한
-                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto">
+                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto custom-scroll">
                       {meetings.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20">
                           <Calendar className="h-16 w-16 text-gray-300 mb-4" />
@@ -755,7 +760,7 @@ export default function TeamMain2() {
                 </div>
 
                 {/* 고정 상한 + 독립 스크롤 */}
-                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh] pb-2">
+                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh] pb-2 custom-scroll">
                   {dayMeetings.length === 0 ? (
                     <div className="h-full rounded-2xl border border-purple-100/50 bg-white/95 p-8 text-center shadow-lg backdrop-blur-sm flex flex-col items-center justify-center">
                       <Calendar className="h-12 w-12 text-gray-300 mx-auto mb-3" />

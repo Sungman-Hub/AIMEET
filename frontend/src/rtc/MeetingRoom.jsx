@@ -41,6 +41,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   const [recOn, setRecOn] = useState(false); // UI 상태용
   const isCreator = String(myName) === String(creatorId);
   const [notice, setNotice] = useState(null);
+  const [recBusy, setRecBusy] = useState(false);
 
   const navigate = useNavigate();
 
@@ -165,15 +166,31 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   }, [recOn]);
 
   // 녹음 토글
-  const toggleRecording = () => {
+  const toggleRecording = async () => {
     if (!isCreator) return;
     if (!SpeechRecognition) {
       alert("이 브라우저에서는 STT를 사용할 수 없습니다.");
       return;
     }
-    // 방장은 로컬만 켜는 게 아니라 전체에게 'start/stop'을 브로드캐스트
-    if (recOn) broadcastStt("stop");
-    else broadcastStt("start");
+    if (recBusy) return;
+    setRecBusy(true);
+    try {
+      if (recOn) {
+        // 1) 모두에게 중지 브로드캐스트
+        broadcastStt("stop");
+        // 2) 서버 상태 패치
+        await api.patch(`/meetings/${roomName}`, { isRecording: false });
+      } else {
+        broadcastStt("start");
+        await api.patch(`/meetings/${roomName}`, { isRecording: true });
+      }
+    } catch (e) {
+      console.warn("isRecording PATCH 실패:", e?.message);
+      // 필요 시 여기에 사용자 알림 추가
+    } finally {
+      // 서버 브로드캐스트 수신 → sttSignal에서 recOn이 바뀝니다.
+      setTimeout(() => setRecBusy(false), 200);
+    }
   };
 
   useEffect(() => {
@@ -231,8 +248,10 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
           <button
             type="button"
             onClick={toggleRecording}
+            disabled={recBusy}
             className={`px-3 py-1.5 rounded-lg text-white text-sm font-semibold transition
-              ${recOn ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
+               ${recOn ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
+            style={recBusy ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
             title={recOn ? "녹음 중지" : "녹음 시작하기"}
           >
             {recOn ? "녹음 중지" : "녹음 시작하기"}
@@ -306,7 +325,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
         onClose={() => setMicModalOpen(false)}
         onConfirm={confirmMicChoice}
         defa
-
         ultId={preferredMicId}
       />
     </div>

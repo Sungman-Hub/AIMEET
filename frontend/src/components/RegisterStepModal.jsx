@@ -181,6 +181,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
                 <TextField
                   placeholder="닉네임을 입력하세요"
                   value={form.nickname}
+                  maxLength={10}
                   onChange={handleNicknameChange}
                   className="w-full"
                 />

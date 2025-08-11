@@ -7,6 +7,7 @@ export default function MemberRow({
   name,
   avatar,
   mode, // "kick" | "request"
+  email,
   teamMemberId,
   joinedAt,
   onKick,
@@ -28,15 +29,6 @@ export default function MemberRow({
       document.body.style.overflow = prev;
     };
   }, [openConfirm]);
-
-    const joinedLabel = (() => {
-    if (mode !== "kick" || !joinedAt) return "";
-    const d = new Date(joinedAt);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `가입일 : ${y}/${m}/${day}`;
-  })();
   
     const handleConfirm = () => {
     onKick?.(teamMemberId);
@@ -85,9 +77,9 @@ export default function MemberRow({
         </div>
 
         <div className="mt-0.5 flex items-center gap-2">
-          {joinedLabel && (
+          {email && (
             <span className="hidden md:inline-block text-[11px] text-gray-400">
-              {joinedLabel}
+              {email}
             </span>
           )}
         </div>

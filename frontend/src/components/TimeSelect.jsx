@@ -59,7 +59,7 @@ const TimeSelect = ({
         onChange={onChange}
         showTimeSelect
         showTimeSelectOnly
-        timeIntervals={30}
+        timeIntervals={10}
         timeCaption="시간"
         minTime={minTime}
         maxTime={endOfDay}
