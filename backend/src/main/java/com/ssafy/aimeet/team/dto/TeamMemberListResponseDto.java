@@ -19,6 +19,7 @@ public class TeamMemberListResponseDto {
     private Long userId;
     private Long teamMemberId;
     private String nickname;
+    private String email;
     private LocalDate birth;
     private Gender gender;
     private String profileImage;
@@ -29,6 +30,7 @@ public class TeamMemberListResponseDto {
                 .userId(teamMember.getUser().getUserId())
                 .teamMemberId(teamMember.getTeamMemberId())
                 .nickname(teamMember.getUser().getNickname())
+                .email(teamMember.getUser().getEmail())
                 .birth(teamMember.getUser().getBirth())
                 .gender(teamMember.getUser().getGender())
                 .profileImage(teamMember.getUser().getProfileImage())
