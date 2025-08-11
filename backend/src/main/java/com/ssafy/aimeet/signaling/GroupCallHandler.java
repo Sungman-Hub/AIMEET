@@ -3,6 +3,7 @@ package com.ssafy.aimeet.signaling;
 import java.net.URI;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.*;
 
 import org.kurento.client.IceCandidate;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,10 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private final MeetingRepository meetingRepository;
     private final AttendanceLogRepository attendanceLogRepository;
     private final UserRegistry registry;
+    // ── 방 별 '지연 종료' 스케줄을 관리
+    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+    private final ConcurrentMap<String, ScheduledFuture<?>> delayedClosers = new ConcurrentHashMap<>();
+    private static final long CLOSE_GRACE_MS = 10_000L; // 10초 (원하면 설정값으로 빼세요)
     public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry) {
         this.roomManager = roomManager;
         this.jwtProvider = jwtProvider;
@@ -114,9 +119,15 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 error.addProperty("message", "이 회의방을 생성할 권한이 없습니다.");
                 session.sendMessage(new TextMessage(error.toString()));
                 return;
+            }else if (!roomExists && meeting.getCreator().getUserId().equals(userId)) {
+                meeting.openNow();
+                meetingRepository.save(meeting);
             }
-            
-            
+
+            if (meeting.getCreator().getUserId().equals(userId)) {
+                // 혹시 이전에 예약된 지연 종료가 있으면 취소
+                cancelDelayedClose(roomId);
+            }
 
             // 방 객체 가져오기 (없으면 생성됨)
             log.warn("유저 " + user.getNickname() + " " + roomId + "에 접속");
@@ -219,44 +230,67 @@ public class GroupCallHandler extends TextWebSocketHandler {
     // Spring이 자동으로 afterConnectionClosed() 실행
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
-    	String name = session.getAttributes().get("userId").toString();
-    	log.info("name: " + name + " left the session");
-    	UserSession user = registry.getByName(name);
-        //UserSession user = registry.removeBySession(session);
-        if(user != null) {
-        	user = registry.removeByUserSession(user);
-        	Room room = roomManager.getRoom(user.getRoomName());
-        	if (user != null && room != null) {
-                //room.leave(user);
-                log.info("{} 님이 {} 방에서 퇴장했습니다.", user.getName(), room.getName());
+        String name = session.getAttributes().get("userId").toString();
+        log.info("name: " + name + " left the session");
+        UserSession user = registry.getByName(name);
 
-                // 출석 로그 left_at 업데이트
-                Long userId = (Long) session.getAttributes().get("userId");
-            
-                Long meetingId = Long.parseLong(room.getName()); // roomName = meetingId
+        if (user != null) {
+            user = registry.removeByUserSession(user);
+            Room room = roomManager.getRoom(user.getRoomName());
 
-                Optional<User> userOpt = userRepository.findById(userId);
-                Optional<Meeting> meetingOpt = meetingRepository.findById(meetingId);
+            if (room != null) {
+                try {
+                    // 기존 개별 사용자 leftAt 업데이트(⚠️ 기존 로직 유지)
+                    Long userId = (Long) session.getAttributes().get("userId");
+                    Long meetingId = Long.parseLong(room.getName());
 
-                if (userOpt.isPresent() && meetingOpt.isPresent()) {
-                    attendanceLogRepository.findFirstByMeetingAndUserOrderByJoinedAtDesc(meetingOpt.get(), userOpt.get())
-                            .ifPresent(attendanceLog -> {
-                                attendanceLog.setLeftAt(Instant.now());
-                                attendanceLogRepository.save(attendanceLog);
-                                log.debug("출석 로그 leftAt 업데이트 완료 (userId: {}, meetingId: {})", userId, meetingId);
-                            });
+                    userRepository.findById(userId).ifPresent(u ->
+                            meetingRepository.findById(meetingId).ifPresent(m ->
+                                    attendanceLogRepository.findFirstByMeetingAndUserOrderByJoinedAtDesc(m, u)
+                                            .ifPresent(att -> {
+                                                att.setLeftAt(Instant.now());
+                                                attendanceLogRepository.save(att);
+                                                log.debug("출석 로그 leftAt 업데이트 완료 (userId: {}, meetingId: {})", userId, meetingId);
+                                            })
+                            )
+                    );
+                } catch (Exception e) {
+                    log.warn("leftAt 업데이트 중 예외", e);
+                }
+
+                // 방에서 제거 및 리소스 정리(기존)
+                room.leave(user);
+                user.close();
+
+                // ── ✅ 호스트가 나간 경우: 지연 종료 예약
+                try {
+                    Long meetingId = Long.parseLong(room.getName());
+                    Meeting meeting = meetingRepository.findById(meetingId).orElse(null);
+                    if (meeting != null) {
+                        Long hostId = meeting.getCreator().getUserId();
+                        if (String.valueOf(hostId).equals(name)) {
+                            // 호스트 퇴장 → 지연 종료 타이머 시작
+                            scheduleDelayedClose(room.getName());
+                            log.info("호스트 퇴장 감지, {}ms 후 방 종료 스케줄됨(roomId={})", CLOSE_GRACE_MS, room.getName());
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("호스트 퇴장 확인 중 예외", e);
+                }
+
+                // 모든 참가자 나가서 비어 있으면 즉시 방 삭제(기존 동작 유지)
+                if (room.getParticipants().isEmpty()) {
+                    log.info("{} 방이 비어서 삭제되었습니다.", room.getName());
+                    // 지연 종료 스케줄이 있었다면 취소
+                    cancelDelayedClose(room.getName());
+                    roomManager.removeRoom(room);
                 }
             } else {
-                log.warn("퇴장 실패 - 세션 기반 사용자 또는 방 찾기 실패");
-            }
-        	room.leave(user);
-    		user.close();
-    		if (room.getParticipants().isEmpty()) {
-                log.info("{} 방이 비어서 삭제되었습니다.", room.getName());
-                roomManager.removeRoom(room);
+                log.warn("퇴장 실패 - 방 찾기 실패");
             }
         }
     }
+
 
     private void handleStartRecording(WebSocketSession session, JsonObject message) {
         try {
@@ -383,6 +417,81 @@ public class GroupCallHandler extends TextWebSocketHandler {
         } catch (Exception e) {
             log.error("sttControl 처리 중 예외 발생", e);
         }
+    }
+
+    // 지연 종료 예약 취소
+    private void cancelDelayedClose(String roomId) {
+        Optional.ofNullable(delayedClosers.remove(roomId)).ifPresent(f -> f.cancel(false));
+    }
+
+    // 호스트 퇴장 시 지연 종료 예약
+    private void scheduleDelayedClose(String roomId) {
+        cancelDelayedClose(roomId); // 중복 예약 방지
+        ScheduledFuture<?> f = scheduler.schedule(() -> {
+            try {
+                forceCloseRoom(roomId);
+            } catch (Exception e) {
+                log.error("지연 종료 처리 중 오류 - roomId: {}", roomId, e);
+            } finally {
+                delayedClosers.remove(roomId);
+            }
+        }, CLOSE_GRACE_MS, TimeUnit.MILLISECONDS);
+        delayedClosers.put(roomId, f);
+    }
+
+    // 방 강제 종료(호스트 최종 퇴장 확정 시)
+    private void forceCloseRoom(String roomId) {
+        Room room = roomManager.getRoom(roomId);
+        if (room == null) return; // 이미 제거됨
+
+        Long meetingId = Long.parseLong(roomId);
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElse(null);
+
+        // 참가자 모두 퇴장 처리 + AttendanceLog leftAt 기록
+        for (UserSession participant : room.getParticipants()) {
+            try {
+                WebSocketSession ws = participant.getSession();
+                Long uid = (Long) ws.getAttributes().get("userId");
+
+                // Attendance leftAt 업데이트
+                userRepository.findById(uid).ifPresent(u ->
+                        meetingRepository.findById(meetingId).ifPresent(m ->
+                                attendanceLogRepository.findFirstByMeetingAndUserOrderByJoinedAtDesc(m, u)
+                                        .ifPresent(log -> {
+                                            log.setLeftAt(Instant.now());
+                                            attendanceLogRepository.save(log);
+                                        })
+                        )
+                );
+
+                // 브라우저로 “방 종료” 알림 보내고 소켓 닫기(선택)
+                JsonObject notify = new JsonObject();
+                notify.addProperty("id", "roomClosed");
+                ws.sendMessage(new TextMessage(notify.toString()));
+            } catch (Exception ignore) {}
+        }
+
+        // 방 리소스 정리
+        for (UserSession participant : room.getParticipants()) {
+            try {
+                room.leave(participant);
+                participant.close();
+                registry.removeByUserSession(participant);
+            } catch (Exception e) {
+                log.warn("강제 종료 중 참가자 정리 실패: {}", participant.getName(), e);
+            }
+        }
+
+        // 미팅 상태 CLOSE로 갱신
+        if (meeting != null) {
+            meeting.closeNow();
+            meetingRepository.save(meeting);
+            log.info("회의 종료 처리 완료(meetingId={})", meetingId);
+        }
+
+        roomManager.removeRoom(room);
+        log.info("방 강제 종료 완료(roomId={})", roomId);
     }
 
 
