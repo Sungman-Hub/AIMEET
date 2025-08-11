@@ -24,13 +24,6 @@ export default function useGroupCall(token, myName, roomName) {
     const nickMapRef = useRef(nickMap);
     useEffect(() => { nickMapRef.current = nickMap; }, [nickMap]);
 
-    const broadcastStt = useCallback((action) => {
-        // action: "start" | "stop"
-        sendMessage({ id: "sttControl", action, name: myName, room: roomName });
-        // 내 화면에서도 즉시 반영되도록 로컬 state도 업데이트
-        setSttSignal({ action, from: myName, ts: Date.now() });
-    }, [sendMessage, myName, roomName]);
-
     // 닉네임 조회 (이미 있으면 skip)
     const ensureNickname = useCallback(async (id) => {
         if (!id) return null;
@@ -75,6 +68,13 @@ export default function useGroupCall(token, myName, roomName) {
         setSharingName(sharing ? myName : null);
         return sharing;
     };
+
+    const broadcastStt = useCallback((action) => {
+        // action: "start" | "stop"
+        sendMessage({ id: "sttControl", action, name: myName, room: roomName });
+        // 내 화면에서도 즉시 반영되도록 로컬 state도 업데이트
+        setSttSignal({ action, from: myName, ts: Date.now() });
+    }, [sendMessage, myName, roomName]);
 
     const toggleMic = (onMic) => {
         setMicOn(onMic);
