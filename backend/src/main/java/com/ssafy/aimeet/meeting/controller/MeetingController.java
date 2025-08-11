@@ -35,15 +35,15 @@ public class MeetingController {
             return ResponseEntity.badRequest().build();
     }
 
-    @Operation(summary = "회의 종료", description = "meetingId 해당하는 회의를 종료합니다.")
-    @PostMapping("/{meetingId}")
-    public ResponseEntity<?> endMeeting(
-            @Parameter(description = "조회할 팀 ID")
-            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
-        Optional<MeetingResponse> result = meetingService.endMeeting(meetingId, user);
-        return  result.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.badRequest().build());
-    }
+//    @Operation(summary = "회의 종료", description = "meetingId 해당하는 회의를 종료합니다.")
+//    @PostMapping("/{meetingId}")
+//    public ResponseEntity<?> endMeeting(
+//            @Parameter(description = "조회할 팀 ID")
+//            @PathVariable Long meetingId, @AuthenticationPrincipal User user) {
+//        Optional<MeetingResponse> result = meetingService.endMeeting(meetingId, user);
+//        return  result.map(ResponseEntity::ok)
+//                .orElseGet(() -> ResponseEntity.badRequest().build());
+//    }
 
     @Operation(summary = "회의 상세 조회", description = "meetingId에 해당하는 회의 정보를 조회합니다.")
     @GetMapping("/{meetingId}")
