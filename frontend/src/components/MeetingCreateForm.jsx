@@ -1,6 +1,6 @@
 // components/MeetingCreateForm.jsx
 import React, { useState, useMemo } from "react";
-import TextArea from "@/components/TextArea";
+import TextField from "@/components/TextField";
 import Select from "@/components/Select";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
@@ -151,10 +151,11 @@ const MeetingCreateForm = ({ formData, onChange, onSubmit, meetings = [] }) => {
 
   return (
     <div className="w-full bg-white rounded-xl flex flex-col gap-4">
-      <TextArea
+      <TextField
         label="회의 제목"
         placeholder="제목을 입력하세요"
         value={formData.title}
+        maxLength={25}
         onChange={(e) => {
           onChange("title", e.target.value);
           setShowAlert(false);
