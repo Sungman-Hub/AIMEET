@@ -22,6 +22,9 @@ export default function useGroupCall(token, myName, roomName) {
     // 닉네임 맵 (A안)
     const [nickMap, setNickMap] = useState({});
     const nickMapRef = useRef(nickMap);
+
+    const [roomClosed, setRoomClosed] = useState(false);
+    const [roomCloseReason, setRoomCloseReason] = useState(null);
     useEffect(() => { nickMapRef.current = nickMap; }, [nickMap]);
 
     // 닉네임 조회 (이미 있으면 skip)
@@ -68,6 +71,62 @@ export default function useGroupCall(token, myName, roomName) {
         setSharingName(sharing ? myName : null);
         return sharing;
     };
+
+    // 모든 캡처를 강제로 중지하는 유틸
+    const hardStopAllCapture = () => {
+        const stopStream = (s) => s && s.getTracks().forEach(t => { try { t.stop(); } catch { } });
+
+        try {
+            const me = meRef.current;
+            const pc = me?.rtcPeer?.peerConnection;
+
+            // 1) 표준 API 경로: 모든 송신 트랙 detach + stop
+            pc?.getSenders?.().forEach(s => {
+                try { s.replaceTrack?.(null); } catch { }
+                try { s.track?.stop(); } catch { }
+            });
+
+            // 2) 구형 getLocalStreams 경로도 안전하게
+            const streams = pc?.getLocalStreams?.() || [];
+            streams.forEach(stopStream);
+
+            // 3) 우리가 보관한 레퍼런스들(이름은 프로젝트에 맞게)
+            stopStream(me?.webcamStream);
+            stopStream(me?.screenStream);
+            (me?.screenTracks || []).forEach(t => { try { t.stop(); } catch { } });
+            stopStream(me?.localStream);
+            stopStream(me?.displayStream);
+
+            // 4) MediaRecorder / AudioContext 사용 중이면 종료
+            try { me?.mediaRecorder && me.mediaRecorder.state !== "inactive" && me.mediaRecorder.stop(); } catch { }
+            try { me?.audioContext && me.audioContext.state !== "closed" && me.audioContext.close(); } catch { }
+        } catch (e) {
+            console.warn("hardStopAllCapture error:", e);
+        }
+    };
+
+    // 서버 강제 종료 시에만 쓰는 정리 함수
+    const handleServerRoomClosed = useCallback((reason) => {
+        try {
+            // 캡처/송신 트랙 전부 끄기
+            hardStopAllCapture();
+
+            // 참가자 정리 (로컬 포함)
+            Object.values(participantsRef.current).forEach((p) => p.dispose?.());
+            setParticipants({});
+            meRef.current = null;
+
+            // UI 상태 리셋
+            setIsScreenSharing(false);
+            setSharingName(null);
+
+            // 표시용 플래그
+            setRoomClosed(true);
+            setRoomCloseReason(reason || "방이 종료되었습니다.");
+        } finally {
+            try { wsRef.current?.close(); } finally { wsRef.current = null; }
+        }
+    }, [hardStopAllCapture]);
 
     const broadcastStt = useCallback((action) => {
         // action: "start" | "stop"
@@ -253,6 +312,13 @@ export default function useGroupCall(token, myName, roomName) {
                     break;
                 }
 
+                case "roomClosed": {
+                    // 서버가 방을 닫았다는 공식 통지
+                    const reason = parsed?.message || "호스트가 회의를 종료했습니다.";
+                    handleServerRoomClosed(reason);
+                    break;
+                }
+
                 default: {
                     console.warn("❓ Unknown message:", parsed);
                     break;
@@ -278,39 +344,6 @@ export default function useGroupCall(token, myName, roomName) {
             meetingId: roomName,
         });
     }, [ensureNickname, myName, roomName, sendMessage]);
-
-    // 모든 캡처를 강제로 중지하는 유틸
-    const hardStopAllCapture = () => {
-        const stopStream = (s) => s && s.getTracks().forEach(t => { try { t.stop(); } catch { } });
-
-        try {
-            const me = meRef.current;
-            const pc = me?.rtcPeer?.peerConnection;
-
-            // 1) 표준 API 경로: 모든 송신 트랙 detach + stop
-            pc?.getSenders?.().forEach(s => {
-                try { s.replaceTrack?.(null); } catch { }
-                try { s.track?.stop(); } catch { }
-            });
-
-            // 2) 구형 getLocalStreams 경로도 안전하게
-            const streams = pc?.getLocalStreams?.() || [];
-            streams.forEach(stopStream);
-
-            // 3) 우리가 보관한 레퍼런스들(이름은 프로젝트에 맞게)
-            stopStream(me?.webcamStream);
-            stopStream(me?.screenStream);
-            (me?.screenTracks || []).forEach(t => { try { t.stop(); } catch { } });
-            stopStream(me?.localStream);
-            stopStream(me?.displayStream);
-
-            // 4) MediaRecorder / AudioContext 사용 중이면 종료
-            try { me?.mediaRecorder && me.mediaRecorder.state !== "inactive" && me.mediaRecorder.stop(); } catch { }
-            try { me?.audioContext && me.audioContext.state !== "closed" && me.audioContext.close(); } catch { }
-        } catch (e) {
-            console.warn("hardStopAllCapture error:", e);
-        }
-    };
 
     const leaveRoom = useCallback(async () => {
         // 서버 알림은 에러나도 그냥 진행
@@ -341,6 +374,14 @@ export default function useGroupCall(token, myName, roomName) {
         ws.onerror = (err) => console.error("WebSocket error:", err);
         ws.onclose = () => console.warn("🔌 WebSocket closed");
 
+        ws.onclose = (ev) => {
+            console.warn("🔌 WebSocket closed", ev?.code, ev?.reason);
+            // 내가 leaveRoom으로 닫은 게 아니라면, 서버 종료 가능성 → 백업 처리
+            if (!roomClosed) {
+                handleServerRoomClosed(ev?.reason || "연결이 종료되었습니다.");
+            }
+        };
+
         window.onbeforeunload = () => {
             ws?.close();
         };
@@ -358,7 +399,7 @@ export default function useGroupCall(token, myName, roomName) {
         cameraOn,
         isScreenSharing,
         sharingName,
-        nickMap, // ⬅️ 추가: MeetingRoom에서 닉네임 렌더링용
+        nickMap,
         joinRoom,
         leaveRoom,
         toggleMic,
@@ -367,5 +408,7 @@ export default function useGroupCall(token, myName, roomName) {
         switchMicDevice,
         sttSignal,
         broadcastStt,
+        roomCloseReason,
+        roomClosed,
     };
 }

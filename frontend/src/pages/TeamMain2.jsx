@@ -116,7 +116,7 @@ export default function TeamMain2() {
       end,
       ownerId: m.creator_id,
       owner: m.creator_name,
-      status: m.status ?? null,
+      status: m.meeting_status,
     };
   };
 
@@ -141,6 +141,7 @@ export default function TeamMain2() {
   const apiGetMeetings = async () => {
     const { data } = await axios.get(`/teams/${teamId}/meetings`);
     const list = data ?? [];
+    console.log(list);
     return list.map(normalizeMeeting);
   };
 
@@ -789,6 +790,7 @@ export default function TeamMain2() {
                           end={m.end}
                           teamId={teamId}
                           meetingId={m.id}
+                          meetingStatus={m.status}
                         />
                       );
                     })

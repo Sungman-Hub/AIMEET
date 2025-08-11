@@ -208,12 +208,12 @@ const MeetingCreateForm = ({ formData, onChange, onSubmit, meetings = [] }) => {
       )}
 
       <div className="flex justify-end">
-        <CooldownButton
+        <Button
           variant={isFormValid ? "lavender" : "gray"}
           onClick={handleClick}
         >
           회의 생성
-        </CooldownButton>
+        </Button>
       </div>
     </div>
   );
