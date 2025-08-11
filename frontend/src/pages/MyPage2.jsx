@@ -214,7 +214,7 @@ import EditUserModal from "../components/EditUserModal";
 import { useAuth } from "../contexts/AuthContext";
 
 // 아이콘/이미지 (상대경로)
-import profileBg from "../assets/icon/profile_background.png";
+import profile from "@/assets/video/purple.mp4";
 import emailIcon from "../assets/icon/email_icon.png";
 import admissionIcon from "../assets/icon/admission_icon.png";
 import maleIcon from "../assets/icon/male_icon.png";
@@ -222,6 +222,8 @@ import femaleIcon from "../assets/icon/female_icon.png";
 import editIcon from "../assets/icon/edit_icon.png";
 
 import FreeModeSwiperCarousel from "./FreeModeSwiperCarousel";
+
+import { useAuth } from "@/contexts/AuthContext";
 const MyPage = function () {
   // ─────────────────────────────────────────────────────────────
   // 기본 상태
@@ -378,11 +380,17 @@ const MyPage = function () {
          ───────────────────────────────────────────────────────── */}
       <div className="relative w-full h-[220px] overflow-hidden shadow-xl">
         {/* 배경 이미지 + 투명도 */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-60"
-          style={{ backgroundImage: `url(${profileBg})` }}
-        />
-
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          className="absolute inset-0 w-full h-full object-cover opacity-60 z-0"
+        >
+          <source src={profile} type="video/mp4" />
+          브라우저가 video 태그를 지원하지 않습니다.
+        </video>
         {/* 콘텐츠 오버레이 */}
         <div className="absolute inset-0 z-10 flex items-center justify-between w-full max-w-[1300px] mx-auto px-6">
           {/* 왼쪽: 프로필 */}
