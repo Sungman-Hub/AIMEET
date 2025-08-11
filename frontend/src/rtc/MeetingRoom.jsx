@@ -25,6 +25,9 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     toggleCamera,
     toggleScreenShare,
     nickMap,             // A안: useGroupCall에서 내려온 닉네임 맵
+    switchMicDevice,
+    sttSignal,
+    broadcastStt,
   } = useGroupCall(token, myName, roomName);
 
   const [focusedName, setFocusedName] = useState(null);
@@ -37,6 +40,8 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   const recOnRef = useRef(false);  // 최신 녹음 상태 ref
   const [recOn, setRecOn] = useState(false); // UI 상태용
   const isCreator = String(myName) === String(creatorId);
+  const [notice, setNotice] = useState(null);
+  const [recBusy, setRecBusy] = useState(false);
 
   const navigate = useNavigate();
 
@@ -77,7 +82,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   };
 
   // MeetingTools에 내려줄 Mic 토글 래퍼
-  const { switchMicDevice } = useGroupCall(token, myName, roomName); // 이미 위에서 받아왔다면 생략
   const handleMicToggle = async (next) => {
     if (next) {
       setMicModalOpen(true); // 켜기 → 장치 선택
@@ -108,7 +112,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
 
   // STT 인스턴스 준비
   useEffect(() => {
-    if (!isCreator) return; // 방장만 생성
     if (!SpeechRecognition) {
       console.warn("Web Speech API 미지원 브라우저");
       return;
@@ -163,20 +166,63 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   }, [recOn]);
 
   // 녹음 토글
-  const toggleRecording = () => {
+  const toggleRecording = async () => {
     if (!isCreator) return;
-    if (!recognitionRef.current) {
+    if (!SpeechRecognition) {
       alert("이 브라우저에서는 STT를 사용할 수 없습니다.");
       return;
     }
+    if (recBusy) return;
+    setRecBusy(true);
     try {
-      if (recOn) recognitionRef.current.stop();
-      else recognitionRef.current.start();
-      setRecOn((prev) => !prev);
+      if (recOn) {
+        // 1) 모두에게 중지 브로드캐스트
+        broadcastStt("stop");
+        // 2) 서버 상태 패치
+        await api.patch(`/meetings/${roomName}`, { isRecording: false });
+      } else {
+        broadcastStt("start");
+        await api.patch(`/meetings/${roomName}`, { isRecording: true });
+      }
     } catch (e) {
-      console.warn("STT 토글 실패:", e?.message);
+      console.warn("isRecording PATCH 실패:", e?.message);
+      // 필요 시 여기에 사용자 알림 추가
+    } finally {
+      // 서버 브로드캐스트 수신 → sttSignal에서 recOn이 바뀝니다.
+      setTimeout(() => setRecBusy(false), 200);
     }
   };
+
+  useEffect(() => {
+    if (!sttSignal) return;
+    const { action, from } = sttSignal;
+    const who = getDisplayName(from);
+
+    if (action === "start") {
+      setNotice(`${who}님이 녹음을 시작했습니다. 지금부터 녹음을 시작합니다.`);
+      // 선호 마이크가 있으면 예열(선택): STT 입력이 해당 장치로 들어오도록
+      const preferred = localStorage.getItem("preferredMicId") || "";
+      prewarmMicForSTT(preferred)
+        .catch(() => { })
+        .finally(() => {
+          try {
+            recognitionRef.current?.start();
+            setRecOn(true);
+          } catch (e) {
+            console.warn("STT 자동 시작 실패:", e?.message);
+            // 일부 브라우저는 사용자 제스처 요구 → 실패 시 안내
+            alert("녹음 자동 시작에 실패했습니다. 마이크 권한 또는 브라우저 설정을 확인해주세요.");
+          }
+        });
+    } else if (action === "stop") {
+      setNotice(`${who}님이 녹음을 중지했습니다.`);
+      try { recognitionRef.current?.stop(); } catch { }
+      setRecOn(false);
+    }
+
+    const t = setTimeout(() => setNotice(null), 2500);
+    return () => clearTimeout(t);
+  }, [sttSignal]);
 
   const entries = Object.entries(participants); // [ [name, participant], ... ]
   const getDisplayName = (name) => nickMap?.[name] ?? name;
@@ -188,6 +234,11 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
 
   return (
     <div className="meeting-room flex flex-col w-full h-full p-4 gap-4">
+      {notice && (
+        <div className="fixed top-3 right-3 z-50 rounded-md bg-black/80 text-white px-3 py-2 text-sm shadow">
+          {notice}
+        </div>
+      )}
       {/* 타이틀 + (방장 전용) 녹음 버튼 */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">
@@ -197,8 +248,10 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
           <button
             type="button"
             onClick={toggleRecording}
+            disabled={recBusy}
             className={`px-3 py-1.5 rounded-lg text-white text-sm font-semibold transition
-              ${recOn ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
+               ${recOn ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
+            style={recBusy ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
             title={recOn ? "녹음 중지" : "녹음 시작하기"}
           >
             {recOn ? "녹음 중지" : "녹음 시작하기"}
@@ -271,7 +324,8 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
         open={micModalOpen}
         onClose={() => setMicModalOpen(false)}
         onConfirm={confirmMicChoice}
-        defaultId={preferredMicId}
+        defa
+        ultId={preferredMicId}
       />
     </div>
   );

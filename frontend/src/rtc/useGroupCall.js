@@ -17,8 +17,9 @@ export default function useGroupCall(token, myName, roomName) {
     const [cameraOn, setCameraOn] = useState(true);
     const [isScreenSharing, setIsScreenSharing] = useState(false); // 내 상태
     const [sharingName, setSharingName] = useState(null); // 방 전체의 ‘현재 공유자’
+    const [sttSignal, setSttSignal] = useState(null);
 
-    // ⬇️ 닉네임 맵 (A안)
+    // 닉네임 맵 (A안)
     const [nickMap, setNickMap] = useState({});
     const nickMapRef = useRef(nickMap);
     useEffect(() => { nickMapRef.current = nickMap; }, [nickMap]);
@@ -67,6 +68,13 @@ export default function useGroupCall(token, myName, roomName) {
         setSharingName(sharing ? myName : null);
         return sharing;
     };
+
+    const broadcastStt = useCallback((action) => {
+        // action: "start" | "stop"
+        sendMessage({ id: "sttControl", action, name: myName, room: roomName });
+        // 내 화면에서도 즉시 반영되도록 로컬 state도 업데이트
+        // setSttSignal({ action, from: myName, ts: Date.now() });
+    }, [sendMessage, myName, roomName]);
 
     const toggleMic = (onMic) => {
         setMicOn(onMic);
@@ -239,6 +247,12 @@ export default function useGroupCall(token, myName, roomName) {
                     break;
                 }
 
+                case "sttControl": {
+                    const { action, name } = parsed; // name = 발신자
+                    setSttSignal({ action, from: name, ts: Date.now() });
+                    break;
+                }
+
                 default: {
                     console.warn("❓ Unknown message:", parsed);
                     break;
@@ -265,7 +279,7 @@ export default function useGroupCall(token, myName, roomName) {
         });
     }, [ensureNickname, myName, roomName, sendMessage]);
 
-    // ⬇️ 모든 캡처를 강제로 중지하는 유틸
+    // 모든 캡처를 강제로 중지하는 유틸
     const hardStopAllCapture = () => {
         const stopStream = (s) => s && s.getTracks().forEach(t => { try { t.stop(); } catch { } });
 
@@ -351,5 +365,7 @@ export default function useGroupCall(token, myName, roomName) {
         toggleCamera,
         toggleScreenShare,
         switchMicDevice,
+        sttSignal,
+        broadcastStt,
     };
 }
