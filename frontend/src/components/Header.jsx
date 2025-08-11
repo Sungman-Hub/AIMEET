@@ -179,7 +179,7 @@ const Header = () => {
                 <button
                   type="button"
                   onClick={handleNotificationClick}
-                  className="relative"
+                  className="relative bg-transparent p-0 border-none outline-none"
                   aria-label={`알림 ${notifications.length}개`}
                   data-bell // 바깥 클릭 예외 처리를 위한 마커
                 >
