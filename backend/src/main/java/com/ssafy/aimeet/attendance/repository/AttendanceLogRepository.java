@@ -15,6 +15,9 @@ public interface AttendanceLogRepository extends JpaRepository<AttendanceLog, Lo
 
     // 회의와 유저로 출석 로그 찾기
     Optional<AttendanceLog> findByMeetingAndUser(Meeting meeting, User user);
+    
+    // 회의와 유저로 출석 로그 가장 최신 하나 찾기
+    Optional<AttendanceLog> findFirstByMeetingAndUserOrderByJoinedAtDesc(Meeting meeting, User user);
 
     // 출석 로그 조회
     List<AttendanceLog> findByMeeting(Meeting meeting);
