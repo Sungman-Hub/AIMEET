@@ -56,10 +56,26 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   useEffect(() => { 
     joinRoom(); 
     
-    // CV 서버 연결 (5초 지연)
+    // 브라우저 알림 권한 요청 제거 (토스트만 사용)
+    
+    // 애니메이션 스타일 추가
+    const styleElement = document.createElement('style');
+    styleElement.textContent = `
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-20px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes fadeOut {
+        from { opacity: 1; }
+        to { opacity: 0; }
+      }
+    `;
+    document.head.appendChild(styleElement);
+    
+    // CV 서버 연결 (3초 지연)
     const timer = setTimeout(() => {
       connectToCvServer();
-    }, 5000);
+    }, 3000);
     
     return () => {
       clearTimeout(timer);
@@ -67,6 +83,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       if (cvWsRef.current) {
         cvWsRef.current.close();
       }
+      document.head.removeChild(styleElement);
     };
   }, []);  // eslint-disable-line
   const [micModalOpen, setMicModalOpen] = useState(false);
@@ -152,7 +169,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     recognitionRef.current = rec;
     // 언마운트 시 정리
     return () => {
-      try { recognitionRef.current?.stop(); } catch { }
+      try { recognitionRef.current?.stop(); } catch { /* 오류 무시 */ }
       recognitionRef.current = null;
     };
   }, [SpeechRecognition, isCreator, roomName]);
@@ -174,33 +191,224 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     ws.onopen = () => {
       console.log(`[CV] WebSocket 연결 성공: ${wsUrl}`);
       setCvConnected(true);
-      ws.send(JSON.stringify({ type: 'join', name: myName, room: roomName }));
+      // 닉네임 정보를 함께 전송
+      const nickname = nickMap[myName] || myName;
+      console.log(`[CV] 닉네임 정보 전송: ${myName} -> ${nickname}`);
+      ws.send(JSON.stringify({ type: 'join', name: myName, nickname: nickname, room: roomName }));
+      
+      // 연결 성공 알림 표시
+      const successNotification = document.createElement('div');
+      successNotification.className = 'cv-success-notification';
+      successNotification.style.cssText = `
+        position: fixed;
+        bottom: 100px;
+        right: 20px;
+        background-color: #4CAF50;
+        color: white;
+        padding: 12px;
+        border-radius: 8px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        z-index: 1000;
+        animation: fadeIn 0.3s, fadeOut 0.3s 3.7s;
+      `;
+      successNotification.innerHTML = `
+        <strong>CV 서버 연결됨</strong>
+        <p>모션 인식 기능이 활성화되었습니다.</p>
+      `;
+      
+      document.body.appendChild(successNotification);
+      
+      // 4초 후 알림 제거
+      setTimeout(() => {
+        successNotification.remove();
+      }, 4000);
     };
     ws.onclose = (event) => {
       console.warn(`[CV] WebSocket 연결 종료. 코드: ${event.code}`);
       setCvConnected(false);
       stopSendingFrames();
+      
+      // 연결 끊김 알림 표시
+      const disconnectNotification = document.createElement('div');
+      disconnectNotification.className = 'cv-disconnect-notification';
+      disconnectNotification.style.cssText = `
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background-color: #f44336;
+        color: white;
+        padding: 12px;
+        border-radius: 8px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        z-index: 1000;
+        animation: fadeIn 0.3s;
+      `;
+      disconnectNotification.innerHTML = `
+        <strong>CV 서버 연결 끊김</strong>
+        <p>모션 인식 기능이 일시적으로 중단되었습니다.</p>
+      `;
+      
+      document.body.appendChild(disconnectNotification);
+      
+      // 5초 후 알림 제거
+      setTimeout(() => {
+        disconnectNotification.remove();
+      }, 5000);
     };
     ws.onerror = (error) => {
       console.error("[CV] WebSocket 오류:", error);
       setCvConnected(false);
+      
+      // 오류 알림 표시
+      const errorNotification = document.createElement('div');
+      errorNotification.className = 'cv-error-notification';
+      errorNotification.style.cssText = `
+        position: fixed;
+        bottom: 60px;
+        right: 20px;
+        background-color: #ff9800;
+        color: white;
+        padding: 12px;
+        border-radius: 8px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        z-index: 1000;
+        animation: fadeIn 0.3s;
+      `;
+      errorNotification.innerHTML = `
+        <strong>CV 서버 연결 오류</strong>
+        <p>모션 인식 서버에 연결할 수 없습니다.</p>
+      `;
+      
+      document.body.appendChild(errorNotification);
+      
+      // 5초 후 알림 제거
+      setTimeout(() => {
+        errorNotification.remove();
+      }, 5000);
     };
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
+        
+        // 손 감지 처리
         if (data.type === 'detection_result' && data.total_detections > 0) {
           console.log('[CV] 손 감지됨:', data);
           setHandDetected(true);
-        } else {
+        } else if (data.type === 'detection_result') {
           setHandDetected(false);
         }
+        
+        // 발언권 요청 메시지 처리
+        if (data.type === 'request_speak') {
+          console.log('[CV] 발언권 요청 메시지 수신:', data);
+          
+          // 발언권 요청자 정보 추출 (user_id로 nickMap에서 닉네임 조회)
+          const userId = data.user_id || data.name || '알 수 없는 사용자';
+          const nickname = nickMap[userId] || userId;
+          console.log(`[CV] 발언권 요청 닉네임 매핑: ${userId} -> ${nickname}`);
+          
+          // 닉네임을 포함한 메시지 생성
+          const requestMessage = `${nickname}님이 발언권을 요청합니다.`;
+          
+          // 화면에 토스트 알림 표시 (요청한 유저 정보 강조)
+          const notificationElement = document.createElement('div');
+          notificationElement.className = 'speak-request-notification';
+          notificationElement.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #4CAF50;
+            color: white;
+            padding: 16px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+            animation: fadeIn 0.3s, fadeOut 0.3s 5.7s;
+          `;
+          notificationElement.innerHTML = `
+            <strong>발언권 요청</strong>
+            <div style="margin-top: 8px; font-weight: bold; font-size: 18px;">
+              ${nickname.substring(0, 1).toUpperCase()}
+            </div>
+            <div style="margin-top: 4px;">
+              ${requestMessage}
+            </div>
+          `;
+          
+          document.body.appendChild(notificationElement);
+          
+          // 6초 후 알림 제거
+          setTimeout(() => {
+            notificationElement.remove();
+          }, 6000);
+        }
+        
         // 다른 모션 이벤트 처리
-        if (data.type === 'leave_meeting' || data.type === 'record_start' || data.type === 'request_speak') {
-          alert(`[${data.event}] ${data.message}`);
+        if (data.type === 'leave_meeting' || data.type === 'record_start') {
+          alert(`[${data.type}] ${data.message || '이벤트가 발생했습니다.'}`);
           if(data.type === 'leave_meeting') leaveRoom();
         }
-      } catch {
-        // 메시지 처리 오류 무시
+        
+        // 오류 메시지 처리
+        if (data.type === 'error') {
+          console.error('[CV] 서버 오류:', data.message);
+          
+          // 오류 토스트 알림 표시
+          const errorElement = document.createElement('div');
+          errorElement.className = 'cv-error-toast';
+          errorElement.style.cssText = `
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background-color: #f44336;
+            color: white;
+            padding: 16px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+            animation: fadeIn 0.3s;
+            display: flex;
+            flex-direction: column;
+          `;
+          errorElement.innerHTML = `
+            <div style="display: flex; align-items: center; margin-bottom: 10px;">
+              <strong style="flex-grow: 1;">CV 서버 오류</strong>
+              <span style="cursor: pointer; font-weight: bold;" id="cv-error-close">✕</span>
+            </div>
+            <p style="margin: 0 0 10px 0;">${data.message || '알 수 없는 오류가 발생했습니다.'}</p>
+            <button id="cv-reconnect-btn" style="background-color: white; color: #f44336; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold;">재연결</button>
+          `;
+          
+          document.body.appendChild(errorElement);
+          
+          // 닫기 버튼 이벤트 리스너
+          setTimeout(() => {
+            const closeBtn = document.getElementById('cv-error-close');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', () => {
+                errorElement.remove();
+              });
+            }
+            
+            // 재연결 버튼 이벤트 리스너
+            const reconnectBtn = document.getElementById('cv-reconnect-btn');
+            if (reconnectBtn) {
+              reconnectBtn.addEventListener('click', () => {
+                errorElement.remove();
+                // 기존 연결 종료 후 재연결
+                if (cvWsRef.current) {
+                  cvWsRef.current.close();
+                }
+                // 1초 후 재연결 시도
+                setTimeout(() => {
+                  connectToCvServer();
+                }, 1000);
+              });
+            }
+          }, 0);
+        }
+      } catch (error) {
+        console.error('[CV] 메시지 처리 오류:', error);
       }
     };
   };
@@ -282,8 +490,8 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       if (recOn) recognitionRef.current.stop();
       else recognitionRef.current.start();
       setRecOn((prev) => !prev);
-    } catch (e) {
-      console.warn("STT 토글 실패:", e?.message);
+    } catch (error) {
+      console.warn("STT 토글 실패:", error?.message);
     }
   };
   const entries = Object.entries(participants); // [ [name, participant], ... ]
@@ -379,8 +587,9 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
           {cvConnected ? 'CV 서버 연결됨' : 'CV 서버 연결 중...'}
         </div>
         {handDetected && (
-          <div className="px-3 py-2 rounded-lg bg-yellow-500 text-white text-sm font-medium">
-            손이 감지되었습니다!
+          <div className="px-3 py-2 rounded-lg bg-yellow-500 text-white text-sm font-medium flex items-center">
+            <span className="mr-2">👋</span>
+            <span>손이 감지되었습니다! (2초간 유지 시 발언권 요청)</span>
           </div>
         )}
       </div>
