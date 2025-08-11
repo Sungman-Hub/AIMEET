@@ -5,7 +5,7 @@ import axios from "@/apis/axiosInstance";
 import { Button } from "../components/Button";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
-import profileBg from "@/assets/icon/profile_background.png";
+import profile from "@/assets/video/purple.mp4";
 import emailIcon from "@/assets/icon/email_icon.png";
 import admissionIcon from "@/assets/icon/admission_icon.png";
 import maleIcon from "@/assets/icon/male_icon.png";
@@ -75,11 +75,17 @@ const MyPage = function () {
       {/* 회원 정보 카드 */}
       <div className="relative w-full h-[220px] overflow-hidden shadow-xl">
         {/* 배경 이미지 + 투명도 */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-60"
-          style={{ backgroundImage: `url(${profileBg})` }}
-        ></div>
-
+        <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata" 
+            className="absolute inset-0 w-full h-full object-cover opacity-60 z-0"
+          >
+            <source src={profile} type="video/mp4" />
+            브라우저가 video 태그를 지원하지 않습니다.
+          </video>
         {/* 콘텐츠 오버레이 */}
         <div className="absolute inset-0 z-10 flex items-center justify-between w-full max-w-[1300px] mx-auto px-6">
           {/* 왼쪽: 프로필 */}
