@@ -1,5 +1,11 @@
 // TeamMain2.jsx
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  startTransition,
+} from "react";
 import axios from "@/apis/axiosInstance";
 import { useParams, useNavigate } from "react-router-dom";
 import { Calendar, Users, Lock, Unlock, Edit } from "lucide-react";
@@ -13,6 +19,7 @@ import TeamStatistics from "@/components/TeamStatistics";
 import { Button } from "@/components/Button";
 import InviteLinkButton from "@/components/InviteLinkButton";
 import { ensureMyTeams } from "../utils/myTeamsStore";
+import { upsertById } from "../utils/upsertById";
 import "@/styles/scrollbar.css";
 
 // ---------- Util ----------
@@ -93,7 +100,7 @@ export default function TeamMain2() {
 
   // 달력 카드 높이를 관찰해서 다른 패널에도 동일 적용
   const calBoxRef = useRef(null);
- const [calBoxHeight, setCalBoxHeight] = useState(0); 
+  const [calBoxHeight, setCalBoxHeight] = useState(0);
   // 미팅 카드 헤더 높이
   const rightHeaderRef = useRef(null);
 
@@ -210,7 +217,9 @@ export default function TeamMain2() {
   const refreshMeetings = async () => {
     try {
       const mtgs = await apiGetMeetings();
-      setMeetings(mtgs);
+      startTransition(() => {
+        setMeetings(mtgs);
+      });
     } catch (error) {
       const { message } = handleAxiosError(error, { context: "미팅 불러오기" });
       setErr(message);
@@ -605,10 +614,10 @@ export default function TeamMain2() {
                 {showRequests && isLeader ? (
                   <span className="flex items-center gap-2">
                     요청 목록
-                    { (requests?.length ?? 0) > 0 &&
+                    {(requests?.length ?? 0) > 0 && (
                       <span className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
-                    }
-                    </span>
+                    )}
+                  </span>
                 ) : (
                   "멤버 목록"
                 )}
@@ -807,9 +816,14 @@ export default function TeamMain2() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         meetings={meetings}
-        onCreated={() => {
-          setIsModalOpen(false);
-          refreshMeetings();
+        onCreated={(createdRaw) => {
+          const created = normalizeMeeting(createdRaw);
+          setTimeout(() => {
+            startTransition(() => {
+              setMeetings((prev) => upsertById(prev, created));
+            });
+          }, 0);
+          setTimeout(refreshMeetings, 0);
         }}
       />
 

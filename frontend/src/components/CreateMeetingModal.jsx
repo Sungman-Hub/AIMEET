@@ -98,9 +98,9 @@ const CreateMeetingModal = ({
 
     try {
       // ⚠️ 서버에서도 동일한 겹침 검증을 반드시 수행해서 경쟁상황을 막아주세요.
-      await axiosInstance.post("/meetings", payload);
-      onCreated?.();
       onClose();
+      const { data: created } = await axiosInstance.post("/meetings", payload);
+      onCreated?.(created);
     } catch (error) {
       console.error("회의 생성 실패:", error);
       alert("회의 생성 중 오류가 발생했습니다.");
