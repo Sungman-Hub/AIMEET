@@ -29,12 +29,14 @@ import org.kurento.client.IceCandidateFoundEvent;
 import org.kurento.client.MediaPipeline;
 import org.kurento.client.WebRtcEndpoint;
 import org.kurento.jsonrpc.JsonUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+//import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import com.google.gson.JsonObject;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * User Session
@@ -42,9 +44,10 @@ import com.google.gson.JsonObject;
  * @author Ivan Gracia (izanmail@gmail.com)
  * @since 4.3.1
  */
+@Slf4j
 public class UserSession implements Closeable {
 
-  private static final Logger log = LoggerFactory.getLogger(UserSession.class);
+  //private static final Logger log = LoggerFactory.getLogger(UserSession.class);
 
   private final String name;
   private final WebSocketSession session;
@@ -56,7 +59,7 @@ public class UserSession implements Closeable {
   private final ConcurrentMap<String, WebRtcEndpoint> incomingMedia = new ConcurrentHashMap<>();
 
   public UserSession(final String name, String roomName, final WebSocketSession session,
-      MediaPipeline pipeline) {
+      MediaPipeline pipeline, Room room) {
 
     this.pipeline = pipeline;
     this.name = name;
@@ -187,10 +190,10 @@ public class UserSession implements Closeable {
 
   @Override
   public void close() throws IOException {
-    log.debug("PARTICIPANT {}: Releasing resources", this.name);
+    log.info("PARTICIPANT {}: Releasing resources", this.name);
     for (final String remoteParticipantName : incomingMedia.keySet()) {
 
-      log.trace("PARTICIPANT {}: Released incoming EP for {}", this.name, remoteParticipantName);
+      log.info("PARTICIPANT {}: Released incoming EP for {}", this.name, remoteParticipantName);
 
       final WebRtcEndpoint ep = this.incomingMedia.get(remoteParticipantName);
 
@@ -198,13 +201,13 @@ public class UserSession implements Closeable {
 
         @Override
         public void onSuccess(Void result) throws Exception {
-          log.trace("PARTICIPANT {}: Released successfully incoming EP for {}",
+          log.info("PARTICIPANT {}: Released successfully incoming EP for {}",
               UserSession.this.name, remoteParticipantName);
         }
 
         @Override
         public void onError(Throwable cause) throws Exception {
-          log.warn("PARTICIPANT {}: Could not release incoming EP for {}", UserSession.this.name,
+          log.info("PARTICIPANT {}: Could not release incoming EP for {}", UserSession.this.name,
               remoteParticipantName);
         }
       });
