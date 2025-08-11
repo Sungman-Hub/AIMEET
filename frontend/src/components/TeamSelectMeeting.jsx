@@ -11,11 +11,13 @@ export default function TeamSelectMeeting({
   end,
   teamId,
   meetingId,
+  meetingStatus,
 }) {
   const navigate = useNavigate();
   const toDateSafe = (v) => (v instanceof Date ? v : v ? new Date(v) : null);
 
-  const status = useMemo(() => {
+  // ⏰ 시간 기준 상태(예정/종료/참여 가능) — 기존 status를 timeStatus로 명확히
+  const timeStatus = useMemo(() => {
     const s = toDateSafe(start);
     const e = toDateSafe(end);
     const now = new Date();
@@ -24,22 +26,62 @@ export default function TeamSelectMeeting({
     return "참여하기";
   }, [start, end]);
 
-  const statusBtnClass = {
-    참여하기: "bg-[#9BE5C8] text-[#065F46] hover:brightness-95", // 민트
-    예정: "bg-[#D8CFF7] text-[#4B3F72] hover:brightness-105 cursor-not-allowed", // 연한 보라
-    종료: "bg-gray-300 text-gray-600 cursor-not-allowed", // 회색
-  }[status];
+  // 👑 소유자 여부
+  const userId = localStorage.getItem("userId");
+  const isOwner = String(ownerId) === String(userId);
 
-const enterRoom = () => {
-  const token = localStorage.getItem("accessToken");
-  const myName = localStorage.getItem("userId");
-  const roomName = meetingId;
-  const creatorId = ownerId;
+  // 🎨 버튼 스타일 프리셋
+  const BUTTON_STYLES = {
+    active: "bg-[#9BE5C8] text-[#065F46] hover:brightness-95",                // 참여/생성/입장 가능
+    waiting: "bg-[#D8CFF7] text-[#4B3F72] hover:brightness-105 cursor-not-allowed", // 대기(비활성)
+    ended: "bg-gray-300 text-gray-600 cursor-not-allowed",                    // 종료
+  };
 
-  navigate("/meeting/room", {
-    state: { token, myName, roomName, creatorId, title },
-  });
-};
+  // 🔘 버튼 구성(라벨/비활성/툴팁/스타일)
+  const btn = useMemo(() => {
+    // 0) 시간 우선: 예정/종료는 무조건 그대로 표시 + 비활성
+    if (timeStatus !== "참여하기") {
+      return {
+        label: timeStatus,                                   // "예정" | "종료"
+        disabled: true,
+        style: timeStatus === "종료" ? BUTTON_STYLES.ended : BUTTON_STYLES.waiting,
+      };
+    }
+
+    // 1) 시간상 참여 가능할 때만 상태/소유자 규칙 적용
+    //    SCHEDULED + 소유자 → "방 생성하기" (활성, enterRoom과 동일 동작)
+    if (meetingStatus === "SCHEDULED" && isOwner) {
+      return { label: "방 생성하기", disabled: false, style: BUTTON_STYLES.active };
+    }
+
+    // 2) 비소유자
+    if (!isOwner) {
+      if (meetingStatus === "OPEN") {
+        return { label: "방 입장하기", disabled: false, style: BUTTON_STYLES.active };
+      }
+      // OPEN 아님 → 비활성 + 툴팁
+      return {
+        label: "방 입장하기",
+        disabled: true,
+        style: BUTTON_STYLES.waiting,
+        tooltip: "아직 호스트가 방을 생성하지 않았습니다.",
+      };
+    }
+
+    // 3) 기본(소유자면서 OPEN 등): 참여하기
+    return { label: "참여하기", disabled: false, style: BUTTON_STYLES.active };
+  }, [timeStatus, meetingStatus, isOwner]);
+
+  const enterRoom = () => {
+    const token = localStorage.getItem("accessToken");
+    const myName = localStorage.getItem("userId");
+    const roomName = meetingId;
+    const creatorId = ownerId;
+
+    navigate("/meeting/room", {
+      state: { token, myName, roomName, creatorId, title },
+    });
+  };
 
   return (
     <div className="pb-2 group relative overflow-hidden rounded-2xl border border-purple-100/50 bg-gradient-to-br from-white via-blue-50/30 to-purple-50/20 p-5 shadow-sm transition-all duration-300 hover:shadow-lg backdrop-blur-sm">
@@ -70,18 +112,17 @@ const enterRoom = () => {
           <span className="text-[#8B74C9] font-medium">{owner ?? "-"}</span>
         </div>
 
-        {/* 상태 버튼 */}
+        {/* 상태/행동 버튼 */}
         <button
           type="button"
           onClick={() => {
-            if (status === "참여하기") {
-              enterRoom();
-            }
+            if (!btn.disabled) enterRoom();
           }}
-          disabled={status !== "참여하기"}
-          className={`w-full rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300 ${statusBtnClass}`}
+          disabled={btn.disabled}
+          title={btn.tooltip ?? ""}
+          className={`w-full rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300 ${btn.style}`}
         >
-          {status}
+          {btn.label}
         </button>
       </div>
     </div>

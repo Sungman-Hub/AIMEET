@@ -28,6 +28,8 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     switchMicDevice,
     sttSignal,
     broadcastStt,
+    roomClosed,
+    roomCloseReason,
   } = useGroupCall(token, myName, roomName);
 
   const [focusedName, setFocusedName] = useState(null);
@@ -51,7 +53,9 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       try { recognitionRef.current?.stop(); } catch { }
       setRecOn(false);
 
-      await leaveRoom(); // 캡처/연결 완전 정리 대기
+      if (!roomClosed) {
+        await leaveRoom(); // 서버가 이미 닫은 상태면 중복 호출 방지
+      }
     } finally {
       if (window.history && window.history.length > 1) navigate(-1);
       else navigate("/mypage");
@@ -224,6 +228,19 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     return () => clearTimeout(t);
   }, [sttSignal]);
 
+  // 서버에서 방 종료(roomClosed) 통지 오면: STT 정리 → 안내 → 페이지 이동
+  useEffect(() => {
+    if (!roomClosed) return;
+    try { recognitionRef.current?.stop(); } catch { }
+    setRecOn(false);
+    setNotice(roomCloseReason || "회의가 종료되었습니다.");
+    const t = setTimeout(() => {
+      if (window.history && window.history.length > 1) navigate(-1);
+      else navigate("/mypage");
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [roomClosed, roomCloseReason, navigate]);
+
   const entries = Object.entries(participants); // [ [name, participant], ... ]
   const getDisplayName = (name) => nickMap?.[name] ?? name;
 
@@ -324,8 +341,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
         open={micModalOpen}
         onClose={() => setMicModalOpen(false)}
         onConfirm={confirmMicChoice}
-        defa
-        ultId={preferredMicId}
+        defaultId={preferredMicId}
       />
     </div>
   );
