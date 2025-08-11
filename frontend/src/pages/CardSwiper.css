@@ -38,3 +38,29 @@
   box-shadow: 0 4px 12px rgba(0,0,0,0.1);
 }
 
+.swiper-wrapper {
+  pointer-events: none;
+}
+
+/* swiper 커스텀 스타일 */
+.mySwiper {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none;  /* IE 10+ */
+}
+.mySwiper::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
+
+.mySwiper .swiper-slide-active {
+  transform: scale(1.05);
+  transition: transform 0.3s ease;
+  z-index: 10;
+}
+
+.mySwiper .swiper-slide {
+  cursor: grab;
+}
+
+.mySwiper .swiper-slide:active {
+  cursor: grabbing;
+}

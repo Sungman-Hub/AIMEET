@@ -92,6 +92,7 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
         <TextField
           label="팀 이름"
           placeholder="팀 이름을 입력하세요"
+          maxLength={15}
           value={form.name}
           onChange={(e) => handleChange("name", e.target.value)}
         />

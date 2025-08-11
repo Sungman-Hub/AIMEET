@@ -31,10 +31,26 @@ class WebSocketServer:
         print(f"[DEBUG] user_room_map 내용: {self.user_room_map}")
         
         for room_id, users in self.room_users_map.items():
+            # 사용자별 닉네임 정보 수집
+            user_info_list = []
+            for user_id in users:
+                nickname = None
+                # user_room_map에서 해당 사용자의 닉네임 찾기
+                for client_info in self.user_room_map.values():
+                    if client_info["user_id"] == user_id:
+                        nickname = client_info.get("nickname", user_id)
+                        break
+                
+                if nickname and nickname != user_id:
+                    user_info_list.append(f"{user_id} ({nickname})")
+                else:
+                    user_info_list.append(str(user_id))
+            
             rooms_info.append({
                 "room_id": room_id,
                 "user_count": len(users),
-                "users": list(users)
+                "users": list(users),
+                "user_info_list": user_info_list
             })
         
         return rooms_info
@@ -51,10 +67,27 @@ class WebSocketServer:
         for key in self.room_users_map.keys():
             if str(key) == room_id_str:
                 users = self.room_users_map[key]
+                
+                # 사용자별 닉네임 정보 수집
+                user_info_list = []
+                for user_id in users:
+                    nickname = None
+                    # user_room_map에서 해당 사용자의 닉네임 찾기
+                    for client_info in self.user_room_map.values():
+                        if client_info["user_id"] == user_id:
+                            nickname = client_info.get("nickname", user_id)
+                            break
+                    
+                    if nickname and nickname != user_id:
+                        user_info_list.append(f"{user_id} ({nickname})")
+                    else:
+                        user_info_list.append(str(user_id))
+                
                 return {
                     "room_id": key,
                     "user_count": len(users),
-                    "users": list(users)
+                    "users": list(users),
+                    "user_info_list": user_info_list
                 }
         
         return None
@@ -292,6 +325,23 @@ class WebSocketServer:
                                 # 발언권 요청 메시지 생성 (닉네임 정보 포함)
                                 nickname = self.user_room_map[client_id].get("nickname", user_id)
                                 print(f"[DEBUG] 발언권 요청 시 사용자 정보: user_id={user_id}, nickname={nickname}")
+                                
+                                # 발언권 요청 토스트 메시지 생성
+                                toast_message = {
+                                    "type": "hand_raise_toast",
+                                    "user_id": user_id,
+                                    "nickname": nickname,
+                                    "room": room_id,
+                                    "message": f"{nickname}님이 발언권을 요청합니다.",
+                                    "timestamp": datetime.now().isoformat(),
+                                    "event": "hand_raised"
+                                }
+                                
+                                # 같은 방의 모든 사용자에게 토스트 메시지 전송
+                                await self.broadcast_to_room(room_id, toast_message)
+                                print(f"[INFO] 사용자 '{user_id}'의 발언권 요청 토스트가 방 '{room_id}'의 모든 사용자에게 전송되었습니다.")
+                                
+                                # 기존 발언권 요청 메시지도 전송 (기존 기능 유지)
                                 request_message = {
                                     "type": "request_speak",
                                     "user_id": user_id,
@@ -313,6 +363,26 @@ class WebSocketServer:
                 
                 # 감지된 모션에 따른 명령 전송
                 await self.send_motion_command(websocket, detection_result)
+                
+                # 두 손 감지 시 토스트 메시지 전송
+                if detection_result.get("type") == "hand_raise_toast":
+                    nickname = detection_result.get("nickname", detection_result.get("name", "Unknown"))
+                    room_id = detection_result.get("room", room_id)
+                    
+                    # 토스트 메시지 생성
+                    toast_message = {
+                        "type": "hand_raise_toast",
+                        "user_id": detection_result.get("user_id", user_id),
+                        "nickname": nickname,
+                        "room": room_id,
+                        "message": f"{nickname}님이 발언권을 요청합니다.",
+                        "timestamp": detection_result.get("timestamp", datetime.now().isoformat()),
+                        "event": detection_result.get("event", "hand_raised")
+                    }
+                    
+                    # 같은 방의 모든 사용자에게 토스트 메시지 전송
+                    await self.broadcast_to_room(room_id, toast_message)
+                    print(f"[INFO] 두 손 감지 발언권 요청 토스트가 방 '{room_id}'의 모든 사용자에게 전송되었습니다.")
                 
         except Exception as e:
             print(f"[ERROR] 프레임 처리 오류: {e}")

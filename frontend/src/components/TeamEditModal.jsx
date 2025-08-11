@@ -215,6 +215,7 @@ export default function TeamEditModal({
               </label>
               <TextField
                 value={form.name ?? ""}
+                maxLength={15}
                 onChange={(e) => onChange("name", e.target.value)}
                 placeholder="팀 이름"
                 className={`w-full ${

@@ -1,5 +1,11 @@
 // TeamMain2.jsx
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  startTransition,
+} from "react";
 import axios from "@/apis/axiosInstance";
 import { useParams, useNavigate } from "react-router-dom";
 import { Calendar, Users, Lock, Unlock, Edit } from "lucide-react";
@@ -10,11 +16,15 @@ import TeamEditModal from "@/components/TeamEditModal";
 import TeamMeetingListAll from "@/components/TeamMeetingListAll";
 import MemberRow from "@/components/TeamMemberRow";
 import TeamStatistics from "@/components/TeamStatistics";
+import { Button } from "@/components/Button";
+import InviteLinkButton from "@/components/InviteLinkButton";
+import { ensureMyTeams } from "../utils/myTeamsStore";
+import { upsertById } from "../utils/upsertById";
+import "@/styles/scrollbar.css";
 
 // ---------- Util ----------
 const toDate = (v) => (v ? new Date(v) : null);
 const pad2 = (n) => String(n).padStart(2, "0");
-const fmtHM = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const isSameDay = (a, b) =>
   a &&
   b &&
@@ -93,7 +103,6 @@ export default function TeamMain2() {
   const [calBoxHeight, setCalBoxHeight] = useState(0);
   // 미팅 카드 헤더 높이
   const rightHeaderRef = useRef(null);
-  const [rightHeaderH, setRightHeaderH] = useState(0);
 
   const myUserId = Number(localStorage.getItem("userId") || 0);
   const isLeader = useMemo(
@@ -112,6 +121,7 @@ export default function TeamMain2() {
       title: m.title,
       start,
       end,
+      ownerId: m.creator_id,
       owner: m.creator_name,
       status: m.status ?? null,
     };
@@ -207,7 +217,9 @@ export default function TeamMain2() {
   const refreshMeetings = async () => {
     try {
       const mtgs = await apiGetMeetings();
-      setMeetings(mtgs);
+      startTransition(() => {
+        setMeetings(mtgs);
+      });
     } catch (error) {
       const { message } = handleAxiosError(error, { context: "미팅 불러오기" });
       setErr(message);
@@ -441,6 +453,48 @@ export default function TeamMain2() {
     }
   };
 
+  // 팀 삭제
+  const deleteTeam = function () {
+    if (isLeader) {
+      const result = confirm("정말 삭제하시겠습니까?");
+      if (result) {
+        axios({
+          method: "DELETE",
+          url: `teams/${teamId}`,
+        })
+          .then(() => {
+            ensureMyTeams();
+            navigate("/teams");
+          })
+          .catch((err) => {
+            console.log("에러발생", err);
+          });
+      }
+    } else {
+      alert("관리자만이 팀을 삭제 할 수 있습니다.");
+    }
+  };
+
+  // 팀 탈퇴
+  const leaveTeam = function () {
+    const result = confirm("정말 삭제하시겠습니까?");
+    if (result) {
+      if (isLeader) {
+        alert("관리자는 팀을 탈퇴 할 수 없습니다.");
+      } else {
+        axios({
+          method: "DELETE",
+          url: `/teams/${teamId}/team-members`,
+        })
+          .then(() => {
+            ensureMyTeams();
+            navigate("/teams");
+          })
+          .catch((err) => console.log("에러 발생", err));
+      }
+    }
+  };
+
   if (loading) return <div className="p-10 text-center">로딩 중…</div>;
 
   return (
@@ -476,7 +530,7 @@ export default function TeamMain2() {
                   <img
                     src={team?.profileImage}
                     alt="group"
-                    className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="h-48 w-full object-cover transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
                 </div>
@@ -543,6 +597,11 @@ export default function TeamMain2() {
                           </span>
                         </span>
                       </div>
+                      {isLeader && (
+                        <div>
+                          <InviteLinkButton teamId={teamId} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -555,7 +614,9 @@ export default function TeamMain2() {
                 {showRequests && isLeader ? (
                   <span className="flex items-center gap-2">
                     요청 목록
-                    <div className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
+                    {(requests?.length ?? 0) > 0 && (
+                      <span className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
+                    )}
                   </span>
                 ) : (
                   "멤버 목록"
@@ -565,8 +626,8 @@ export default function TeamMain2() {
             </div>
 
             {/* 목록 */}
-            <div className="mt-4 hidden md:block">
-              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh]">
+            <div className="mt-4">
+              <div className="space-y-3 overflow-y-auto pr-2 max-h-[72vh] pb-6 custom-scroll">
                 {showRequests && isLeader
                   ? (requests ?? []).map((r) => (
                       <MemberRow
@@ -588,6 +649,7 @@ export default function TeamMain2() {
                         avatar={m.profileImage}
                         mode={isLeader && !m.isLeader ? "kick" : undefined}
                         teamMemberId={m.teamMemberId}
+                        email={m.email}
                         joinedAt={m.joinedAt}
                         onKick={
                           isLeader && !m.isLeader ? handleKick : undefined
@@ -595,6 +657,25 @@ export default function TeamMain2() {
                       />
                     ))}
               </div>
+              {!showRequests && isLeader ? (
+                <Button
+                  size="sm"
+                  variant="lavender"
+                  onClick={deleteTeam}
+                  className="mt-4 mr-auto"
+                >
+                  팀 삭제
+                </Button>
+              ) : !showRequests && !isLeader ? (
+                <Button
+                  size="sm"
+                  variant="lavender"
+                  onClick={leaveTeam}
+                  className="mt-4 mr-auto"
+                >
+                  팀 탈퇴
+                </Button>
+              ) : null}
             </div>
           </aside>
 
@@ -629,7 +710,7 @@ export default function TeamMain2() {
                 <div className="flex-1 min-h-0">
                   {showAllMinutes ? (
                     // 전체 회의록일 때만 스크롤 + 최대 높이 제한
-                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto">
+                    <div className="rounded-2xl border border-purple-100/50 bg-white/50 p-6 h-full max-h-[120vh] overflow-y-auto custom-scroll">
                       {meetings.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20">
                           <Calendar className="h-16 w-16 text-gray-300 mb-4" />
@@ -688,7 +769,7 @@ export default function TeamMain2() {
                 </div>
 
                 {/* 고정 상한 + 독립 스크롤 */}
-                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh]">
+                <div className="space-y-4 overflow-y-auto pr-2 max-h-[120vh] min-h-[120vh] pb-2 custom-scroll">
                   {dayMeetings.length === 0 ? (
                     <div className="h-full rounded-2xl border border-purple-100/50 bg-white/95 p-8 text-center shadow-lg backdrop-blur-sm flex flex-col items-center justify-center">
                       <Calendar className="h-12 w-12 text-gray-300 mx-auto mb-3" />
@@ -711,6 +792,7 @@ export default function TeamMain2() {
                           }`}
                           title={m.title}
                           time={`${_fmt(m.start)} ~ ${_fmt(m.end)}`}
+                          ownerId={m.ownerId}
                           owner={m.owner}
                           start={m.start}
                           end={m.end}
@@ -733,9 +815,15 @@ export default function TeamMain2() {
       <CreateMeetingModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onCreated={() => {
-          setIsModalOpen(false);
-          refreshMeetings();
+        meetings={meetings}
+        onCreated={(createdRaw) => {
+          const created = normalizeMeeting(createdRaw);
+          setTimeout(() => {
+            startTransition(() => {
+              setMeetings((prev) => upsertById(prev, created));
+            });
+          }, 0);
+          setTimeout(refreshMeetings, 0);
         }}
       />
 

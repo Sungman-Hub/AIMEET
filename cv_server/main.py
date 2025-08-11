@@ -33,6 +33,8 @@ def console_input_handler():
                     print(f"\n[INFO] 활성화된 방 목록 (총 {len(rooms)}개):")
                     for idx, room in enumerate(rooms, 1):
                         print(f"  {idx}. 방 ID: {room['room_id']} - 사용자 {room['user_count']}명")
+                        if 'user_info_list' in room and room['user_info_list']:
+                            print(f"     사용자: {', '.join(room['user_info_list'])}")
                     print()
             
             elif command == '2':
@@ -44,7 +46,10 @@ def console_input_handler():
                 if room_info:
                     print(f"\n[INFO] 방 '{room_id}' 정보:")
                     print(f"  - 사용자 수: {room_info['user_count']}명")
-                    print(f"  - 사용자 목록: {', '.join(room_info['users'])}")
+                    if 'user_info_list' in room_info and room_info['user_info_list']:
+                        print(f"  - 사용자 목록: {', '.join(room_info['user_info_list'])}")
+                    else:
+                        print(f"  - 사용자 목록: {', '.join(room_info['users'])}")
                     print()
                 else:
                     print(f"[INFO] 방 '{room_id}'이(가) 존재하지 않습니다.\n")

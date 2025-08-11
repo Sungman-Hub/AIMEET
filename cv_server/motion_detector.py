@@ -178,12 +178,16 @@ class MotionDetector:
             not state.wave_detected):
             state.wave_detected = True
             print(f"[ACTION] 두 손 흔들기 동작 감지! (사용자: {client_name}, 방: {room_name})")
+            
+            # 두 손을 들면 발언권 요청 (기존 퇴장 기능 대신)
             return {
-                "type": "leave_meeting",
-                "event": "two_hands_wave",
-                "message": "두 손을 흔들어서 회의에서 퇴장합니다",
+                "type": "hand_raise_toast",
+                "event": "two_hands_raised",
+                "message": f"{client_name}님이 발언권을 요청합니다.",
                 "room": room_name,
                 "name": client_name,
+                "user_id": client_name,
+                "nickname": client_name,
                 "timestamp": datetime.now().isoformat()
             }
         return None

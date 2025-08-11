@@ -24,14 +24,13 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     toggleCamera,
     toggleScreenShare,
     nickMap,             // A안: useGroupCall에서 내려온 닉네임 맵
+    switchMicDevice,
+    sttSignal,
+    broadcastStt,
+    roomClosed,
+    roomCloseReason,
   } = useGroupCall(token, myName, roomName);
   const [focusedName, setFocusedName] = useState(null);
-  
-  // CV 서버 연결 관련 상태
-  const cvWsRef = useRef(null);
-  const [cvConnected, setCvConnected] = useState(false);
-  const [handDetected, setHandDetected] = useState(false);
-  const frameIntervalRef = useRef(null);
   // ─────────── STT (SpeechRecognition) 상태/참조
   const SpeechRecognition = typeof window !== "undefined"
     ? (window.SpeechRecognition || window.webkitSpeechRecognition)
@@ -40,52 +39,24 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   const recOnRef = useRef(false);  // 최신 녹음 상태 ref
   const [recOn, setRecOn] = useState(false); // UI 상태용
   const isCreator = String(myName) === String(creatorId);
+  const [notice, setNotice] = useState(null);
+  const [recBusy, setRecBusy] = useState(false);
   const navigate = useNavigate();
   const handleExit = async () => {
     try {
       // STT 중이면 먼저 중지
-      try { recognitionRef.current?.stop(); } catch { /* 오류 무시 */ }
+      try { recognitionRef.current?.stop(); } catch { }
       setRecOn(false);
-      await leaveRoom(); // 캡처/연결 완전 정리 대기
+      if (!roomClosed) {
+        await leaveRoom(); // 서버가 이미 닫은 상태면 중복 호출 방지
+      }
     } finally {
       if (window.history && window.history.length > 1) navigate(-1);
       else navigate("/mypage");
     }
   };
   // 방 입장
-  useEffect(() => { 
-    joinRoom(); 
-    
-    // 브라우저 알림 권한 요청 제거 (토스트만 사용)
-    
-    // 애니메이션 스타일 추가
-    const styleElement = document.createElement('style');
-    styleElement.textContent = `
-      @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(-20px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      @keyframes fadeOut {
-        from { opacity: 1; }
-        to { opacity: 0; }
-      }
-    `;
-    document.head.appendChild(styleElement);
-    
-    // CV 서버 연결 (3초 지연)
-    const timer = setTimeout(() => {
-      connectToCvServer();
-    }, 3000);
-    
-    return () => {
-      clearTimeout(timer);
-      stopSendingFrames();
-      if (cvWsRef.current) {
-        cvWsRef.current.close();
-      }
-      document.head.removeChild(styleElement);
-    };
-  }, []);  // eslint-disable-line
+  useEffect(() => { joinRoom(); }, []); // eslint-disable-line
   const [micModalOpen, setMicModalOpen] = useState(false);
   const [preferredMicId, setPreferredMicId] = useState(
     () => localStorage.getItem("preferredMicId") || ""
@@ -105,7 +76,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     }
   };
   // MeetingTools에 내려줄 Mic 토글 래퍼
-  const { switchMicDevice } = useGroupCall(token, myName, roomName); // 이미 위에서 받아왔다면 생략
   const handleMicToggle = async (next) => {
     if (next) {
       setMicModalOpen(true); // 켜기 → 장치 선택
@@ -131,7 +101,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   };
   // STT 인스턴스 준비
   useEffect(() => {
-    if (!isCreator) return; // 방장만 생성
     if (!SpeechRecognition) {
       console.warn("Web Speech API 미지원 브라우저");
       return;
@@ -160,7 +129,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       // 연속 녹음: onend 후 재시작
       if (recOnRef.current) {
         setTimeout(() => {
-          try { recognitionRef.current?.start(); } catch { /* noop */ }
+          try { recognitionRef.current?.start(); } catch (e) { /* noop */ }
         }, 150);
       } else {
         console.log("🎙 STT 종료");
@@ -169,7 +138,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     recognitionRef.current = rec;
     // 언마운트 시 정리
     return () => {
-      try { recognitionRef.current?.stop(); } catch { /* 오류 무시 */ }
+      try { recognitionRef.current?.stop(); } catch { }
       recognitionRef.current = null;
     };
   }, [SpeechRecognition, isCreator, roomName]);
@@ -177,323 +146,88 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   useEffect(() => {
     recOnRef.current = recOn;
   }, [recOn]);
-  
-  // CV 서버 연결 함수
-  const connectToCvServer = () => {
-    console.log("[CV] CV 서버 연결 시도...");
-    // 서버 IP를 localhost로 고정 (개발 환경)
-    // 보안 연결(wss)이 실패하면 비보안 연결(ws)로 시도
-    const serverIP = "localhost";
-    const wsUrl = `ws://${serverIP}:3000`;
-    
-    const ws = new WebSocket(wsUrl);
-    cvWsRef.current = ws;
-    ws.onopen = () => {
-      console.log(`[CV] WebSocket 연결 성공: ${wsUrl}`);
-      setCvConnected(true);
-      // 닉네임 정보를 함께 전송
-      const nickname = nickMap[myName] || myName;
-      console.log(`[CV] 닉네임 정보 전송: ${myName} -> ${nickname}`);
-      ws.send(JSON.stringify({ type: 'join', name: myName, nickname: nickname, room: roomName }));
-      
-      // 연결 성공 알림 표시
-      const successNotification = document.createElement('div');
-      successNotification.className = 'cv-success-notification';
-      successNotification.style.cssText = `
-        position: fixed;
-        bottom: 100px;
-        right: 20px;
-        background-color: #4CAF50;
-        color: white;
-        padding: 12px;
-        border-radius: 8px;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        z-index: 1000;
-        animation: fadeIn 0.3s, fadeOut 0.3s 3.7s;
-      `;
-      successNotification.innerHTML = `
-        <strong>CV 서버 연결됨</strong>
-        <p>모션 인식 기능이 활성화되었습니다.</p>
-      `;
-      
-      document.body.appendChild(successNotification);
-      
-      // 4초 후 알림 제거
-      setTimeout(() => {
-        successNotification.remove();
-      }, 4000);
-    };
-    ws.onclose = (event) => {
-      console.warn(`[CV] WebSocket 연결 종료. 코드: ${event.code}`);
-      setCvConnected(false);
-      stopSendingFrames();
-      
-      // 연결 끊김 알림 표시
-      const disconnectNotification = document.createElement('div');
-      disconnectNotification.className = 'cv-disconnect-notification';
-      disconnectNotification.style.cssText = `
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        background-color: #f44336;
-        color: white;
-        padding: 12px;
-        border-radius: 8px;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        z-index: 1000;
-        animation: fadeIn 0.3s;
-      `;
-      disconnectNotification.innerHTML = `
-        <strong>CV 서버 연결 끊김</strong>
-        <p>모션 인식 기능이 일시적으로 중단되었습니다.</p>
-      `;
-      
-      document.body.appendChild(disconnectNotification);
-      
-      // 5초 후 알림 제거
-      setTimeout(() => {
-        disconnectNotification.remove();
-      }, 5000);
-    };
-    ws.onerror = (error) => {
-      console.error("[CV] WebSocket 오류:", error);
-      setCvConnected(false);
-      
-      // 오류 알림 표시
-      const errorNotification = document.createElement('div');
-      errorNotification.className = 'cv-error-notification';
-      errorNotification.style.cssText = `
-        position: fixed;
-        bottom: 60px;
-        right: 20px;
-        background-color: #ff9800;
-        color: white;
-        padding: 12px;
-        border-radius: 8px;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        z-index: 1000;
-        animation: fadeIn 0.3s;
-      `;
-      errorNotification.innerHTML = `
-        <strong>CV 서버 연결 오류</strong>
-        <p>모션 인식 서버에 연결할 수 없습니다.</p>
-      `;
-      
-      document.body.appendChild(errorNotification);
-      
-      // 5초 후 알림 제거
-      setTimeout(() => {
-        errorNotification.remove();
-      }, 5000);
-    };
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        
-        // 손 감지 처리
-        if (data.type === 'detection_result' && data.total_detections > 0) {
-          console.log('[CV] 손 감지됨:', data);
-          setHandDetected(true);
-        } else if (data.type === 'detection_result') {
-          setHandDetected(false);
-        }
-        
-        // 발언권 요청 메시지 처리
-        if (data.type === 'request_speak') {
-          console.log('[CV] 발언권 요청 메시지 수신:', data);
-          
-          // 발언권 요청자 정보 추출 (user_id로 nickMap에서 닉네임 조회)
-          const userId = data.user_id || data.name || '알 수 없는 사용자';
-          const nickname = nickMap[userId] || userId;
-          console.log(`[CV] 발언권 요청 닉네임 매핑: ${userId} -> ${nickname}`);
-          
-          // 닉네임을 포함한 메시지 생성
-          const requestMessage = `${nickname}님이 발언권을 요청합니다.`;
-          
-          // 화면에 토스트 알림 표시 (요청한 유저 정보 강조)
-          const notificationElement = document.createElement('div');
-          notificationElement.className = 'speak-request-notification';
-          notificationElement.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background-color: #4CAF50;
-            color: white;
-            padding: 16px;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-            z-index: 1000;
-            animation: fadeIn 0.3s, fadeOut 0.3s 5.7s;
-          `;
-          notificationElement.innerHTML = `
-            <strong>발언권 요청</strong>
-            <div style="margin-top: 8px; font-weight: bold; font-size: 18px;">
-              ${nickname.substring(0, 1).toUpperCase()}
-            </div>
-            <div style="margin-top: 4px;">
-              ${requestMessage}
-            </div>
-          `;
-          
-          document.body.appendChild(notificationElement);
-          
-          // 6초 후 알림 제거
-          setTimeout(() => {
-            notificationElement.remove();
-          }, 6000);
-        }
-        
-        // 다른 모션 이벤트 처리
-        if (data.type === 'leave_meeting' || data.type === 'record_start') {
-          alert(`[${data.type}] ${data.message || '이벤트가 발생했습니다.'}`);
-          if(data.type === 'leave_meeting') leaveRoom();
-        }
-        
-        // 오류 메시지 처리
-        if (data.type === 'error') {
-          console.error('[CV] 서버 오류:', data.message);
-          
-          // 오류 토스트 알림 표시
-          const errorElement = document.createElement('div');
-          errorElement.className = 'cv-error-toast';
-          errorElement.style.cssText = `
-            position: fixed;
-            top: 80px;
-            right: 20px;
-            background-color: #f44336;
-            color: white;
-            padding: 16px;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-            z-index: 1000;
-            animation: fadeIn 0.3s;
-            display: flex;
-            flex-direction: column;
-          `;
-          errorElement.innerHTML = `
-            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-              <strong style="flex-grow: 1;">CV 서버 오류</strong>
-              <span style="cursor: pointer; font-weight: bold;" id="cv-error-close">✕</span>
-            </div>
-            <p style="margin: 0 0 10px 0;">${data.message || '알 수 없는 오류가 발생했습니다.'}</p>
-            <button id="cv-reconnect-btn" style="background-color: white; color: #f44336; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold;">재연결</button>
-          `;
-          
-          document.body.appendChild(errorElement);
-          
-          // 닫기 버튼 이벤트 리스너
-          setTimeout(() => {
-            const closeBtn = document.getElementById('cv-error-close');
-            if (closeBtn) {
-              closeBtn.addEventListener('click', () => {
-                errorElement.remove();
-              });
-            }
-            
-            // 재연결 버튼 이벤트 리스너
-            const reconnectBtn = document.getElementById('cv-reconnect-btn');
-            if (reconnectBtn) {
-              reconnectBtn.addEventListener('click', () => {
-                errorElement.remove();
-                // 기존 연결 종료 후 재연결
-                if (cvWsRef.current) {
-                  cvWsRef.current.close();
-                }
-                // 1초 후 재연결 시도
-                setTimeout(() => {
-                  connectToCvServer();
-                }, 1000);
-              });
-            }
-          }, 0);
-        }
-      } catch (error) {
-        console.error('[CV] 메시지 처리 오류:', error);
-      }
-    };
-  };
-  
-  const stopSendingFrames = () => {
-    if (frameIntervalRef.current) {
-      clearInterval(frameIntervalRef.current);
-      frameIntervalRef.current = null;
-    }
-    };
-
-  // participants와 cvConnected 상태가 모두 준비되었을 때 프레임 전송을 시작
-  useEffect(() => {
-    // 비디오 프레임 전송 함수
-    const sendVideoFrameInner = () => {
-      if (!cvWsRef.current || cvWsRef.current.readyState !== WebSocket.OPEN) return;
-      const localParticipant = participants[myName];
-      if (!localParticipant || !localParticipant.rtcPeer || !localParticipant.rtcPeer.peerConnection) {
-        return; // WebRTC가 아직 준비되지 않았으면 조용히 반환
-      }
-      const peerConnection = localParticipant.rtcPeer.peerConnection;
-      const senders = peerConnection.getSenders();
-      const videoSender = senders.find(s => s.track && s.track.kind === 'video');
-      if (!videoSender || !videoSender.track || videoSender.track.readyState === 'ended') {
-        return;
-      }
-      
-      const videoTrack = videoSender.track;
-      const imageCapture = new ImageCapture(videoTrack);
-      imageCapture.grabFrame()
-        .then(imageBitmap => {
-          const canvas = document.createElement('canvas');
-          canvas.width = 320;
-          canvas.height = 240;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(imageBitmap, 0, 0, canvas.width, canvas.height);
-          const imageData = canvas.toDataURL('image/jpeg', 0.7);
-          
-          if (cvWsRef.current && cvWsRef.current.readyState === WebSocket.OPEN) {
-            cvWsRef.current.send(JSON.stringify({
-              type: 'video_frame',
-              image: imageData,
-              name: myName,
-              room: roomName,
-            }));
-          }
-        })
-        .catch((err) => {
-          console.error('[CV Send] 프레임 캡처 오류:', err);
-          stopSendingFrames(); // 오류 발생 시 전송 중단
-        });
-    };
-    
-    // 프레임 전송 시작 함수
-    const startSendingFrames = () => {
-      if (frameIntervalRef.current) return;
-      console.log("[CV] 프레임 전송 인터벌 시작.");
-      frameIntervalRef.current = setInterval(sendVideoFrameInner, 200); // 200ms 간격
-    };
-    
-    const localParticipantReady = cvConnected && participants[myName] && participants[myName].rtcPeer;
-    if (localParticipantReady) {
-      console.log("[CV] WebRTC 및 CV 서버 준비 완료. 프레임 전송을 시작합니다.");
-      startSendingFrames();
-    }
-    
-    return () => {
-      stopSendingFrames();
-    };
-  }, [participants, cvConnected, myName, roomName]);
   // 녹음 토글
-  const toggleRecording = () => {
+  const toggleRecording = async () => {
     if (!isCreator) return;
-    if (!recognitionRef.current) {
+    if (!SpeechRecognition) {
       alert("이 브라우저에서는 STT를 사용할 수 없습니다.");
       return;
     }
+    if (recBusy) return;
+    setRecBusy(true);
     try {
-      if (recOn) recognitionRef.current.stop();
-      else recognitionRef.current.start();
-      setRecOn((prev) => !prev);
-    } catch (error) {
-      console.warn("STT 토글 실패:", error?.message);
+      if (recOn) {
+        // 1) 모두에게 중지 브로드캐스트
+        broadcastStt("stop");
+        // 2) 서버 상태 패치
+        await api.patch(`/meetings/${roomName}`, { isRecording: false });
+      } else {
+        broadcastStt("start");
+        await api.patch(`/meetings/${roomName}`, { isRecording: true });
+      }
+    } catch (e) {
+      console.warn("isRecording PATCH 실패:", e?.message);
+      // 필요 시 여기에 사용자 알림 추가
+    } finally {
+      // 서버 브로드캐스트 수신 → sttSignal에서 recOn이 바뀝니다.
+      setTimeout(() => setRecBusy(false), 200);
     }
   };
+  useEffect(() => {
+    if (!sttSignal) return;
+    const { action, from } = sttSignal;
+    const who = getDisplayName(from);
+    if (action === "start") {
+      setNotice(`${who}님이 녹음을 시작했습니다. 지금부터 녹음을 시작합니다.`);
+      // 선호 마이크가 있으면 예열(선택): STT 입력이 해당 장치로 들어오도록
+      const preferred = localStorage.getItem("preferredMicId") || "";
+      prewarmMicForSTT(preferred)
+        .catch(() => { })
+        .finally(() => {
+          try {
+            recognitionRef.current?.start();
+            setRecOn(true);
+          } catch (e) {
+            console.warn("STT 자동 시작 실패:", e?.message);
+            // 일부 브라우저는 사용자 제스처 요구 → 실패 시 안내
+            alert("녹음 자동 시작에 실패했습니다. 마이크 권한 또는 브라우저 설정을 확인해주세요.");
+          }
+        });
+    } else if (action === "stop") {
+      setNotice(`${who}님이 녹음을 중지했습니다.`);
+      try { recognitionRef.current?.stop(); } catch { }
+      setRecOn(false);
+    }
+    const t = setTimeout(() => setNotice(null), 2500);
+    return () => clearTimeout(t);
+  }, [sttSignal]);
+  // 서버에서 방 종료(roomClosed) 통지 오면: STT 정리 → 안내 → 페이지 이동
+  useEffect(() => {
+    if (!roomClosed) return;
+    try { recognitionRef.current?.stop(); } catch { }
+    setRecOn(false);
+    setNotice(roomCloseReason || "회의가 종료되었습니다.");
+    const t = setTimeout(() => {
+      if (window.history && window.history.length > 1) navigate(-1);
+      else navigate("/mypage");
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [roomClosed, roomCloseReason, navigate]);
+
+  // 두 손 감지 발언권 요청 토스트 이벤트 수신
+  useEffect(() => {
+    const handleHandRaiseToast = (event) => {
+      const { message } = event.detail;
+      setNotice(message);
+      setTimeout(() => setNotice(null), 3000);
+    };
+
+    window.addEventListener('handRaiseToast', handleHandRaiseToast);
+    
+    return () => {
+      window.removeEventListener('handRaiseToast', handleHandRaiseToast);
+    };
+  }, []);
   const entries = Object.entries(participants); // [ [name, participant], ... ]
   const getDisplayName = (name) => nickMap?.[name] ?? name;
   // 포커스 여부에 따라 그리드 구성만 변경 (컴포넌트는 동일 인스턴스 유지)
@@ -502,6 +236,11 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     : "grid w-full h-full gap-4 grid-cols-[repeat(auto-fit,minmax(240px,1fr))] auto-rows-[1fr]";
   return (
     <div className="meeting-room flex flex-col w-full h-full p-4 gap-4">
+      {notice && (
+        <div className="fixed top-3 right-3 z-50 rounded-md bg-black/80 text-white px-3 py-2 text-sm shadow">
+          {notice}
+        </div>
+      )}
       {/* 타이틀 + (방장 전용) 녹음 버튼 */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">
@@ -511,8 +250,10 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
           <button
             type="button"
             onClick={toggleRecording}
+            disabled={recBusy}
             className={`px-3 py-1.5 rounded-lg text-white text-sm font-semibold transition
-              ${recOn ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
+               ${recOn ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
+            style={recBusy ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
             title={recOn ? "녹음 중지" : "녹음 시작하기"}
           >
             {recOn ? "녹음 중지" : "녹음 시작하기"}
@@ -580,19 +321,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
         onConfirm={confirmMicChoice}
         defaultId={preferredMicId}
       />
-      
-      {/* CV 서버 연결 상태 및 손 감지 표시 */}
-      <div className="absolute bottom-4 right-4 flex flex-col gap-2">
-        <div className={`px-3 py-2 rounded-lg text-white text-sm font-medium ${cvConnected ? 'bg-green-600' : 'bg-gray-500'}`}>
-          {cvConnected ? 'CV 서버 연결됨' : 'CV 서버 연결 중...'}
-        </div>
-        {handDetected && (
-          <div className="px-3 py-2 rounded-lg bg-yellow-500 text-white text-sm font-medium flex items-center">
-            <span className="mr-2">👋</span>
-            <span>손이 감지되었습니다! (2초간 유지 시 발언권 요청)</span>
-          </div>
-        )}
-      </div>
     </div>
   );
 };
