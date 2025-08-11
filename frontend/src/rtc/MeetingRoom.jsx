@@ -42,6 +42,8 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
   const [notice, setNotice] = useState(null);
   const [recBusy, setRecBusy] = useState(false);
   const navigate = useNavigate();
+  // 닉네임 표시 유틸은 의존성 배열에서 참조되므로 위쪽에 선언
+  const getDisplayName = useCallback((name) => nickMap?.[name] ?? name, [nickMap]);
   const handleExit = async () => {
     try {
       // STT 중이면 먼저 중지
@@ -229,7 +231,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     };
   }, []);
   const entries = Object.entries(participants); // [ [name, participant], ... ]
-  const getDisplayName = useCallback((name) => nickMap?.[name] ?? name, [nickMap]);
   // 포커스 여부에 따라 그리드 구성만 변경 (컴포넌트는 동일 인스턴스 유지)
   const gridClass = focusedName
     ? "grid w-full h-full gap-3 grid-cols-[repeat(auto-fit,minmax(160px,1fr))] grid-rows-[auto_1fr]"
