@@ -107,7 +107,7 @@ function MiniBar({ data, height = 100, radius = 12 }) {
 function StatCard({ children, gradient, className = "" }) {
   return (
     <div
-      className={`rounded-3xl ${gradient} p-8 shadow-lg hover:shadow-xl transition-all duration-300 ${className}`}
+      className={`rounded-3xl ${gradient} p-8 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 ${className}`}
     >
       {children}
     </div>
@@ -247,12 +247,14 @@ export default function TeamStatistics({ meetings = [] }) {
   }, [last6Months]);
 
   return (
-    <aside className="col-span-12 md:col-span-3 max-h-[120vh] min-h-[120vh] flex flex-col">
-      <div className="flex flex-col gap-6 h-full">
-        {/* 헤더 */}
-        <div className="text-center py-4">
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">팀 통계</h2>
-          <p className="text-slate-500 text-sm">Team Analytics</p>
+      <aside className="col-span-12 md:col-span-3">
+        <div className="sticky top-2">
+          <div className="flex flex-col gap-8 max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain pr-1 pb-8 min-h-0">
+          {/* 헤더 */}
+          <div className="text-center py-4">
+            <h2 className="text-2xl font-bold text-slate-800 mb-2">팀 통계</h2>
+            <p className="text-slate-500 text-sm">Team Analytics</p>
+          </div>
         </div>
 
         {/* 이번 달 회의 - 메인 카드 */}
@@ -260,7 +262,7 @@ export default function TeamStatistics({ meetings = [] }) {
           gradient="bg-gradient-to-br from-purple-50 via-white to-purple-100"
           className="flex-1 border border-purple-100"
         >
-          <div className="flex items-center gap-3 mb-4">
+          <div className="flex items-center gap-3 mb-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center text-white text-xl">
               📊
             </div>
@@ -290,7 +292,7 @@ export default function TeamStatistics({ meetings = [] }) {
           gradient="bg-gradient-to-br from-emerald-50 via-white to-teal-50"
           className="flex-1 border border-emerald-100"
         >
-          <div className="flex items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-xl">
               📅
             </div>

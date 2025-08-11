@@ -36,8 +36,8 @@ export default function TeamSelectMeeting({
   };
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-purple-100/50 bg-gradient-to-br from-white via-blue-50/30 to-purple-50/20 p-5 shadow-sm transition-all duration-300 hover:shadow-lg hover:scale-[1.02] backdrop-blur-sm">
-      <div className="absolute inset-0 bg-gradient-to-br from-[#C9B8F2] to-[#B8A7E6] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+    <div className="pb-2 group relative overflow-hidden rounded-2xl border border-purple-100/50 bg-gradient-to-br from-white via-blue-50/30 to-purple-50/20 p-5 shadow-sm transition-all duration-300 hover:shadow-lg backdrop-blur-sm">
+      <div className="absolute inset-0" />
       <div className="relative z-10">
         <div className="mb-3 flex items-center gap-3">
           <button
