@@ -31,9 +31,9 @@ public class GoogleLoginService {
     private final UserService userService;
     private final JwtProvider jwtProvider; // JWT 토큰 생성기
     private final RedisTemplate<String, String> redisTemplate;
-//    private static final String CLIENT_ID = "801502737323-rqhio3oe13q7qdcgbdqtatc59b10chp1.apps.googleusercontent.com"; // OAuth 클라이언트 ID
+    private static final String CLIENT_ID = "801502737323-rqhio3oe13q7qdcgbdqtatc59b10chp1.apps.googleusercontent.com"; // OAuth 클라이언트 ID
     // 프론트 엔드에서도 동일한 CLIENT_ID로 사용해야함!!!
-    private static final String CLIENT_ID = "407408718192.apps.googleusercontent.com";  // Google OAuth Playground용
+//    private static final String CLIENT_ID = "407408718192.apps.googleusercontent.com";  // Google OAuth Playground용
 
     public ResponseEntity<?> login(GoogleLoginRequest request) {
         try {
