@@ -167,6 +167,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
         </div>
       }
       onClose={onClose}
+      zClass="z-[1400]"
     >
       <div className="flex flex-col gap-4">
         {/* --------- STEP 1: 닉네임 --------- */}

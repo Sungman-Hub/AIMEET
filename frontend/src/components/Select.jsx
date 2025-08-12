@@ -30,7 +30,7 @@ const Select = ({
                     position="popper"
                     align="start"
                     className={cn(
-                        "w-[--radix-select-trigger-width] mt-1 bg-white rounded-md border border-[#C9BFFB] shadow-lg overflow-hidden z-50"
+                        "w-[--radix-select-trigger-width] mt-0.5 bg-white rounded-md border border-[#C9BFFB] shadow-lg overflow-hidden z-[1400]"
                     )}
                 >
 
