@@ -288,10 +288,12 @@ export default function useGroupCall(token, myName, roomName) {
                         // 녹음 중인 경우 중지
                         console.log('[CV] 손 스와이프로 인한 녹음 중지 - STT 중지');
                         broadcastStt("stop");
+                        axios.patch(`/meetings/${roomName}`, { isRecording: false });
                     } else {
                         // 녹음 중이 아닌 경우 시작
                         console.log('[CV] 손 스와이프로 인한 녹음 시작 - STT 시작');
                         broadcastStt("start");
+                        axios.patch(`/meetings/${roomName}`, { isRecording: true });
                     }
                 }
                 break;
