@@ -7,6 +7,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
 import Logo from "@/components/Logo";
+import { subscribeLoginModal } from "@/utils/loginModalBus";
 
 const Header = () => {
   const { isLoggedIn, logout, user, notifications } = useAuth(); // user 정보 가져오기
@@ -67,6 +68,11 @@ const Header = () => {
       navigate("/"); // 필요 시 메인으로 이동
     }
   };
+
+  useEffect(() => {
+    const unsubscribe = subscribeLoginModal(() => setLoginModalOpen(true));
+    return unsubscribe; // 언마운트 시 정리
+  }, []);
 
   /* ───────────────────────── 바깥 클릭 감지 */
   useEffect(() => {

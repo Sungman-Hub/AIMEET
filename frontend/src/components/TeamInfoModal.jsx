@@ -10,7 +10,7 @@ import {
   upsertTeamState,
 } from "@/utils/myTeamsStore";
 
-const TeamInfoModal = ({ open, onClose, team }) => {
+const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
   const shouldOpen = open && !!team;
   const userId = Number(localStorage.getItem("userId"));
 
@@ -50,6 +50,13 @@ const TeamInfoModal = ({ open, onClose, team }) => {
     team;
 
   const handleJoin = async (event) => {
+    
+    // 로그인 가드
+    if (!userId) {
+      onRequireLogin?.(); // 부모(TeamList)에서 로그인 모달 띄우기
+      return;
+    }
+
     if (event.target.title === "이동하기") {
       navigate(`/teams/${curTeamId}`);
       return;
@@ -70,7 +77,7 @@ const TeamInfoModal = ({ open, onClose, team }) => {
   };
 
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={onClose} zClass="z-[1100]">
       {/* 상단 */}
       <div className="flex gap-8">
         <img
