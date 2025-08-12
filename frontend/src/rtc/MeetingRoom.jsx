@@ -28,7 +28,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     sttSignal,
     broadcastStt,
     roomClosed,
-    roomCloseReason,
+    roomCloseReason
   } = useGroupCall(token, myName, roomName);
   const [focusedName, setFocusedName] = useState(null);
   // ─────────── STT (SpeechRecognition) 상태/참조
@@ -156,6 +156,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       return;
     }
     if (recBusy) return;
+    
     setRecBusy(true);
     try {
       if (recOn) {
