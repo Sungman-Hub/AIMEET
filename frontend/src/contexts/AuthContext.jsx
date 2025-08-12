@@ -4,13 +4,14 @@ import { useNavigate } from "react-router-dom";
 import { ensureMyTeams } from "../utils/myTeamsStore";
 import axios from "@/apis/axiosInstance";
 import { toast } from "react-toastify";
+import { acceptPendingInviteIfAny } from "../utils/invite";
 
 const AuthContext = createContext();
 const baseUrl = import.meta.env.VITE_API_BASE_URL;
 
 export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
-  
+
   const [isLoggedIn, setIsLoggedIn] = useState(
     !!localStorage.getItem("accessToken")
   );
@@ -42,6 +43,7 @@ export const AuthProvider = ({ children }) => {
           if (token && userId) {
             await bootstrapAuth(token, userId);
             await fetchAndSetProfile(userId); // 프로필 동기화
+            try { await acceptPendingInviteIfAny(axios); } catch { }
           }
         }
       }
@@ -112,6 +114,7 @@ export const AuthProvider = ({ children }) => {
       setIsLoggedIn(true);              // 헤더 등 즉시 반영
       fetchAndSetProfile(userId);       // 프로필 복구
       bootstrapAuth(token, userId);     // 알림·SSE 복구
+      acceptPendingInviteIfAny(axios).catch(() => { });
     }
   }, []);
 
@@ -131,10 +134,19 @@ export const AuthProvider = ({ children }) => {
     // 🔥 로그인 직후 신뢰 가능한 서버 데이터로 프로필 채우기
     await fetchAndSetProfile(userId);
 
+    try {
+      await acceptPendingInviteIfAny(axios);
+    } catch (e) {
+      console.error("로그인 후 초대 자동 수락 실패:", e);
+    }
+
+    const next = sessionStorage.getItem("nextAfterLogin");
+    if (next) sessionStorage.removeItem("nextAfterLogin");
+
     // 같은 탭에서도 헤더 등 즉시 반영(필요시)
     window.dispatchEvent(new Event("storage"));
 
-    navigate("/teams");
+    navigate(next || "/teams");
   };
 
   const logout = () => {
@@ -166,13 +178,13 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ 
-        isLoggedIn, 
-        user, 
+      value={{
+        isLoggedIn,
+        user,
         updateUser,
-        login, 
-        logout, 
-        notifications, 
+        login,
+        logout,
+        notifications,
         setNotifications
       }}
     >
