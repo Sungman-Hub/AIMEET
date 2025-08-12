@@ -29,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @RestController
@@ -113,8 +114,10 @@ public class TeamController {
             } catch (IOException e) {
                 throw new IllegalArgumentException("요청 형식이 잘못되었습니다.");
             }
-            
-            TeamResponseDto response = teamService.updateTeam(teamId, authenticatedUser.getUserId(), requestDto, teamImage, deleteImage);
+            boolean deleteImageFlag = Boolean.parseBoolean(
+                    Optional.ofNullable(deleteImage).orElse("false")
+            );
+            TeamResponseDto response = teamService.updateTeam(teamId, authenticatedUser.getUserId(), requestDto, teamImage, deleteImageFlag);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             log.error("Error updating team {}: {}", teamId, e.getMessage());

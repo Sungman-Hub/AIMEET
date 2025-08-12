@@ -218,16 +218,16 @@ public class TeamService {
     /**
      * 팀 정보 수정
      */
-    @Transactional
-    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto) {
-        return updateTeam(teamId, userId, requestDto, null);
-    }
+//    @Transactional
+//    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto) {
+//        return updateTeam(teamId, userId, requestDto, null);
+//    }
 
     /**
      * 팀 정보 수정 (이미지 포함)
      */
     @Transactional
-    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto, MultipartFile teamImage, String deleteImage) {
+    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto, MultipartFile teamImage, boolean deleteImage) {
         log.info("팀 수정 시작 - teamId: {}, userId: {}", teamId, userId);
 
         Team team = teamRepository.findById(teamId)
@@ -246,7 +246,7 @@ public class TeamService {
         }
 
         // 이미지 삭제 요청 처리
-        if (deleteImage != null && "true".equals(deleteImage.trim())) {
+        if (deleteImage) {
             if (team.getProfileImage() != null) {
                 fileStorageService.delete(team.getProfileImage());
                 String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (team.getCategory()) {
@@ -343,10 +343,10 @@ public class TeamService {
     /**
      * 팀 정보 수정 (이미지 포함)
      */
-    @Transactional
-    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto, MultipartFile teamImage) {
-        return updateTeam(teamId, userId, requestDto, teamImage, null);
-    }
+//    @Transactional
+//    public TeamResponseDto updateTeam(Long teamId, Long userId, TeamUpdateRequestDto requestDto, MultipartFile teamImage) {
+//        return updateTeam(teamId, userId, requestDto, teamImage, null);
+//    }
 
     /**
      * 팀 삭제
