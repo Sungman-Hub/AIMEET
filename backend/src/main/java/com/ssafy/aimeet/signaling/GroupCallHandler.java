@@ -22,6 +22,7 @@ import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.repository.UserRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import com.ssafy.aimeet.meeting.service.MeetingService;
 
 import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 @ConditionalOnProperty(name = "kurento.enabled", havingValue = "true", matchIfMissing = false)
 public class GroupCallHandler extends TextWebSocketHandler {
 
+    private final MeetingService meetingService;
     private final RoomManager roomManager;
     private final JwtProvider jwtProvider;
     private final UserRepository userRepository;
@@ -44,13 +46,14 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private final ConcurrentMap<String, ScheduledFuture<?>> delayedClosers = new ConcurrentHashMap<>();
     private static final long CLOSE_GRACE_MS = 10_000L; // 10초 (원하면 설정값으로 빼세요)
 
-    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry) {
+    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry, MeetingService meetingService) {
         this.roomManager = roomManager;
         this.jwtProvider = jwtProvider;
         this.userRepository = userRepository;
         this.meetingRepository = meetingRepository;
         this.attendanceLogRepository = attendanceLogRepository;
         this.registry = registry;
+        this.meetingService = meetingService;
     }
 
     @Override
@@ -285,6 +288,15 @@ public class GroupCallHandler extends TextWebSocketHandler {
                     if (meeting != null) {
                         meeting.closeNow();
                         meetingRepository.save(meeting);
+
+                        try {
+                            // 종료 시간 업데이트 및 출석 계산
+                            User creator = meeting.getCreator();
+                            meetingService.endMeeting(meeting.getMeetingId(), creator);
+                        } catch (Exception e) {
+                            log.warn("회의 종료/출석 계산 중 오류", e);
+                        }
+                        log.info("회의 종료 처리 완료(meetingId={})", meetingId);
                     }
                     roomManager.removeRoom(room);
                 }
@@ -491,6 +503,13 @@ public class GroupCallHandler extends TextWebSocketHandler {
         if (meeting != null) {
             meeting.closeNow();
             meetingRepository.save(meeting);
+            try {
+                // 종료 시간 업데이트 및 출석 계산
+                User creator = meeting.getCreator();
+                meetingService.endMeeting(meeting.getMeetingId(), creator);
+            } catch (Exception e) {
+                log.warn("회의 종료/출석 계산 중 오류", e);
+            }
             log.info("회의 종료 처리 완료(meetingId={})", meetingId);
         }
 

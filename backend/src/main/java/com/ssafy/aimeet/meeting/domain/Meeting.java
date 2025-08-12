@@ -70,8 +70,8 @@ public class Meeting {
 
     @PrePersist
     void onCreate() {
-        if (this.createdAt == null) this.createdAt = Instant.now(); // 생성 시각 자동 기록!!!
-        if (this.meetingStatus == null) this.meetingStatus = MeetingStatus.SCHEDULED; // 기본 상태!!!
+        if (this.createdAt == null) this.createdAt = Instant.now(); // 생성 시각 자동 기록
+        if (this.meetingStatus == null) this.meetingStatus = MeetingStatus.SCHEDULED; // 기본 상태
     }
 
     public void updateSummary(String summary) {
