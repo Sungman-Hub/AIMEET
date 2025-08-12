@@ -141,7 +141,7 @@ public class MeetingSummaryService {
         for (SttLog log : logs) {
             String nickname = userRepository.findById(log.getUser().getUserId())
                     .map(User::getNickname).orElse("알 수 없음");
-            builder.append(nickname).append(": ").append(log.getSttText()).append("\n");
+            logOnlyBuilder.append(nickname).append(": ").append(log.getSttText()).append("\n");
         }
 
         // STT 로그 길이 체크
