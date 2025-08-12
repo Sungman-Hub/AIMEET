@@ -10,6 +10,9 @@ import PlusButton from "@/components/PlusButton";
 import TeamListCard from "@/components/TeamListCard";
 import TeamInfoModal from "@/components/TeamInfoModal";
 import TeamCreateModal from "@/components/TeamCreateModal";
+import LoginRequiredModal from "@/components/LoginRequiredModal";
+import { useNavigate } from "react-router-dom";
+import { openLoginModal } from "@/utils/loginModalBus";
 
 import HobbyIcon from "@/assets/icon/hobby_icon.png";
 import BusinessIcon from "@/assets/icon/business_icon.png";
@@ -18,6 +21,24 @@ import SocialIcon from "@/assets/icon/social_icon.png";
 import AllIcon from "@/assets/icon/all_icon.png";
 
 const TeamList = function () {
+
+  const navigate = useNavigate();
+  
+  // 로그인 여부 판단
+  const isAuthed = !!localStorage.getItem("userId") || !!localStorage.getItem("accessToken");
+
+  // 로그인 요구 모달
+  const [openLogin, setOpenLogin] = useState(false);
+
+  // 공통 가드: 비로그인 시 모달, 로그인 시 콜백 실행
+  const guard = (fn) => () => {
+    if (!isAuthed) {
+      setOpenLogin(true);
+      return;
+    }
+    fn?.();
+  };
+
   // 무한스크롤
   const scrollRef = useRef(null); // 스크롤 감시
   const sentinelRef = useRef(null); // 바닥 감시
@@ -223,7 +244,7 @@ const TeamList = function () {
         <div className="mt-auto p-6">
           <Button
             className="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-3"
-            onClick={() => setOpenCreate(true)}
+            onClick={guard(() => setOpenCreate(true))} // 가드 적용
           >
             팀 생성
           </Button>
@@ -322,10 +343,7 @@ const TeamList = function () {
           open={!!selected}
           team={selected}
           onClose={() => setSelected(null)}
-          onRequestJoin={(id) => {
-            console.log("참여 요청:", id);
-            setSelected(null);
-          }}
+          onRequireLogin={() => openLoginModal()}
         />
       )}
 
@@ -334,6 +352,16 @@ const TeamList = function () {
         onClose={() => setOpenCreate(false)}
         onTeamCreated={() => {
           fetchTeamList();
+        }}
+      />
+
+      {/* 로그인 요구 모달 */}
+      <LoginRequiredModal
+        open={openLogin}
+        onClose={() => setOpenLogin(false)}
+        onLogin={() => {
+          setOpenLogin(false);
+          openLoginModal();   // ⬅️ 헤더의 로그인 모달 오픈
         }}
       />
     </div>
