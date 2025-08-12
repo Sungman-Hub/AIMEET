@@ -385,47 +385,85 @@ export default function TeamMain2() {
       </button>
     );
 
-  // 팀 정보 수정 모달 상태
-  const [editForm, setEditForm] = useState({
-    name: "",
-    category: "",
-    description: "",
-    maxMembers: "",
-    previewImage: "",
+  // 편집 초기값 만들기 - yang 추가
+  const makeInitialEdit = (team) => ({
+    name: team?.name || "",
+    category: team?.category || "",
+    description: team?.description || "",
+    maxMembers: team?.maxMembers ?? "",
+    previewImage: team?.profileImage || "",
     file: null,
-    adminLocked: false,
+    adminLocked: !!team?.adminLocked,
+    deleteTeamImage: false, // 삭제 플래그
   });
 
+  // 편집 상태 - yang 수정
+  const [editForm, setEditForm] = useState(makeInitialEdit(null));
+
+  // 기준 스냅샷 (팀이 바뀌면 재계산) - yang 추가
+  const initialEdit = useMemo(() => makeInitialEdit(team), [team]);
+
+  //  - yang 수정
   useEffect(() => {
     if (!team) return;
-    setEditForm((prev) => {
-      // 기존 blob URL revoke
-      if (prev.previewImage?.startsWith?.("blob:")) {
-        URL.revokeObjectURL(prev.previewImage);
-      }
-      return {
-        name: team.name || "",
-        category: team.category || "",
-        description: team.description || "",
-        maxMembers: team.maxMembers ?? "",
-        previewImage: team.profileImage || "",
-        file: null,
-        adminLocked: !!team.adminLocked,
-      };
-    });
-  }, [team]);
+    setEditForm(initialEdit);
+  }, [team, initialEdit]);
 
+  // blob URL 정리 - yang 추가
+  const revokeIfBlob = (url) => {
+    if (url?.startsWith?.("blob:")) URL.revokeObjectURL(url);
+  };
+
+  // 모달 열기: 항상 현재 팀 기준 스냅샷으로 초기화 - yang 추가
+  const openEdit = () => {
+    revokeIfBlob(editForm.previewImage);
+    setEditForm(initialEdit);
+    setEditOpen(true);
+  };
+
+  // 모달 취소: 리셋 후 닫기 - yang 추가
+  const handleCancelEdit = () => {
+    revokeIfBlob(editForm.previewImage);
+    setEditForm(initialEdit);   // 리셋
+    setEditOpen(false);
+  };
+
+  // 변경 여부 계산 - yang 추가
+  const hasChanges = useMemo(() => {
+    const f = editForm, i = initialEdit;
+    const diffText = (a="", b="") => String(a).trim() !== String(b).trim();
+    const diffNum  = (a, b) => Number(a ?? "") !== Number(b ?? "");
+    const diffBool = (a, b) => Boolean(a) !== Boolean(b);
+
+    if (diffText(f.name, i.name)) return true;
+    if (diffText(f.category, i.category)) return true;
+    if (diffText(f.description, i.description)) return true;
+    if (diffNum (f.maxMembers, i.maxMembers)) return true;
+    if (diffBool(f.adminLocked, i.adminLocked)) return true;
+
+    // 이미지 변경
+    if (f.file) return true;            // 새 파일 업로드
+    if (f.deleteTeamImage) return true; // 삭제 요청
+
+    return false;
+  }, [editForm, initialEdit]);
+
+  // 파일 선택 핸들러 - yang 수정
   const onFile = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
     setEditForm((p) => {
-      if (p.previewImage?.startsWith?.("blob:")) {
-        URL.revokeObjectURL(p.previewImage);
-      }
-      return { ...p, file: f, previewImage: URL.createObjectURL(f) };
+      revokeIfBlob(p.previewImage);
+      return {
+        ...p,
+        file: f,
+        previewImage: URL.createObjectURL(f),
+        deleteTeamImage: false, // 새 파일 선택 시 삭제 플래그 해제
+      };
     });
   };
 
+  // 저장 로직: deleteImage/파일 전송 분기 - yang 수정
   const onSaveTeam = async () => {
     try {
       const payload = {
@@ -436,16 +474,22 @@ export default function TeamMain2() {
         leader_id: team.leaderId,
         adminLocked: !!editForm.adminLocked,
       };
+
       const fd = new FormData();
-      fd.append(
-        "team",
-        new Blob([JSON.stringify(payload)], { type: "application/json" })
-      );
-      if (editForm.file) fd.append("teamImage", editForm.file);
+      fd.append("team", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+
+      if (editForm.deleteTeamImage) {
+        fd.append("deleteImage", "true");     // ✅ 삭제만
+      } else if (editForm.file) {
+        fd.append("teamImage", editForm.file); // ✅ 업로드만
+      }
+
       await axios.patch(`/teams/${teamId}`, fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
+
       const t = await apiGetTeam();
+      revokeIfBlob(editForm.previewImage);
       setTeam(t);
       setEditOpen(false);
     } catch (error) {
@@ -541,7 +585,7 @@ export default function TeamMain2() {
                     {isLeader && (
                       <button
                         type="button"
-                        onClick={() => setEditOpen(true)}
+                        onClick={openEdit}
                         className="absolute right-4 top-4 rounded-xl p-2 transition-all duration-300 hover:bg-purple-100 active:scale-95"
                         title="팀 정보 수정"
                       >
@@ -572,12 +616,12 @@ export default function TeamMain2() {
                         <div
                           className={`flex h-7 w-7 items-center justify-center rounded-lg 
                           ${
-                            team?.adminLocked
+                            team?.locked
                               ? "bg-gradient-to-br from-purple-500 to-pink-400"
                               : "bg-gradient-to-br from-purple-500 to-emerald-400"
                           }`}
                         >
-                          {team?.adminLocked ? (
+                          {team?.locked ? (
                             <Lock className="h-3 w-3 text-white" />
                           ) : (
                             <Unlock className="h-3 w-3 text-white" />
@@ -834,12 +878,12 @@ export default function TeamMain2() {
         <TeamEditModal
           open={editOpen && isLeader}
           form={editForm}
-          onChange={(key, value) =>
-            setEditForm((prev) => ({ ...prev, [key]: value }))
-          }
+          hasChanges={hasChanges}
+          minMembersAllowed={Math.max(2, Number(team?.currentMembers ?? 0))}
+          onChange={(key, value) => setEditForm(prev => ({ ...prev, [key]: value }))}
           onFileChange={onFile}
           onSubmit={onSaveTeam}
-          onCancel={() => setEditOpen(false)}
+          onCancel={handleCancelEdit}
         />
       )}
     </div>
