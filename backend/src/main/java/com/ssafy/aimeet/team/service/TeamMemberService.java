@@ -225,11 +225,19 @@ public class TeamMemberService {
         // 탈퇴 후 현재 멤버 수 확인
         long newCurrentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
         
-        // 팀이 잠겨있고, 현재 멤버 수가 최대 멤버 수보다 적으면 잠금 해제
+        // 인원이 가득 찼다가 나간 경우 잠금 상태 처리
         if (team.getLocked() && newCurrentAcceptedCount < team.getMaxMembers()) {
-            log.info("팀 멤버가 줄어들어 잠금을 해제합니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
-                    team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
-            team.unlockTeam();
+            // adminLocked=true인 경우 잠금 상태 유지
+            if (team.getAdminLocked()) {
+                log.info("관리자 잠금 상태로 인해 팀 잠금 상태 유지 - teamId: {}, currentMembers: {}, maxMembers: {}, locked: {}, adminLocked: {}", 
+                        team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers(), team.getLocked(), team.getAdminLocked());
+            } 
+            // adminLocked=false인 경우 잠금 해제
+            else {
+                log.info("팀 멤버가 줄어들어 잠금을 해제합니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
+                        team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
+                team.unlockTeam();
+            }
         }
 
         log.info("팀 탈퇴 완료. teamId: {}, userId: {}, 현재 멤버 수: {}, 팀 잠금 상태: {}", 
@@ -443,11 +451,19 @@ public class TeamMemberService {
         // 삭제 후 현재 멤버 수 확인
         long newCurrentAcceptedCount = teamMemberRepository.countAcceptedMembersByTeam(team);
         
-        // 팀이 잠겨있고, 현재 멤버 수가 최대 멤버 수보다 적으면 잠금 해제
+        // 인원이 가득 찼다가 나간 경우 잠금 상태 처리
         if (team.getLocked() && newCurrentAcceptedCount < team.getMaxMembers()) {
-            log.info("팀 멤버가 줄어들어 잠금을 해제합니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
-                    team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
-            team.unlockTeam();
+            // adminLocked=true인 경우 잠금 상태 유지
+            if (team.getAdminLocked()) {
+                log.info("관리자 잠금 상태로 인해 팀 잠금 상태 유지 - teamId: {}, currentMembers: {}, maxMembers: {}, locked: {}, adminLocked: {}", 
+                        team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers(), team.getLocked(), team.getAdminLocked());
+            } 
+            // adminLocked=false인 경우 잠금 해제
+            else {
+                log.info("팀 멤버가 줄어들어 잠금을 해제합니다 - teamId: {}, currentMembers: {}, maxMembers: {}", 
+                        team.getTeamId(), newCurrentAcceptedCount, team.getMaxMembers());
+                team.unlockTeam();
+            }
         }
         
         log.info("팀 멤버 삭제 완료. teamMemberId: {}, 팀 ID: {}, 삭제된 사용자 ID: {}, 팀장 ID: {}, 상태: {}, 현재 멤버 수: {}, 팀 잠금 상태: {}", 
