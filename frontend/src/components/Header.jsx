@@ -7,6 +7,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
 import Logo from "@/components/Logo";
+import { subscribeLoginModal } from "@/utils/loginModalBus";
 
 const Header = () => {
   const { isLoggedIn, logout, user, notifications } = useAuth(); // user 정보 가져오기
@@ -68,6 +69,11 @@ const Header = () => {
     }
   };
 
+  useEffect(() => {
+    const unsubscribe = subscribeLoginModal(() => setLoginModalOpen(true));
+    return unsubscribe; // 언마운트 시 정리
+  }, []);
+
   /* ───────────────────────── 바깥 클릭 감지 */
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -99,6 +105,12 @@ const Header = () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [userMenuOpen, onNotification]);
+
+  useEffect(() => {
+    const open = () => setLoginModalOpen(true);
+    window.addEventListener("aimeet:open-login-modal", open);
+    return () => window.removeEventListener("aimeet:open-login-modal", open);
+  }, []);
 
   // 모든 훅 호출 후에 렌더링 분기
   if (isLanding) return null;

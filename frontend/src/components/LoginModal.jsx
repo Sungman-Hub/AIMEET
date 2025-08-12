@@ -11,7 +11,7 @@ const LoginModal = function ({ isOpen, loginModalClose }) {
 
   // isOpen === true라면 Modal 띄우기
   return (
-    <Modal title="" onClose={loginModalClose} claaName="flex items-center">
+    <Modal title="" zClass="z-[1300]" closeOnBackdrop={false} onClose={loginModalClose} >
       <div className="flex flex-col justify-center items-center">
         <div style={{ transform: 'scale(1.3)', transformOrigin: 'center' }}>
           <Logo size={33} aria-label="홈으로 이동" className="my-12" />
