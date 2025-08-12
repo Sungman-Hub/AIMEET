@@ -547,11 +547,28 @@ public class TeamService {
             team.updateMaxMembers(newMaxMembers);
             log.info("maxMembers 수정 완료 - teamId: {}, 새 maxMembers: {}", team.getTeamId(), newMaxMembers);
             
-            // 4. 팀이 잠겨있고, 새로운 maxMembers가 현재 멤버 수보다 크면 잠금 해제
-            if (team.getLocked() && newMaxMembers > currentMembers) {
-                log.info("팀 인원이 늘어나서 잠금을 해제합니다 - teamId: {}, 현재 멤버: {}, 새 maxMembers: {}", 
-                        team.getTeamId(), currentMembers, newMaxMembers);
-                team.unlockTeam();
+            // 4. 인원을 딱 맞게 수정하는 경우 자동으로 잠금
+            if (newMaxMembers == currentMembers) {
+                if (!team.getLocked()) {
+                    team.lockTeam();
+                    log.info("인원을 딱 맞게 수정하여 팀을 자동으로 잠급니다 - teamId: {}, 현재 멤버: {}, 새 maxMembers: {}", 
+                            team.getTeamId(), currentMembers, newMaxMembers);
+                }
+            }
+            // 5. 팀이 잠겨있고, 새로운 maxMembers가 현재 멤버 수보다 크면 잠금 해제
+            else if (team.getLocked() && newMaxMembers > currentMembers) {
+                if (team.getAdminLocked()) {
+                    // adminLocked=true인 경우, 관리자가 의도적으로 인원을 늘리면 locked와 adminLocked 모두 해제
+                    team.unlockTeam();
+                    team.adminUnlockTeam();
+                    log.info("관리자가 인원을 늘려서 모든 잠금을 해제합니다 - teamId: {}, 현재 멤버: {}, 새 maxMembers: {}, locked: {}, adminLocked: {}", 
+                            team.getTeamId(), currentMembers, newMaxMembers, team.getLocked(), team.getAdminLocked());
+                } else {
+                    // 일반적인 자동 잠금 해제
+                    team.unlockTeam();
+                    log.info("팀 인원이 늘어나서 잠금을 해제합니다 - teamId: {}, 현재 멤버: {}, 새 maxMembers: {}", 
+                            team.getTeamId(), currentMembers, newMaxMembers);
+                }
             }
         }
 
