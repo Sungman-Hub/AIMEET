@@ -39,6 +39,7 @@ public class MeetingSummaryService {
 
     private Set<String> koreanStopWords;
     private static final int TOKEN_THRESHOLD = 150_000; // sonnet 3.7 토큰 한도: 20만
+    private static final int LOG_MAX_LEN = 100;
 
     // 불용어 파일 로드
     @PostConstruct
@@ -145,8 +146,8 @@ public class MeetingSummaryService {
         }
 
         // STT 로그 길이 체크
-        if (logOnlyBuilder.length() < 500) {
-            log.warn("STT 로그가 500자 미만이어서 요약하지 않음 ({}자)", logOnlyBuilder.length());
+        if (logOnlyBuilder.length() < LOG_MAX_LEN) {
+            log.warn("STT 로그가 {}자 미만이어서 요약하지 않음 ({}자)", LOG_MAX_LEN, logOnlyBuilder.length());
             return Optional.empty();
         }
 
