@@ -174,7 +174,6 @@ public class MeetingService {
         return Optional.of(toResponse(meeting));
     }
 
-    // 미팅 정보 목록 조회 (시작 시간 기준 정렬된 목록)
     @Transactional(readOnly = true)
     public List<MeetingListResponse> getMeetingsByTeam(Long teamId, User user) {
         Team team = teamRepository.findById(teamId).orElseThrow();
@@ -209,34 +208,7 @@ public class MeetingService {
                 .map(m -> toListResponse(m, attendeeMap.getOrDefault(m.getMeetingId(), List.of())))
                 .toList();
     }
-
     // 미팅 종료
-    @Transactional
-    public Optional<MeetingResponse> endMeeting(Long meetingId, User user) {
-        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
-        // 미팅을 찾을 수 없을 시
-        if (optionalMeeting.isEmpty()) {
-            log.warn("회의 종료 실패 - 미팅 ID {} 없음", meetingId);
-            return Optional.empty();
-        }
-
-        Meeting meeting = optionalMeeting.get();
-        Team team = meeting.getTeam();
-
-        // 미팅 생성한 사람
-        if (!user.getUserId().equals(meeting.getCreator().getUserId())) {
-            log.warn("회의 종료 실패 - 유저 {} 는 미팅 생성자가 아님", user.getUserId());
-            return Optional.empty();
-        }
-
-        meeting.updateEndTime(Instant.now()); // UTC 기준
-
-        // 출석 로그 계산
-        List<AttendanceResponse> attendanceList = calculateAttendanceForMeeting(meeting);
-
-        log.info("미팅 종료 완료. 미팅 ID: {}", meetingId);
-        return Optional.of(MeetingResponse.from(meeting, attendanceList));
-    }
 
     // 미팅 출석 계산하는 함수
     private List<AttendanceResponse> calculateAttendanceForMeeting(Meeting meeting) {
@@ -286,6 +258,34 @@ public class MeetingService {
             log.info("출석 처리 완료 - 출석 ID: {}", attendance.getAttendanceId());
         }
         return result;
+    }
+    // 미팅 정보 목록 조회 (시작 시간 기준 정렬된 목록)
+
+    @Transactional
+    public Optional<MeetingResponse> endMeeting(Long meetingId, User user) {
+        Optional<Meeting> optionalMeeting = meetingRepository.findById(meetingId);
+        // 미팅을 찾을 수 없을 시
+        if (optionalMeeting.isEmpty()) {
+            log.warn("회의 종료 실패 - 미팅 ID {} 없음", meetingId);
+            return Optional.empty();
+        }
+
+        Meeting meeting = optionalMeeting.get();
+        Team team = meeting.getTeam();
+
+        // 미팅 생성한 사람
+        if (!user.getUserId().equals(meeting.getCreator().getUserId())) {
+            log.warn("회의 종료 실패 - 유저 {} 는 미팅 생성자가 아님", user.getUserId());
+            return Optional.empty();
+        }
+
+//        meeting.updateEndTime(Instant.now()); // UTC 기준
+
+        // 출석 로그 계산
+        List<AttendanceResponse> attendanceList = calculateAttendanceForMeeting(meeting);
+
+        log.info("미팅 종료 완료. 미팅 ID: {}", meetingId);
+        return Optional.of(MeetingResponse.from(meeting, attendanceList));
     }
 
     // 미팅 수정
