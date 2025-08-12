@@ -569,6 +569,11 @@ public class TeamMemberService {
             throw new AccessDeniedException("팀장만 초대 링크를 생성할 수 있습니다.");
         }
 
+        // 팀 잠금 여부 확인
+        if (Boolean.TRUE.equals(team.getLocked())) {
+            throw new IllegalStateException("팀이 잠겨 있어 초대 링크를 생성할 수 없습니다.");
+        }
+
         // 현재 가입 인원 수 체크
         int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
         if (currentMembers >= team.getMaxMembers()) {
