@@ -11,7 +11,7 @@ import TeamListCard from "@/components/TeamListCard";
 import TeamInfoModal from "@/components/TeamInfoModal";
 import TeamCreateModal from "@/components/TeamCreateModal";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { openLoginModal } from "@/utils/loginModalBus";
 
 import HobbyIcon from "@/assets/icon/hobby_icon.png";
@@ -21,11 +21,7 @@ import SocialIcon from "@/assets/icon/social_icon.png";
 import AllIcon from "@/assets/icon/all_icon.png";
 import UpScroll from "@/assets/icon/UpScroll.svg";
 
-import { useNavigate, useLocation } from "react-router-dom";
-
 const TeamList = function () {
-  const navigate = useNavigate();
-
   // 로그인 여부 판단
   const isAuthed =
     !!localStorage.getItem("userId") || !!localStorage.getItem("accessToken");
