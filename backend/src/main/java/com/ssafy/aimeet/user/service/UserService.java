@@ -8,6 +8,7 @@ import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
+import com.ssafy.aimeet.team.repository.TeamRepository;
 import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
@@ -35,6 +36,7 @@ public class UserService {
     private final MeetingRepository meetingRepository;
     private final AttendanceRepository attendanceRepository;
     private final TeamMemberRepository teamMemberRepository;
+    private final TeamRepository teamRepository;
 
     private final FileStorageService fileStorageService;
 
@@ -97,9 +99,22 @@ public class UserService {
             user.setNickname(newNickname);
         }
 
-        if (request.getIsDel() != null) {
-            user.setDel(request.getIsDel()); // Boolean -> boolean 자동 언박싱
-            System.out.println("탈퇴 상태 반영됨: " + request.getIsDel());
+        // 탈퇴 처리
+        if (Boolean.TRUE.equals(request.getIsDel())) {
+            // 팀장 여부 체크
+            if (teamRepository.existsByLeader(user)) {
+                // 메시지는 프론트 정책에 맞게
+                throw new IllegalStateException("팀장으로 있는 팀을 먼저 위임하거나 삭제해야 탈퇴할 수 있습니다.");
+            }
+
+            // 내가 가입된 모든 팀 멤버십 제거 (PENDING/ACCEPTED 모두 제거)
+            teamMemberRepository.deleteAllByUser(user);
+
+            // 사용자 is_del = true
+            user.setDel(true);
+        } else if (request.getIsDel() != null && !request.getIsDel()) {
+            // 재가입
+            user.setDel(false);
         }
 
         // 프로필 이미지 새로 업로드한 경우

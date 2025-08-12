@@ -47,6 +47,11 @@ public class InviteService {
             return TeamResponseDto.from(team, current);
         }
 
+        // 팀 잠금 여부 체크 (잠금이면 수락 불가)
+        if (Boolean.TRUE.equals(team.getLocked()) || Boolean.TRUE.equals(team.getAdminLocked())) {
+            throw new IllegalStateException("팀이 잠겨 있어 초대를 수락할 수 없습니다.");
+        }
+
         // 정원 체크 (정원 도달/초과 시 가입 불가)
         int currentMembers = teamMemberRepository.countAcceptedMembersByTeam(team);
         if (currentMembers >= team.getMaxMembers()) {
