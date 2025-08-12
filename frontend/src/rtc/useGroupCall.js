@@ -29,15 +29,15 @@ export default function useGroupCall(token, myName, roomName) {
     // 방을 나갔는지 추적하는 상태 (재연결 방지용)
     const [hasLeftRoom, setHasLeftRoom] = useState(false);
     useEffect(() => { nickMapRef.current = nickMap; }, [nickMap]);
-    
+
     const WS_URL = `wss://i13a503.p.ssafy.io:3001/groupcall?token=${token}`;
-    
+
     const sendMessage = useCallback((msg) => {
         const json = JSON.stringify(msg);
         console.log("📤 Send:", json);
         wsRef.current?.send(json);
     }, []);
-    
+
     // 닉네임 조회 (이미 있으면 skip)
     const ensureNickname = useCallback(async (id) => {
         if (!id) return null;
@@ -58,7 +58,7 @@ export default function useGroupCall(token, myName, roomName) {
             return String(id);
         }
     }, []);
-    
+
     // 모든 캡처를 강제로 중지하는 유틸
     const hardStopAllCapture = useCallback(() => {
         const stopStream = (s) => s && s.getTracks().forEach(t => { try { t.stop(); } catch (err) { console.warn('Track stop error:', err); } });
@@ -134,7 +134,7 @@ export default function useGroupCall(token, myName, roomName) {
             console.warn("hardStopAllCapture error:", err);
         }
     }, [meRef]);
-    
+
     const broadcastStt = useCallback((action) => {
         // 쿨다운 중이면 조작 무시
         if (sttCooldown) {
@@ -144,11 +144,11 @@ export default function useGroupCall(token, myName, roomName) {
 
         // action: "start" | "stop"
         sendMessage({ id: "sttControl", action, name: myName, room: roomName });
-        
+
         // 녹음 상태 추적
         setIsRecording(action === "start");
         console.log(`[STT] 녹음 상태 변경: ${action === "start" ? "시작" : "중지"}`);
-        
+
         // 쿨다운 시작 (5초)
         setSttCooldown(true);
         if (sttCooldownTimeoutRef.current) {
@@ -158,36 +158,36 @@ export default function useGroupCall(token, myName, roomName) {
             setSttCooldown(false);
             console.log('[STT] 쿨다운이 해제되었습니다.');
         }, 5000);
-        
+
         return true;
     }, [sendMessage, myName, roomName, sttCooldown]);
-    
+
     const leaveRoom = useCallback(async () => {
         // 방을 나간 상태로 표시 (재연결 방지)
         setHasLeftRoom(true);
-        
+
         // 카메라를 먼저 끄기 (CV WebSocket 연결 해제를 위해)
         setCameraOn(false);
-        
+
         // 서버 알림은 에러나도 그냥 진행
         try { sendMessage({ id: "leaveRoom" }); } catch (err) { console.warn('leaveRoom 메시지 전송 실패:', err); }
-        
+
         // STT 쿨다운 타이머 정리
         if (sttCooldownTimeoutRef.current) {
             clearTimeout(sttCooldownTimeoutRef.current);
             sttCooldownTimeoutRef.current = null;
         }
         setSttCooldown(false);
-        
+
         // joinRoom 재시도 타임아웃 정리
         if (joinRoomTimeoutRef.current) {
             clearTimeout(joinRoomTimeoutRef.current);
             joinRoomTimeoutRef.current = null;
         }
-        
+
         // CV WebSocket 연결 해제 (재연결 방지)
         disconnectCvServer();
-        
+
         // ⬇️ 가장 중요: 모든 캡처/공유 트랙을 먼저 종료
         hardStopAllCapture();
         // 참가자 정리 (로컬 포함)
@@ -202,22 +202,22 @@ export default function useGroupCall(token, myName, roomName) {
         // WebSocket 종료
         try { if (wsRef.current) wsRef.current.close(); } finally { wsRef.current = null; }
     }, [sendMessage, hardStopAllCapture, participantsRef]);
-    
-        // 서버 강제 종료 시에만 쓰는 정리 함수
+
+    // 서버 강제 종료 시에만 쓰는 정리 함수
     const handleServerRoomClosed = useCallback((reason) => {
         try {
             // 카메라를 먼저 끄기 (CV WebSocket 연결 해제를 위해)
             setCameraOn(false);
-            
+
             // joinRoom 재시도 타임아웃 정리
             if (joinRoomTimeoutRef.current) {
                 clearTimeout(joinRoomTimeoutRef.current);
                 joinRoomTimeoutRef.current = null;
-        }
-            
+            }
+
             // CV WebSocket 연결 해제 (재연결 방지)
             disconnectCvServer();
-            
+
             // 캡처/송신 트랙 전부 끄기
             hardStopAllCapture();
             // 참가자 정리 (로컬 포함)
@@ -234,17 +234,21 @@ export default function useGroupCall(token, myName, roomName) {
             try { if (wsRef.current) wsRef.current.close(); } finally { wsRef.current = null; }
         }
     }, [hardStopAllCapture, participantsRef, setCameraOn]);
-    
+
+    const isRecordingRef = useRef(isRecording);
+    useEffect(() => { isRecordingRef.current = isRecording; }, [isRecording]);
+
     const handleCvMessage = useCallback((data) => {
+        const isRec = isRecordingRef.current;
         switch (data.type) {
             case 'welcome':
                 console.log('[CV WebSocket] 환영 메시지:', data.message);
                 break;
-            
+
             case 'join_ack':
                 console.log('[CV WebSocket] 방 입장 확인:', data);
                 break;
-            
+
             case 'request_speak':
                 console.log('[CV] 발언권 요청:', data);
                 // 발언권 요청 시 토스트만 표시하고 STT는 시작하지 않음
@@ -253,7 +257,7 @@ export default function useGroupCall(token, myName, roomName) {
                     // STT 시작 코드 제거 (토스트는 hand_raise_toast 이벤트로 처리됨)
                 }
                 break;
-            
+
             case 'hand_raise_toast': {
                 console.log('[CV] 두 손 감지 발언권 요청 토스트:', data);
                 // 토스트 메시지를 MeetingRoom으로 전달하기 위해 이벤트 발생
@@ -267,7 +271,7 @@ export default function useGroupCall(token, myName, roomName) {
                 window.dispatchEvent(toastEvent);
                 break;
             }
-            
+
             case 'leave_meeting':
                 console.log('[CV] 회의 퇴장:', data);
                 // 모션 인식으로 회의 퇴장 시 자동으로 leaveRoom 실행
@@ -275,40 +279,40 @@ export default function useGroupCall(token, myName, roomName) {
                     console.log('[CV] 두 손 감지로 인한 자동 회의 퇴장');
                     // 약간의 지연 후 자동 퇴장 (사용자가 확인할 수 있도록)
                     setTimeout(() => {
+                        axios.patch(`/meetings/${roomName}`, { isRecording: false });
                         leaveRoom();
                     }, 2000);
                 }
                 break;
-            
-            case 'record_start':
+
+            case 'record_start': {
                 console.log('[CV] 녹음 토글:', data);
-                // 스와이프 모션으로 녹음 시작/중지 토글
                 if (data.event === 'hand_swipe') {
-                    if (isRecording) {
-                        // 녹음 중인 경우 중지
-                        console.log('[CV] 손 스와이프로 인한 녹음 중지 - STT 중지');
-                        broadcastStt("stop");
-                        axios.patch(`/meetings/${roomName}`, { isRecording: false });
-                    } else {
-                        // 녹음 중이 아닌 경우 시작
-                        console.log('[CV] 손 스와이프로 인한 녹음 시작 - STT 시작');
-                        broadcastStt("start");
-                        axios.patch(`/meetings/${roomName}`, { isRecording: true });
+                    // (선택) 간단 쿨다운
+                    if (!window.__sttCooldown) {
+                        window.__sttCooldown = true;
+                        setTimeout(() => (window.__sttCooldown = false), 5000);
+                        const action = isRec ? "stop" : "start";
+                        // ✅ 서버로 직접 브로드캐스트 (기존 handleMessage의 sttControl 분기가 처리)
+                        sendMessage({ id: "sttControl", action, name: myName, room: roomName });
+                        // (선택) 서버 상태 패치 유지
+                        axios.patch(`/meetings/${roomName}`, { isRecording: action === "start" });
                     }
                 }
                 break;
-            
+            }
+
             case 'detection_result':
                 if (data.total_detections > 0) {
                     console.log('[CV] 모션 감지:', data);
                 }
                 break;
-            
+
             default:
                 console.log('[CV WebSocket] 알 수 없는 메시지 타입:', data.type);
         }
-    }, [broadcastStt, leaveRoom, isRecording]);
-    
+    }, [leaveRoom]);
+
     // Python CV 서버 WebSocket 연결
     const cvWsRef = useRef(null);
     const [cvWsConnected, setCvWsConnected] = useState(false);
@@ -316,7 +320,7 @@ export default function useGroupCall(token, myName, roomName) {
     const cvReconnectTimeoutRef = useRef(null);
     const videoCanvasRef = useRef(null);
     const videoContextRef = useRef(null);
-    
+
     // Python CV 서버 연결
     const connectCvServer = useCallback(async () => {
         // 이미 연결 중이거나 재연결 중이면 중복 실행 방지
@@ -335,7 +339,6 @@ export default function useGroupCall(token, myName, roomName) {
             // 먼저 닉네임을 확보
             const nickname = await ensureNickname(myName);
             console.log('[CV WebSocket] 닉네임 확보 완료:', nickname);
-            
             const ws = new WebSocket('wss://i13a503.p.ssafy.io:3000/');
             // const ws = new WebSocket('ws://localhost:3000/');
             cvWsRef.current = ws;
@@ -349,7 +352,7 @@ export default function useGroupCall(token, myName, roomName) {
                     clearTimeout(cvReconnectTimeoutRef.current);
                     cvReconnectTimeoutRef.current = null;
                 }
-                
+
                 // 닉네임이 확보된 후 방 입장 메시지 전송
                 const joinMessage = {
                     type: 'join',
@@ -416,7 +419,7 @@ export default function useGroupCall(token, myName, roomName) {
             cvWsRef.current = null;
         }
         setCvWsConnected(false);
-        
+
         // 현재 활성화된 비디오 스트림 정리
         if (videoCanvasRef.current) {
             videoCanvasRef.current = null;
@@ -442,13 +445,13 @@ export default function useGroupCall(token, myName, roomName) {
 
             // 로컬 비디오 스트림 가져오기
             const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            
+
             // 전역적으로 스트림 추적 (권한 해제를 위해)
             if (!window.mediaStreams) {
                 window.mediaStreams = [];
             }
             window.mediaStreams.push(stream);
-            
+
             const video = document.createElement('video');
             video.srcObject = stream;
             video.play();
@@ -470,10 +473,10 @@ export default function useGroupCall(token, myName, roomName) {
                 try {
                     // 비디오 프레임을 캔버스에 그리기
                     videoContextRef.current.drawImage(video, 0, 0, 640, 480);
-                    
+
                     // 캔버스를 Base64로 인코딩
                     const imageData = videoCanvasRef.current.toDataURL('image/jpeg', 0.8);
-                    
+
                     // WebSocket으로 전송
                     if (cvWsRef.current && cvWsRef.current.readyState === WebSocket.OPEN) {
                         cvWsRef.current.send(JSON.stringify({
@@ -486,7 +489,7 @@ export default function useGroupCall(token, myName, roomName) {
                     }
                 } catch (error) {
                     console.error('[CV] 프레임 전송 오류:', error);
-                    if(videoContextRef.current.drawImage === undefined){
+                    if (videoContextRef.current.drawImage === undefined) {
                         console.log("drawImage is undefined");
                         return;
                     }
@@ -525,7 +528,7 @@ export default function useGroupCall(token, myName, roomName) {
         console.log(track);
         return onMic;
     };
-    
+
     const toggleCamera = (onCamera) => {
         setCameraOn(onCamera);
         const stream = meRef.current?.rtcPeer?.peerConnection?.getLocalStreams?.()[0];
@@ -534,7 +537,7 @@ export default function useGroupCall(token, myName, roomName) {
         console.log(track);
         return onCamera;
     };
-    
+
     const switchMicDevice = useCallback(async (deviceId) => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -566,7 +569,7 @@ export default function useGroupCall(token, myName, roomName) {
             return false;
         }
     }, []);
-    
+
     const addParticipant = useCallback((name, isLocal = false) => {
         const participant = createParticipant(name, sendMessage);
         console.log("✅ addParticipant called for:", name);
@@ -576,7 +579,7 @@ export default function useGroupCall(token, myName, roomName) {
         }
         setParticipants((prev) => ({ ...prev, [name]: participant }));
     }, [sendMessage]);
-    
+
     const removeParticipant = useCallback((name) => {
         console.log(`❌ [${name}] 퇴장`);
         setParticipants((prev) => {
@@ -588,7 +591,7 @@ export default function useGroupCall(token, myName, roomName) {
             return updated;
         });
     }, []);
-    
+
     const handleMessage = useCallback(
         (message) => {
             const parsed = JSON.parse(message.data);
@@ -670,7 +673,7 @@ export default function useGroupCall(token, myName, roomName) {
                 case "sttControl": {
                     const { action, name } = parsed; // name = 발신자
                     setSttSignal({ action, from: name, ts: Date.now() });
-                    
+
                     // 다른 사용자가 STT를 시작/중지해도 내 상태 변수 업데이트
                     if (action === "start" || action === "stop") {
                         setIsRecording(action === "start");
@@ -678,7 +681,7 @@ export default function useGroupCall(token, myName, roomName) {
                     }
                     break;
                 }
-                
+
                 case "roomClosed": {
                     // 서버가 방을 닫았다는 공식 통지
                     const reason = parsed?.message || "호스트가 회의를 종료했습니다.";
@@ -694,7 +697,7 @@ export default function useGroupCall(token, myName, roomName) {
         },
         [addParticipant, removeParticipant, myName, ensureNickname, handleServerRoomClosed]
     );
-    
+
     const joinRoom = useCallback(() => {
         // 방을 나간 상태라면 재연결 시도하지 않음
         if (hasLeftRoom) {
@@ -744,7 +747,7 @@ export default function useGroupCall(token, myName, roomName) {
                 clearTimeout(joinRoomTimeoutRef.current);
                 joinRoomTimeoutRef.current = null;
             }
-            
+
             if (ws) ws.close();
             return undefined;
         };
@@ -774,7 +777,7 @@ export default function useGroupCall(token, myName, roomName) {
             sendVideoFrame();
         }
     }, [cvWsConnected, cameraOn, sendVideoFrame, hasLeftRoom]);
-    
+
     return {
         participants,
         me: meRef,
