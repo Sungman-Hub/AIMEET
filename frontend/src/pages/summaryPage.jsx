@@ -279,7 +279,7 @@ const SummaryPage = () => {
                   <ArrowLeft className="w-6 h-6 text-purple-600" />
                 </button>
                 <h1 className="text-2xl md:text-3xl font-bold text-gray-800">
-                  회의 요약
+                  회의록
                 </h1>
               </div>
 
@@ -457,71 +457,47 @@ const SummaryPage = () => {
               </div>
 
               {/* 요약 내용 섹션 */}
-              <div className="flex-1 flex flex-col">
-                <div className="flex-1 p-6 overflow-hidden">
-                  {meetingData.summary ? (
-                    editMode && editableFields.includes("summary") ? (
-                      <div className="h-full">
-                        <textarea
-                          value={editData.summary}
-                          onChange={(e) => {
-                            setEditData((prev) => ({
-                              ...prev,
-                              summary: e.target.value,
-                            }));
-                            // 자동 높이 조정
-                            e.target.style.height = "auto";
-                            e.target.style.height =
-                              Math.max(500, e.target.scrollHeight) + "px";
-                          }}
-                          className="w-full min-h-[500px] p-4 border border-gray-300 rounded-lg resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all duration-200"
-                          placeholder="회의 요약을 입력하세요."
-                          style={{
-                            fontFamily:
-                              'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
-                            fontSize: "14px",
-                            lineHeight: "1.5",
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      // 마크다운 커스텀
-                      <ReactMarkdown
-                        components={{
-                          h1: ({ ...props }) => (
-                            <h1
-                              className="text-2xl font-bold mt-6 mb-4"
-                              {...props}
-                            />
-                          ),
-                          h2: ({ ...props }) => (
-                            <h2
-                              className="text-xl font-semibold mt-4 mb-3"
-                              {...props}
-                            />
-                          ),
-                          li: ({ ...props }) => (
-                            <li className="ml-4 mb-1 list-disc" {...props} />
-                          ),
-                          p: ({ ...props }) => (
-                            <p className="mb-2" {...props} />
-                          ),
+              <div className="flex-1 flex flex-col pt-4">
+                <div className="flex-1 px-6 pb-6 overflow-hidden">
+                  {editMode && editableFields.includes("summary") ? (
+                    <div className="h-full">
+                      <textarea
+                        value={editData.summary}
+                        onChange={(e) => {
+                          setEditData((prev) => ({ ...prev, summary: e.target.value }));
+                          e.target.style.height = "auto";
+                          e.target.style.height = Math.max(500, e.target.scrollHeight) + "px";
                         }}
-                      >
-                        {meetingData.summary}
-                      </ReactMarkdown>
-                    )
+                        className="w-full min-h-[500px] p-4 border border-gray-300 rounded-lg resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all duration-200"
+                        placeholder="회의 요약을 마크다운으로 입력하세요. (예: # 개요, - 할 일)"
+                        style={{
+                          fontFamily:
+                            'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
+                          fontSize: "14px",
+                          lineHeight: "1.5",
+                        }}
+                      />
+                    </div>
+                  ) : meetingData.summary ? (
+                    <ReactMarkdown
+                      components={{
+                        h1: ({ ...props }) => <h1 className="text-2xl font-bold mt-6 mb-4" {...props} />,
+                        h2: ({ ...props }) => <h2 className="text-xl font-semibold mt-4 mb-3" {...props} />,
+                        li: ({ ...props }) => <li className="ml-4 mb-1 list-disc" {...props} />,
+                        p: ({ ...props }) => <p className="mb-2" {...props} />,
+                      }}
+                    >
+                      {meetingData.summary}
+                    </ReactMarkdown>
                   ) : (
                     <div className="flex flex-col items-center justify-center h-full text-center min-h-[500px]">
                       <div className="w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-purple-100 to-indigo-100 rounded-full flex items-center justify-center shadow-sm">
                         <div className="text-4xl">📝</div>
                       </div>
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                        요약이 준비되지 않았습니다
-                      </h3>
+                      <h3 className="text-lg font-semibold text-gray-700 mb-2">요약이 준비되지 않았습니다</h3>
                       <p className="text-gray-500 text-sm leading-relaxed max-w-sm">
                         {meetingStatus === "after"
-                          ? "수정하기를 통해 회의 요약을 추가해주세요."
+                          ? "수정하기 버튼을 눌러 요약을 작성해 주세요."
                           : "회의 종료 후 요약을 작성할 수 있습니다."}
                       </p>
                     </div>
