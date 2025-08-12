@@ -133,20 +133,14 @@ export default function MeetingFilesPanel({ meetingId, teamId, currentUserId, me
     }
   };
 
-  const apiBase =
-  (axios.defaults?.baseURL && axios.defaults.baseURL.replace(/\/+$/, "")) ||
-  (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, ""));
-
-  const buildDownloadUrl = (fileId) =>
-  `${apiBase}/meeting-files/${fileId}/download`;
-    
   const downloadWithCookie = async (fileId, fileName = "download") => {
-    const url = buildDownloadUrl(fileId);
-    const res = await fetch(url, { credentials: "include" }); 
-    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
-    const blob = await res.blob();
-    const a = document.createElement("a");
+       const res = await axios.get(`/meeting-files/${fileId}/download`, {
+      responseType: "blob",
+      withCredentials: true, 
+    });
+    const blob = res.data;
     const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
     a.href = blobUrl;
     a.download = fileName;
     document.body.appendChild(a);
@@ -194,7 +188,7 @@ export default function MeetingFilesPanel({ meetingId, teamId, currentUserId, me
         onDragOver={onDragOver}
         className="rounded-lg border border-dashed border-gray-300 p-3 text-xs text-gray-500 bg-white hover:bg-gray-50 transition-colors"
       >
-        이 영역으로 파일을 드래그 앤 드롭하거나, ‘파일 업로드’를 클릭하세요.
+        파일을 업로드하세요.
         <div className="mt-1">
           허용 확장자: jpg, jpeg, png, pdf, docx, pptx, xlsx, zip, txt, csv, mp4, mp3 / {MAX_FILE_MB}MB 이하
         </div>
