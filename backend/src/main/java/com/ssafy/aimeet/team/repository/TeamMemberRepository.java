@@ -7,6 +7,7 @@ import com.ssafy.aimeet.user.domain.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -110,4 +111,8 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
      * 유저의 가입된 팀의 갯수
      */
     int countByUser_UserIdAndStatus(Long userId, MemberStatus status); // status = 'ACCEPTED'
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from TeamMember tm where tm.user = :user")
+    void deleteAllByUser(@Param("user") User user);
 }
