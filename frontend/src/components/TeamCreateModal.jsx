@@ -8,6 +8,8 @@ import { Button } from "@/components/Button";
 import axios from "@/apis/axiosInstance";
 import { ensureMyTeams } from "@/utils/myTeamsStore";
 import ReactSelect from "react-select";
+import { useNavigate } from "react-router-dom";
+
 
 /* ★ 초기 상태 분리 */
 const initialForm = {
@@ -34,6 +36,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
 
   // userId 가져오기
   const userId = localStorage.getItem("userId");
+
+  // navigate 설정
+  const navigate = useNavigate();
 
   /* ★ 모달이 닫힐 때 상태 초기화 */
   useEffect(() => {
@@ -64,11 +69,12 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
         fd.append("teamImage", form.profileImage);
       }
 
-      await axios.post("/teams", fd); // Content-Type은 axios가 자동 설정
+      const { data } = await axios.post("/teams", fd); // Content-Type은 axios가 자동 설정
       setForm(initialForm);
       await ensureMyTeams(userId);
       onClose();
       onTeamCreated();
+      navigate(`/teams/${data.teamId}`);
     } catch (err) {
       console.error("팀 생성 실패:", err.response?.data || err.message);
     }

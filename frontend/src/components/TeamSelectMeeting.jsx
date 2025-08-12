@@ -33,8 +33,8 @@ export default function TeamSelectMeeting({
   // 🎨 버튼 스타일 프리셋
   const BUTTON_STYLES = {
     active: "bg-[#9BE5C8] text-[#065F46] hover:brightness-95",                // 참여/생성/입장 가능
-    waiting: "bg-[#D8CFF7] text-[#4B3F72] hover:brightness-105 cursor-not-allowed", // 대기(비활성)
-    ended: "bg-gray-300 text-gray-600 cursor-not-allowed",                    // 종료
+    waiting: "bg-[#D8CFF7] text-[#4B3F72] hover:brightness-105", // 대기(비활성)
+    ended: "bg-gray-300 text-gray-600",                    // 종료
   };
 
   // 🔘 버튼 구성(라벨/비활성/툴팁/스타일)
@@ -61,7 +61,7 @@ export default function TeamSelectMeeting({
       }
       // OPEN 아님 → 비활성 + 툴팁
       return {
-        label: "방 입장하기",
+        label: "방 생성대기",
         disabled: true,
         style: BUTTON_STYLES.waiting,
         tooltip: "아직 호스트가 방을 생성하지 않았습니다.",
