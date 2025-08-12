@@ -1,4 +1,5 @@
 import TeamListCard from "../components/TeamListCard";
+import { useRef } from "react";
 import TeamBoxCard from "../components/TeamBoxCard";
 import TeamMeetingList from "../components/TeamMeetingList";
 import axios from "@/apis/axiosInstance";
@@ -6,11 +7,6 @@ import { Button } from "../components/Button";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profile from "@/assets/video/purple.mp4";
-import emailIcon from "../assets/icon/email_icon.png";
-import admissionIcon from "../assets/icon/admission_icon.png";
-import maleIcon from "../assets/icon/male_icon.png";
-import femaleIcon from "../assets/icon/female_icon.png";
-import editIcon from "../assets/icon/edit_icon.png";
 
 // MyPage.jsx 상단 import 추가
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -18,6 +14,13 @@ import { FreeMode } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/free-mode";
 import { useMemo } from "react";
+
+import emailIcon from "@/assets/icon/email_icon.png";
+import admissionIcon from "@/assets/icon/admission_icon.png";
+import maleIcon from "@/assets/icon/male_icon.png";
+import femaleIcon from "@/assets/icon/female_icon.png";
+import editIcon from "@/assets/icon/edit_icon.png";
+import { useAuth } from "@/contexts/AuthContext";
 
 const MyPage = function () {
   const [userData, setUserData] = useState(null);
