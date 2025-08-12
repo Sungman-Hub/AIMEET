@@ -79,4 +79,4 @@ const TeamBoxCard = ({ team, isSelected, visible = true, onCardClick }) => {
   );
 };
 
-export default TeamBox;
+export default TeamBoxCard;
