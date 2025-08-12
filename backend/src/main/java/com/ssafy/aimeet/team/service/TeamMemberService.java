@@ -569,6 +569,12 @@ public class TeamMemberService {
             throw new AccessDeniedException("팀장만 초대 링크를 생성할 수 있습니다.");
         }
 
+        // 현재 가입 인원 수 체크
+        int currentMembers = (int) teamMemberRepository.countAcceptedMembersByTeam(team);
+        if (currentMembers >= team.getMaxMembers()) {
+            throw new IllegalStateException("팀이 이미 최대 인원에 도달하여 초대 링크를 생성할 수 없습니다.");
+        }
+
         String token = jwtProvider.generateInviteToken(teamId);
         String baseUrl = "https://i13a503.p.ssafy.io/invite";
         String inviteLink = baseUrl + "?token=" + token;
