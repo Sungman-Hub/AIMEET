@@ -92,4 +92,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Team t where t.teamId = :teamId")
     Optional<Team> findByIdForUpdate(@Param("teamId") Long teamId);
+
+    // 리더 보유 여부 확인
+    boolean existsByLeader(User leader);
 } 
