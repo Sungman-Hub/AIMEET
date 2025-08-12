@@ -48,10 +48,16 @@ export default function InviteAcceptPage() {
         const doAccept = async () => {
             setPhase("calling");
             try {
-                await axios.post("/invites/accept", { inviteToken });
+                const { data } = await axios.post("/invites/accept", { inviteToken });
                 setPhase("done");
-                // ✔️ 성공 후 이동할 곳 (팀 목록/상세 등) 필요에 맞게 바꾸세요.
-                navigate("/teams", { replace: true });
+                // 백엔드에서 teamId를 반환한다고 가정
+                const teamId = data?.teamId;
+                if (teamId) {
+                    navigate(`/teams/${teamId}`, { replace: true });
+                } else {
+                    // teamId가 없으면 기본 팀 목록으로 이동
+                    navigate("/teams", { replace: true });
+                }
             } catch (err) {
                 console.error("초대 수락 실패:", err);
                 setPhase("error");
