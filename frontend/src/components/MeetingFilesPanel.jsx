@@ -133,7 +133,27 @@ export default function MeetingFilesPanel({ meetingId, teamId, currentUserId, me
     }
   };
 
-  const downloadHref = (fileId) => `/meeting-files/${fileId}/download`;
+  const apiBase =
+  (axios.defaults?.baseURL && axios.defaults.baseURL.replace(/\/+$/, "")) ||
+  (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, ""));
+
+  const buildDownloadUrl = (fileId) =>
+  `${apiBase}/meeting-files/${fileId}/download`;
+    
+  const downloadWithCookie = async (fileId, fileName = "download") => {
+    const url = buildDownloadUrl(fileId);
+    const res = await fetch(url, { credentials: "include" }); 
+    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    const blobUrl = URL.createObjectURL(blob);
+    a.href = blobUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(blobUrl);
+  };
 
    const canDeleteFor = (f) => {
     const uploaderId = f.user_id ?? null;
@@ -216,14 +236,12 @@ export default function MeetingFilesPanel({ meetingId, teamId, currentUserId, me
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <a
-                      href={downloadHref(fileId)}
-                      className="inline-flex items-center text-xs text-purple-700 hover:underline"
-                      title="다운로드"
+                    <button
+                      onClick={() => downloadWithCookie(fileId, name)}
+                      className="text-xs text-purple-700 hover:underline"
                     >
                       <Download className="w-4 h-4 mr-1" />
-                      받기
-                    </a>
+                    </button>
                     {
                         canDeleteFor(f) && (
                         <button className="p-1 rounded hover:bg-gray-100" title="삭제" onClick={() => removeFile(fileId)}>
