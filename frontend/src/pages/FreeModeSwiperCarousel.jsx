@@ -96,19 +96,18 @@ export default function FreeModeSwiperCarousel({
             className="!flex !items-center !justify-center !mr-2"
           >
             {/* 스케일 대상 래퍼 */}
-            <div className="flex items-center">
-              <div className="card-scale transition-transform duration-200 ease-out">
-                <TeamBoxCard
-                  team={team}
-                  isSelected={String(selectedTeamId) === String(team.teamId)}
-                  onCardClick={(clicked) => {
-                    // 1) 중앙으로 스냅
-                    snapToBase(baseIdx);
-                    // 2) 선택 상태 반영 (여기서 navigate 원하면 setTimeout으로 300ms 정도 뒤에)
-                    onSelect?.(clicked);
-                  }}
-                />
-              </div>
+
+            <div className="card-scale transition-transform duration-200 ease-out">
+              <TeamBoxCard
+                team={team}
+                isSelected={String(selectedTeamId) === String(team.teamId)}
+                onCardClick={(clicked) => {
+                  // 1) 중앙으로 스냅
+                  snapToBase(baseIdx);
+                  // 2) 선택 상태 반영 (여기서 navigate 원하면 setTimeout으로 300ms 정도 뒤에)
+                  onSelect?.(clicked);
+                }}
+              />
             </div>
           </SwiperSlide>
         ))}

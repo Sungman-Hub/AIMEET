@@ -82,40 +82,20 @@
 
 // src/components/TeamBoxCard.jsx
 import { useNavigate } from "react-router-dom";
-
-// 상세 아이콘 (상대경로)
 import enterIcon from "../assets/icon/enter_icon.svg";
 
-/**
- * 팀 미니 카드 (200×250)
- * @param {Object}   props
- * @param {Object}   props.team
- * @param {boolean}  [props.isSelected]
- * @param {number}   [props.scale]       중앙 확대(0.9~1.0)
- * @param {boolean}  [props.visible]     화면 진입 시 페이드 인
- * @param {Function} [props.onCardClick]
- */
-const TeamBoxCard = ({
-  team,
-  isSelected,
-  scale = 1,
-  visible = true,
-  onCardClick,
-}) => {
+const TeamBoxCard = ({ team, isSelected, visible = true, onCardClick }) => {
   const navigate = useNavigate();
   const { teamId, profileImage, name, category } = team;
 
-  // 카드 전체 클릭 → onCardClick이 있으면 그걸 호출, 없으면 상세 페이지 이동
   const handleClick = () =>
     onCardClick ? onCardClick(team) : navigate(`/teams/${teamId}`);
 
-  // 우상단 아이콘 클릭 → 상세 페이지 이동 (카드 클릭과 분리)
   const goDetail = (e) => {
     e.stopPropagation();
     navigate(`/teams/${teamId}`);
   };
 
-  // 카테고리 표기
   const normalized = (category || "").replaceAll("-", "_").toUpperCase();
   const categoryStyle = {
     BUSINESS: "bg-indigo-100 text-indigo-700",
@@ -135,28 +115,23 @@ const TeamBoxCard = ({
       onClick={handleClick}
       className={`flex flex-col items-center justify-center w-[198px] h-[250px] bg-white cursor-pointer rounded-xl
                   my-1 will-change-transform
-                  transition-[transform,box-shadow,opacity] duration-300 ease-out
+                  transition-[box-shadow,opacity] duration-300 ease-out
                   ${
                     isSelected
                       ? "ring-2 ring-teamColor shadow-lg"
                       : "hover:ring-1 hover:ring-gray-300"
                   }`}
       style={{
-        // 중앙에 가까울수록 scale(1.0), 가장자리일수록 0.9
-        // 선택된 카드는 살짝 위로(translateY -4px)
-        transform: `translateY(${isSelected ? -4 : 0}px) scale(${scale})`,
-        // 화면에 들어오면 자연스러운 페이드 인
+        transform: `translateY(${isSelected ? -4 : 0}px) scale(1)`, // ✅ 확대 금지
         opacity: visible ? 1 : 0,
       }}
     >
-      {/* 이미지 래퍼: 우상단 상세 아이콘 겹치기 */}
       <div className="relative">
         <img
           src={profileImage}
           alt="team"
           className="w-[180px] h-[180px] object-cover border border-gray rounded-lg transition-transform duration-300 ease-out"
-          // 선택된 카드 이미지는 아주 살짝 키워서 강조
-          style={{ transform: isSelected ? "scale(1.02)" : "scale(1)" }}
+          style={{ transform: "scale(1)" }} // ✅ 확대 금지
         />
         <button
           onClick={goDetail}
