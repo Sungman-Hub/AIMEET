@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.*;
 
+import com.ssafy.aimeet.meeting.service.MeetingSummaryService;
 import org.kurento.client.IceCandidate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -41,12 +42,13 @@ public class GroupCallHandler extends TextWebSocketHandler {
     private final MeetingRepository meetingRepository;
     private final AttendanceLogRepository attendanceLogRepository;
     private final UserRegistry registry;
+    private final MeetingSummaryService meetingsummary;
     // ── 방 별 '지연 종료' 스케줄을 관리
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
     private final ConcurrentMap<String, ScheduledFuture<?>> delayedClosers = new ConcurrentHashMap<>();
     private static final long CLOSE_GRACE_MS = 10_000L; // 10초 (원하면 설정값으로 빼세요)
 
-    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry, MeetingService meetingService) {
+    public GroupCallHandler(RoomManager roomManager, JwtProvider jwtProvider, UserRepository userRepository, MeetingRepository meetingRepository, AttendanceLogRepository attendanceLogRepository, UserRegistry registry, MeetingService meetingService, MeetingSummaryService meetingsummary) {
         this.roomManager = roomManager;
         this.jwtProvider = jwtProvider;
         this.userRepository = userRepository;
@@ -54,6 +56,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
         this.attendanceLogRepository = attendanceLogRepository;
         this.registry = registry;
         this.meetingService = meetingService;
+        this.meetingsummary = meetingsummary;
     }
 
     @Override
@@ -293,6 +296,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
                             // 종료 시간 업데이트 및 출석 계산
                             User creator = meeting.getCreator();
                             meetingService.endMeeting(meeting.getMeetingId(), creator);
+                            meetingsummary.summarizeMeeting(meeting.getMeetingId(), creator);
                         } catch (Exception e) {
                             log.warn("회의 종료/출석 계산 중 오류", e);
                         }
@@ -507,6 +511,7 @@ public class GroupCallHandler extends TextWebSocketHandler {
                 // 종료 시간 업데이트 및 출석 계산
                 User creator = meeting.getCreator();
                 meetingService.endMeeting(meeting.getMeetingId(), creator);
+                meetingsummary.summarizeMeeting(meeting.getMeetingId(), creator);
             } catch (Exception e) {
                 log.warn("회의 종료/출석 계산 중 오류", e);
             }
