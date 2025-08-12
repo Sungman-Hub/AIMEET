@@ -106,6 +106,12 @@ const Header = () => {
     };
   }, [userMenuOpen, onNotification]);
 
+  useEffect(() => {
+    const open = () => setLoginModalOpen(true);
+    window.addEventListener("aimeet:open-login-modal", open);
+    return () => window.removeEventListener("aimeet:open-login-modal", open);
+  }, []);
+
   // 모든 훅 호출 후에 렌더링 분기
   if (isLanding) return null;
 

@@ -13,6 +13,7 @@ import JoinForm from "../rtc/JoinForm.jsx";
 import MeetingRoomWrapper from "../rtc/MeetingRoomWrapper.jsx";
 import MyPage2 from "../pages/MyPage2.jsx";
 import TeamMain2 from "../pages/TeamMain2.jsx";
+import InviteAcceptPage from "../pages/InviteAcceptPage.jsx";
 
 const token = localStorage.getItem("accessToken");
 import SummaryPage from "../pages/summaryPage.jsx";
@@ -39,6 +40,7 @@ const AppRoutes = () => {
           />
           <Route path="/meeting/join" element={<JoinForm token={token} />} />
           <Route path="/meeting/room" element={<MeetingRoomWrapper />} />
+          <Route path="/invite" element={<InviteAcceptPage />} />
           <Route
             path="/teams/:teamId/meetingMinutes/:meetingId"
             element={<SummaryPage />}
