@@ -17,6 +17,7 @@ import { Button } from "@/components/Button";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
 import ReactMarkdown from "react-markdown";
+import MeetingFilesPanel from "@/components/MeetingFilesPanel";
 
 const SummaryPage = () => {
   const { teamId, meetingId } = useParams();
@@ -78,27 +79,6 @@ const SummaryPage = () => {
         return [];
     }
   }, [meetingStatus]);
-
-  // 30분 간격으로 시간 옵션
-  const generateTimeOptions = (minTime = null) => {
-    const times = [];
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 48; i++) {
-      const time = new Date(start);
-      time.setMinutes(i * 30);
-      if (!minTime || time > minTime) {
-        times.push({
-          value: time,
-          label: time.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        });
-      }
-    }
-    return times;
-  };
 
   const handleEditStart = () => {
     const startTime = new Date(meetingData.start_time);
@@ -424,6 +404,15 @@ const SummaryPage = () => {
                   </div>
                 </div>
               </div>
+
+            {/* 사전 자료 */}
+            <MeetingFilesPanel
+              meetingId={meetingId}
+              canUpload={meetingStatus === "before"} 
+              currentUserId={JSON.parse(localStorage.getItem("userId"))}
+              meetingCreatorId={meetingData.creator_id}
+              teamId={teamId}
+            />
             </div>
 
             {/* 오른쪽 컨텐츠 영역 */}
@@ -490,7 +479,7 @@ const SummaryPage = () => {
                       {meetingData.summary}
                     </ReactMarkdown>
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center min-h-[500px]">
+                    <div className="flex flex-col items-center justify-center h-full text-center min-h-[300px]">
                       <div className="w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-purple-100 to-indigo-100 rounded-full flex items-center justify-center shadow-sm">
                         <div className="text-4xl">📝</div>
                       </div>
