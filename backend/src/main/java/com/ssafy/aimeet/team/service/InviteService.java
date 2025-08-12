@@ -27,7 +27,7 @@ public class InviteService {
 
     @Transactional
     public TeamResponseDto acceptInvite(String token, Long userId) {
-        // 1. 토큰 파싱 및 검증
+        // 토큰 파싱 및 검증
         Claims claims = jwtProvider.parseClaims(token);
 
         if (!"INVITE".equals(claims.get("type"))) {
@@ -36,25 +36,35 @@ public class InviteService {
 
         Long teamId = ((Number) claims.get("teamId")).longValue();
 
-        // 2. 팀 존재 확인
-        Team team = teamRepository.findById(teamId)
+        // 팀 존재 확인
+        Team team = teamRepository.findByIdForUpdate(teamId)
                 .orElseThrow(() -> new IllegalArgumentException("초대받은 팀이 존재하지 않습니다."));
         User user = userRepository.getReferenceById(userId);
 
-        // 3. 이미 가입된 경우 확인
-        if (!teamMemberRepository.existsByTeamAndUser(team, user)) {
-            TeamMember newMember = TeamMember.builder()
-                    .team(team)
-                    .user(user)
-                    .status(MemberStatus.ACCEPTED)
-                    .joinedAt(Instant.now())
-                    .build();
-            teamMemberRepository.save(newMember);
+        // 이미 멤버면 그대로 팀 정보 반환(정원 체크 불필요)
+        if (teamMemberRepository.existsByTeamAndUser(team, user)) {
+            int current = teamMemberRepository.countAcceptedMembersByTeam(team);
+            return TeamResponseDto.from(team, current);
         }
 
-        // 5. 응답 생성
+        // 정원 체크 (정원 도달/초과 시 가입 불가)
         int currentMembers = teamMemberRepository.countAcceptedMembersByTeam(team);
-        return TeamResponseDto.from(team, currentMembers);
+        if (currentMembers >= team.getMaxMembers()) {
+            throw new IllegalStateException("팀이 이미 최대 인원에 도달하여 초대를 수락할 수 없습니다.");
+        }
+
+        // 5. 가입 처리
+        TeamMember newMember = TeamMember.builder()
+                .team(team)
+                .user(user)
+                .status(MemberStatus.ACCEPTED)
+                .joinedAt(Instant.now())
+                .build();
+        teamMemberRepository.save(newMember);
+
+        // 6. 응답
+        int after = currentMembers + 1;
+        return TeamResponseDto.from(team, after);
     }
 
 }
