@@ -26,7 +26,7 @@ const Header = () => {
 
   const handleLogoClick = () => {
     // 로고 클릭 시 Teams로 이동
-    navigate("/teams");
+    navigate("/teams", { state: { resetFilters: true, at: Date.now() } });
   };
 
   const handleNotificationClick = () => {
@@ -85,7 +85,7 @@ const Header = () => {
         onNotification &&
         notificationRef.current &&
         !notificationRef.current.contains(e.target) &&
-        !e.target.closest('[data-bell]')          // ← 벨 아이콘
+        !e.target.closest("[data-bell]") // ← 벨 아이콘
       ) {
         setOnNotification(false);
       }
@@ -124,8 +124,9 @@ const Header = () => {
                     {nickname || "사용자"}님
                   </span>
                   <svg
-                    className={`w-4 h-4 text-gray-500 transition-transform ${userMenuOpen ? "rotate-180" : ""
-                      }`}
+                    className={`w-4 h-4 text-gray-500 transition-transform ${
+                      userMenuOpen ? "rotate-180" : ""
+                    }`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -152,8 +153,9 @@ const Header = () => {
                       <button
                         onClick={handleLogoutClick}
                         disabled={isLoggingOut}
-                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
-                          }`}
+                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${
+                          isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
+                        }`}
                       >
                         {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
                       </button>

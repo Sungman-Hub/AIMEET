@@ -1,9 +1,7 @@
-import TeamListCard from "../components/TeamListCard";
 import { useRef } from "react";
 import TeamBoxCard from "../components/TeamBoxCard";
 import TeamMeetingList from "../components/TeamMeetingList";
 import axios from "@/apis/axiosInstance";
-import { Button } from "../components/Button";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profile from "@/assets/video/purple.mp4";

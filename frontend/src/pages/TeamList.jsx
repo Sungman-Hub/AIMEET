@@ -16,6 +16,9 @@ import BusinessIcon from "@/assets/icon/business_icon.png";
 import SelfDevIcon from "@/assets/icon/selfdev_icon.png";
 import SocialIcon from "@/assets/icon/social_icon.png";
 import AllIcon from "@/assets/icon/all_icon.png";
+import UpScroll from "@/assets/icon/UpScroll.svg";
+
+import { useNavigate, useLocation } from "react-router-dom";
 
 const TeamList = function () {
   // 무한스크롤
@@ -42,8 +45,9 @@ const TeamList = function () {
   // ★ 플러스 버튼으로 여는 팀 생성 모달
   const [openCreate, setOpenCreate] = useState(false);
 
+  const [userSearch, setUserSearch] = useState("");
   // 가져올 팀 목록에 대한 정보를 관리하는 변수 그룹화하여 선언
-  const userSearch = useRef("");
+  const userSearchRef = useRef("");
   const [searchParams, setSearchParams] = useState({
     category: "",
     size: "10",
@@ -57,7 +61,6 @@ const TeamList = function () {
 
   // 빠르게 카테고리 클릭 시 axios 요청 경합으로 인한 axios요청 error 해결을 위한 변수 선언
   const controllerRef = useRef(null);
-
 
   // select option 변수 선언
   const searchTargeOptions = [
@@ -74,8 +77,13 @@ const TeamList = function () {
     { value: "SELF_DEV", label: "자기개발", icon: SelfDevIcon },
     { value: "SOCIAL", label: "사교모임", icon: SocialIcon },
   ];
+
+  const { state } = useLocation();
+  const navigate = useNavigate();
+
   const handleUserSearch = function (event) {
-    userSearch.current = event.target.value;
+    setUserSearch(event.target.value);
+    userSearchRef.current = event.target.value;
   };
 
   // searchTarget의 값을 바꾸는 함수 handleSearchTarget 함수 선언
@@ -86,6 +94,12 @@ const TeamList = function () {
 
   // category의 값을 바꾸는 함수 handleCategory 함수 선언
   const handleCategory = function (value) {
+    if (value === "") {
+      setUserSearch(""); // 상태 초기화 → input 비워짐
+      userSearchRef.current = "";
+      setSearchTarget("ALL");
+      searchTargetRef.current = "ALL";
+    }
     setSearchParams((preState) => ({
       ...preState,
       category: value,
@@ -113,7 +127,7 @@ const TeamList = function () {
 
     await axios({
       method: "GET",
-      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=10`,
+      url: `/teams?keyword=${userSearchRef.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=10`,
     })
       .then((res) => {
         const data = res.data.content;
@@ -126,10 +140,10 @@ const TeamList = function () {
 
   // axios 경합을 피하기 위한 이전 요청 cancel 함수 선언 (추가 했을때 생기는 문제가 있을까여...?)
   const cancelOngoing = () => {
-  if (controllerRef.current) {
-    controllerRef.current.abort(); // 이전 요청 취소
-  }
-};
+    if (controllerRef.current) {
+      controllerRef.current.abort(); // 이전 요청 취소
+    }
+  };
 
   const fetchTeamList = () => {
     // 이전 요청 취소
@@ -141,7 +155,7 @@ const TeamList = function () {
 
     axios({
       method: "GET",
-      url: `/teams?keyword=${userSearch.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=${searchParams.size}`,
+      url: `/teams?keyword=${userSearchRef.current}&searchTarget=${searchTargetRef.current}&category=${searchParams.category}&page=${page.current}&size=${searchParams.size}`,
       // axios 요청에 "취소 신호"를 연결하는 역할
       signal: controllerRef.current.signal,
     })
@@ -163,9 +177,16 @@ const TeamList = function () {
       });
   };
 
+  // scroll 올리기
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: 0, behavior: "smooth" }); // 최상단으로 부드럽게
+  };
+
   useEffect(() => {
     return () => cancelOngoing();
-  }, [])
+  }, []);
   // onMounted일 때 서버로 TeamList를 받아오기 위해 useEffect 함수
   useEffect(() => {
     fetchTeamList();
@@ -185,7 +206,17 @@ const TeamList = function () {
     return () => io.disconnect();
   }, [teamList]); // ← teamList 바뀔 때마다(=sentinel 재생성) 재연결
 
-  
+  useEffect(() => {
+    if (state?.resetFilters) {
+      setUserSearch("");
+      userSearchRef.current = "";
+      setSearchTarget("ALL");
+      searchTargetRef.current = "ALL";
+      setSearchParams((prev) => ({ ...prev, category: "" }));
+      // 히스토리 state를 지워서 뒤로가기 시 다시 초기화되지 않게
+      navigate(".", { replace: true, state: null });
+    }
+  }, [state, navigate]);
 
   return (
     <div className="flex h-[calc(100vh-70px)] bg-gray-50 max-w-7xl mx-auto">
@@ -267,11 +298,14 @@ const TeamList = function () {
 
               {/* Input 필드 */}
               <input
+                value={userSearch}
                 maxLength={50}
                 type="text"
                 onChange={handleUserSearch}
                 onKeyDown={handleKeyDown}
-                placeholder="검색어를 입력하세요."
+                placeholder={
+                  userSearch ? userSearchRef.current : "검색어를 입력하세요."
+                }
                 className="flex-1 px-2 text-sm text-gray-700 outline-none bg-white"
               />
             </div>
@@ -336,6 +370,16 @@ const TeamList = function () {
           fetchTeamList();
         }}
       />
+
+      <button
+        type="button"
+        aria-label="맨 위로"
+        title="맨 위로"
+        onClick={handleScroll}
+        className="flex justify-center items-center fixed bottom-10 right-10 rounded-full w-8 h-8 bg-white shadow-2xl border border-teamColor"
+      >
+        <img src={UpScroll} alt="" />
+      </button>
     </div>
   );
 };
