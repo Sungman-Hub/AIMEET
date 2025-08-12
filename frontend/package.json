@@ -30,6 +30,7 @@
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.7.0",
+    "react-select": "^5.10.2",
     "react-toastify": "^11.0.5",
     "sdp-translator": "^0.1.24",
     "swiper": "^11.2.10",
