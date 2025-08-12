@@ -130,17 +130,32 @@ public class MeetingSummaryService {
 
         // 회의 로그 구성
         List<SttLog> logs = sttRepository.findByMeetingOrderByCreatedAtAsc(meeting);
-        StringBuilder builder = new StringBuilder();
-        builder.append("[회의 제목: ").append(meeting.getTitle()).append("]\n")
-                .append("[회의 일시: ").append(meeting.getStartTime()).append(" ~ ").append(meeting.getEndTime()).append("]\n")
-                .append("[팀 유형: ").append(meeting.getTeam().getCategory()).append("]\n")
-                .append("[로그]\n");
 
+        // 로그가 없으면 요약하지 않음
+        if (logs.isEmpty()) {
+            log.warn("로그가 없어 요약하지 않음");
+            return Optional.empty();
+        }
+
+        StringBuilder logOnlyBuilder = new StringBuilder();
         for (SttLog log : logs) {
             String nickname = userRepository.findById(log.getUser().getUserId())
                     .map(User::getNickname).orElse("알 수 없음");
             builder.append(nickname).append(": ").append(log.getSttText()).append("\n");
         }
+
+        // STT 로그 길이 체크
+        if (logOnlyBuilder.length() < 500) {
+            log.warn("STT 로그가 500자 미만이어서 요약하지 않음 ({}자)", logOnlyBuilder.length());
+            return Optional.empty();
+        }
+
+        StringBuilder builder = new StringBuilder();
+        builder.append("[회의 제목: ").append(meeting.getTitle()).append("]\n")
+                .append("[회의 일시: ").append(meeting.getStartTime()).append(" ~ ").append(meeting.getEndTime()).append("]\n")
+                .append("[팀 유형: ").append(meeting.getTeam().getCategory()).append("]\n")
+                .append("[로그]\n")
+                .append(logOnlyBuilder);
 
         // 프롬프트 구성
         String instruction = """
