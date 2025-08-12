@@ -17,6 +17,7 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -31,9 +32,9 @@ public class GoogleLoginService {
     private final UserService userService;
     private final JwtProvider jwtProvider; // JWT 토큰 생성기
     private final RedisTemplate<String, String> redisTemplate;
-    private static final String CLIENT_ID = "801502737323-rqhio3oe13q7qdcgbdqtatc59b10chp1.apps.googleusercontent.com"; // OAuth 클라이언트 ID
-    // 프론트 엔드에서도 동일한 CLIENT_ID로 사용해야함!!!
-//    private static final String CLIENT_ID = "407408718192.apps.googleusercontent.com";  // Google OAuth Playground용
+
+    @Value("${google.oauth.client-id}")
+    private String CLIENT_ID; // application.properties에서 주입
 
     public ResponseEntity<?> login(GoogleLoginRequest request) {
         try {
