@@ -89,10 +89,10 @@ const TeamList = function () {
   // category 변수 선언
   const categoryOptions = [
     { value: "", label: "전체보기", icon: AllIcon },
-    { value: "HOBBY", label: "취미", icon: HobbyIcon },
     { value: "BUSINESS", label: "비즈니스", icon: BusinessIcon },
     { value: "SELF_DEV", label: "자기개발", icon: SelfDevIcon },
-    { value: "SOCIAL", label: "사교모임", icon: SocialIcon },
+    { value: "HOBBY", label: "취미", icon: HobbyIcon },
+    { value: "SOCIAL", label: "소셜", icon: SocialIcon },
   ];
 
   const { state } = useLocation();
