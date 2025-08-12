@@ -10,7 +10,6 @@ import { ensureMyTeams } from "@/utils/myTeamsStore";
 import ReactSelect from "react-select";
 import { useNavigate } from "react-router-dom";
 
-
 /* ★ 초기 상태 분리 */
 const initialForm = {
   name: "",
@@ -83,7 +82,7 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
   if (!isOpen) return null;
 
   // 숫자 유효성 유틸
-  const isDigits = (v) => /^\d+$/.test(v);   // 숫자만
+  const isDigits = (v) => /^\d+$/.test(v); // 숫자만
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
   const handleMaxMembersChange = (e) => {
@@ -125,9 +124,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
   const preventWheelChange = (e) => e.currentTarget.blur();
 
   const categoryOptions = [
-    { value: "HOBBY", label: "취미" },
     { value: "BUSINESS", label: "비즈니스" },
     { value: "SELF-DEV", label: "자기개발" },
+    { value: "HOBBY", label: "취미" },
     { value: "SOCIAL", label: "소셜" },
   ];
 
@@ -203,12 +202,12 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
         </label>
         {/* 셀렉트 */}
         <ReactSelect
-          instanceId="team-category"                   // 접근성/경고 방지용
+          instanceId="team-category" // 접근성/경고 방지용
           options={categoryOptions}
-          value={categoryOptions.find(o => o.value === form.category) ?? null}
+          value={categoryOptions.find((o) => o.value === form.category) ?? null}
           onChange={(opt) => handleChange("category", opt?.value ?? "")}
           placeholder="카테고리를 선택하세요"
-          menuPortalTarget={document.body}            // 모달 위에 떠야함
+          menuPortalTarget={document.body} // 모달 위에 떠야함
           styles={selectStyles}
           components={{ IndicatorSeparator: () => null }}
         />
@@ -233,7 +232,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
           placeholder="팀에 대해 소개해주세요"
           maxLength={DESC_MAX}
           value={form.description}
-          onChange={(e) => handleChange("description", e.target.value.slice(0, DESC_MAX))}
+          onChange={(e) =>
+            handleChange("description", e.target.value.slice(0, DESC_MAX))
+          }
           className="resize-none h-28"
         />
         <div className="mt-1 text-right text-xs text-gray-400">
