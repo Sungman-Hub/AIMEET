@@ -6,6 +6,7 @@ import com.ssafy.aimeet.attendance.dto.AttendanceResponse;
 import com.ssafy.aimeet.attendance.repository.AttendanceLogRepository;
 import com.ssafy.aimeet.attendance.repository.AttendanceRepository;
 import com.ssafy.aimeet.common.enums.AttendanceStatus;
+import com.ssafy.aimeet.common.enums.EmailTemplate;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.email.dto.EmailRequest;
 import com.ssafy.aimeet.email.service.EmailService;
@@ -96,8 +97,8 @@ public class MeetingService {
                 .team(team)
                 .title(request.getTitle())
                 .isRecording(false)
-                .startTime(request.getStartTime())
-                .endTime(request.getEndTime())
+                .startTime(start)
+                .endTime(end)
                 .summary(null)
                 .build();
 
@@ -106,46 +107,49 @@ public class MeetingService {
         // 팀원 목록 조회
         List<TeamMember> members = teamMemberRepository.findByTeamAndStatus(team, MemberStatus.ACCEPTED);
 
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-                .withZone(ZoneId.of("Asia/Seoul")); // KST
+        // 시작까지 남은 시간 계산
+        long minutesLeft = Duration.between(now, start).toMinutes();
 
-        String formattedStartTime = formatter.format(meeting.getStartTime());
+        List<EmailNotification> jobs = new ArrayList<>(members.size() * 2);
 
         // 메일 전송 + 알림 예약
         for (TeamMember member : members) {
-            Context context = new Context();
-            context.setVariable("title", meeting.getTitle());
-            context.setVariable("startTime", formattedStartTime);
-            context.setVariable("meetingId", meeting.getMeetingId());
-            context.setVariable("teamName", meeting.getTeam().getName());
-
-            String html = templateEngine.process("email/meeting_created", context);
-
-            // 1) 즉시 메일 전송
-            emailService.sendHtmlMail(EmailRequest.builder()
-                    .to(member.getUser().getEmail())
-                    .subject("AIMeet - 새로운 회의가 등록되었습니다.")
-                    .content(html)
-                    .build());
-
-            // 2) 이메일 알림 예약 저장
-            EmailNotification noti = EmailNotification.builder()
+            // 생성 알림: 지금
+            jobs.add(EmailNotification.builder()
                     .user(member.getUser())
                     .meeting(savedMeeting)
-                    .eventTime(meeting.getStartTime())
-                    .notifyTime(meeting.getStartTime().minus(30, ChronoUnit.MINUTES))
-                    .isSent(false)
-                    .build();
+                    .eventTime(start)
+                    .notifyTime(now)
+                    .template(EmailTemplate.MEETING_CREATED)
+                    .build());
 
-            emailNotificationRepository.save(noti);
+
+            // 리마인드: 시작 30분 전 (30분 미만 남았으면 생성하지 않음)
+            if (minutesLeft >= 30) {
+                Instant reminderAt = start.minus(30, ChronoUnit.MINUTES);
+
+                // 옵션: 너무 가까우면 now+30s로 클램핑
+                Instant minDelay = now.plusSeconds(30);
+                if (reminderAt.isBefore(minDelay)) {
+                    reminderAt = minDelay;
+                }
+
+                jobs.add(EmailNotification.builder()
+                        .user(member.getUser())
+                        .meeting(savedMeeting)
+                        .eventTime(start)
+                        .notifyTime(reminderAt)
+                        .template(EmailTemplate.MEETING_REMINDER)
+                        .build());
+            }
         }
 
+        emailNotificationRepository.saveAll(jobs);
 
         log.info("미팅 생성 완료. 미팅 ID: {}, 팀 ID: {}, 생성자 ID: {}",
                 savedMeeting.getMeetingId(), savedMeeting.getTeam().getTeamId(), savedMeeting.getCreator().getUserId());
 
-        MeetingResponse response = MeetingResponse.from(savedMeeting);
-        return Optional.of(response);
+        return Optional.of(MeetingResponse.from(savedMeeting));
     }
 
     // 미팅 정보 상세 조회
