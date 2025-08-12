@@ -6,12 +6,18 @@ import { Button } from "../components/Button";
 import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profile from "@/assets/video/purple.mp4";
-import emailIcon from "@/assets/icon/email_icon.png";
-import admissionIcon from "@/assets/icon/admission_icon.png";
-import maleIcon from "@/assets/icon/male_icon.png";
-import femaleIcon from "@/assets/icon/female_icon.png";
-import editIcon from "@/assets/icon/edit_icon.png";
-import { useAuth } from "@/contexts/AuthContext";
+import emailIcon from "../assets/icon/email_icon.png";
+import admissionIcon from "../assets/icon/admission_icon.png";
+import maleIcon from "../assets/icon/male_icon.png";
+import femaleIcon from "../assets/icon/female_icon.png";
+import editIcon from "../assets/icon/edit_icon.png";
+
+// MyPage.jsx 상단 import 추가
+import { Swiper, SwiperSlide } from "swiper/react";
+import { FreeMode } from "swiper/modules";
+import "swiper/css";
+import "swiper/css/free-mode";
+import { useMemo } from "react";
 
 const MyPage = function () {
   const [userData, setUserData] = useState(null);
@@ -76,16 +82,16 @@ const MyPage = function () {
       <div className="relative w-full h-[220px] overflow-hidden shadow-xl">
         {/* 배경 이미지 + 투명도 */}
         <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="metadata" 
-            className="absolute inset-0 w-full h-full object-cover opacity-60 z-0"
-          >
-            <source src={profile} type="video/mp4" />
-            브라우저가 video 태그를 지원하지 않습니다.
-          </video>
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          className="absolute inset-0 w-full h-full object-cover opacity-60 z-0"
+        >
+          <source src={profile} type="video/mp4" />
+          브라우저가 video 태그를 지원하지 않습니다.
+        </video>
         {/* 콘텐츠 오버레이 */}
         <div className="absolute inset-0 z-10 flex items-center justify-between w-full max-w-[1300px] mx-auto px-6">
           {/* 왼쪽: 프로필 */}
@@ -150,20 +156,11 @@ const MyPage = function () {
             가입된 팀이 없습니다.
           </p>
         ) : (
-          <div className="overflow-x-auto scrollbar-hide">
-            <div className="flex mx-4 gap-2 w-max">
-              {userTeam.map((team) => (
-                <TeamBoxCard
-                  key={team.teamId}
-                  team={team}
-                  isSelected={selectedTeamId === team.teamId} // 선택 여부 전달
-                  onCardClick={(clickedTeam) =>
-                    setSelectedTeamId(clickedTeam.teamId)
-                  }
-                />
-              ))}
-            </div>
-          </div>
+          <FreeModeTeamCarousel
+            items={userTeam}
+            selectedTeamId={selectedTeamId}
+            onSelect={setSelectedTeamId}
+          />
         )}
       </div>
 
@@ -208,3 +205,84 @@ const MyPage = function () {
 };
 
 export default MyPage;
+
+// MyPage.jsx 하단(컴포넌트 내부)에 추가: 프리모드 캐러셀 구현
+function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
+  const CARD_W = 198;
+  const CARD_H = 250;
+  const GAP = 20;
+  const VIEW_W = 5 * (CARD_W + GAP); // ✅ 1236px: 5장 + 좌우 반장
+
+  const swiperRef = useRef(null);
+  const data = useMemo(() => items ?? [], [items]);
+
+  // 유령 슬라이드
+  const GHOST = 2;
+  const slides = useMemo(() => {
+    const leftGhosts = Array.from({ length: GHOST }, (_, i) => ({
+      ghost: true,
+      key: `gL-${i}`,
+    }));
+    const rightGhosts = Array.from({ length: GHOST }, (_, i) => ({
+      ghost: true,
+      key: `gR-${i}`,
+    }));
+    const real = (items ?? []).map((it, i) => ({
+      ghost: false,
+      it,
+      key: `real-${i}`,
+    }));
+    return [...leftGhosts, ...real, ...rightGhosts];
+  }, [items]);
+
+  const handleInit = (sw) => {
+    swiperRef.current = sw;
+    sw.slideTo(GHOST, 0); // 첫 카드 중앙 시작
+  };
+
+  useEffect(() => {
+    const sw = swiperRef.current;
+    if (!sw || !selectedTeamId) return;
+    const index = data.findIndex((t) => t.teamId === selectedTeamId);
+    if (index >= 0) sw.slideTo(index, 420); // 클릭/외부 변경 시 중앙 스냅
+  }, [selectedTeamId, data]);
+
+  return (
+    <div className="relative mx-auto" style={{ width: VIEW_W }}>
+      <Swiper
+        modules={[FreeMode]}
+        onSwiper={handleInit}
+        freeMode={{ enabled: true, momentum: true, sticky: true }}
+        watchSlidesProgress
+        centeredSlides
+        // centeredSlidesBounds
+        slidesPerView="auto"
+        spaceBetween={GAP}
+        // ✅ 오프셋 제거
+        style={{ paddingTop: 4, paddingBottom: 4 }}
+      >
+        {data.map((team, idx) => {
+          const isSelected = selectedTeamId === team.teamId;
+          const handleClick = () => {
+            swiperRef.current?.slideTo(idx, 420);
+            onSelect?.(team.teamId);
+          };
+          return (
+            <SwiperSlide
+              key={team.teamId}
+              style={{ width: CARD_W, height: CARD_H }}
+              className="!w-[198px] !h-[250px] flex items-center justify-center"
+            >
+              <TeamBoxCard
+                team={team}
+                isSelected={isSelected}
+                visible
+                onCardClick={handleClick}
+              />
+            </SwiperSlide>
+          );
+        })}
+      </Swiper>
+    </div>
+  );
+}
