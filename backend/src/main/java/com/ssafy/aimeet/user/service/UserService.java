@@ -135,7 +135,7 @@ public class UserService {
 
         // 프로필 이미지 삭제 요청
         if (Boolean.TRUE.equals(request.getDeleteProfileImage())) {
-            user.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/profile/default-profile.png"); // 기본 이미지 URL
+            user.setProfileImage("https://i13a503.p.ssafy.io:3001/uploads/profile/default-profile.webp"); // 기본 이미지 URL
         }
 
         user.setUpdatedAt(java.time.Instant.now());
@@ -164,7 +164,7 @@ public class UserService {
             return null;
         }
 
-        String imagePath = "https://i13a503.p.ssafy.io:3001/uploads/profile/default-profile.png"; // 기본 경로
+        String imagePath = "https://i13a503.p.ssafy.io:3001/uploads/profile/default-profile.webp"; // 기본 경로
 
         // 프로필 이미지 저장
         if (profileImage != null && !profileImage.isEmpty()) {
