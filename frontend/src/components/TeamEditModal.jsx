@@ -21,6 +21,29 @@ const MAX_MEMBERS_MAX = 10;
 const MAX_IMG_MB = 5;
 const IMG_ACCEPT_RE = /^image\/(png|jpe?g|webp|gif)$/i;
 
+/* ── 이미지 포맷 스니핑(매직 넘버) ── */
+async function sniffImageType(file) {
+  const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+  ) return "png";
+  // GIF: "GIF87a" or "GIF89a"
+  if (
+    buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
+    buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
+  ) return "gif";
+  // WebP: "RIFF" .... "WEBP"
+  if (
+    buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+    buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+  ) return "webp";
+  return null;
+}
+
 export default function TeamEditModal({
   open,
   form,
@@ -38,8 +61,8 @@ export default function TeamEditModal({
 
   // 숫자 유틸
   const isDigits = (v) => /^\d+$/.test(v);
-  const dynamicMin = Math.max(MAX_MEMBERS_MIN, Number(minMembersAllowed ?? 0)); // 현재 인원과 2 중 큰 값
-  const minAttr = Math.min(dynamicMin, MAX_MEMBERS_MAX); // 브라우저 min이 max보다 커지는 것 방지
+  const dynamicMin = Math.max(MAX_MEMBERS_MIN, Number(minMembersAllowed ?? 0));
+  const minAttr = Math.min(dynamicMin, MAX_MEMBERS_MAX);
 
   const handleMaxMembersChange = (e) => {
     const v = e.target.value;
@@ -47,11 +70,10 @@ export default function TeamEditModal({
       onChange?.("maxMembers", "");
       return;
     }
-    if (!isDigits(v) || v.length > 2) return;          // 숫자 & 2자리 제한
+    if (!isDigits(v) || v.length > 2) return;
     const n = Number(v);
-    if (n > MAX_MEMBERS_MAX) return;                   // 10 초과만 막기
-    // ⬇️ 하한은 타이핑 중엔 허용 (생성 모달과 동일)
-    onChange?.("maxMembers", v);                       // 문자열로 저장
+    if (n > MAX_MEMBERS_MAX) return;
+    onChange?.("maxMembers", v);
   };
 
   const handleMaxMembersBlur = () => {
@@ -66,34 +88,42 @@ export default function TeamEditModal({
       return;
     }
     if (n < dynamicMin) {
-      onChange?.("maxMembers", dynamicMin);            // 하한 보정
+      onChange?.("maxMembers", dynamicMin);
       return;
     }
     if (n > MAX_MEMBERS_MAX) {
-      onChange?.("maxMembers", MAX_MEMBERS_MAX);       // 이론상 없지만 안전 보정
+      onChange?.("maxMembers", MAX_MEMBERS_MAX);
       return;
     }
-    // 정상 범위면 그대로 두기
   };
 
-  const preventWheelChange = (e) => e.currentTarget.blur(); // 마우스 휠 값 변경 방지
+  const preventWheelChange = (e) => e.currentTarget.blur();
 
   const openFilePicker = () => fileInputRef.current?.click();
 
-  const onFileChangeGuard = (e) => {
+  const onFileChangeGuard = async (e) => {
     setCommonError("");
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const okType = IMG_ACCEPT_RE.test(file.type);
+    // 용량 체크
     const okSize = file.size <= MAX_IMG_MB * 1024 * 1024;
-    if (!okType || !okSize) {
-      setCommonError(
-        `이미지 형식(png/jpg/webp/gif), ${MAX_IMG_MB}MB 이하만 가능합니다.`
-      );
+    if (!okSize) {
+      alert(`프로필 이미지는 ${MAX_IMG_MB}MB 이하만 가능합니다.`);
       e.target.value = "";
       return;
     }
+
+    // 헤더(매직 넘버)로 실제 이미지 포맷 확인
+    const detected = await sniffImageType(file);
+    const allowed = ["jpeg", "png", "gif", "webp"];
+    if (!detected || !allowed.includes(detected)) {
+      alert("PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다.");
+      e.target.value = "";
+      return;
+    }
+
+    // 통과 → 원래 파일 처리 로직 호출
     onFileChange?.(e);
     onChange?.("deleteTeamImage", false);
     e.target.value = "";
@@ -107,13 +137,21 @@ export default function TeamEditModal({
     onChange?.("deleteTeamImage", true);
   };
 
+  // 팀 이름 입력 제한: 특수문자/이모지 불가, 중간 공백 허용, 앞 공백 금지
+  const handleNameChange = (e) => {
+    let v = e.target.value;
+    v = v.replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ ]/g, ""); // 허용 문자만
+    v = v.replace(/^\s+/, "");                          // 선행 공백 제거
+    onChange?.("name", v);
+  };
+
   // 필드 검증
   const validate = () => {
     const errors = {};
     const MIN = dynamicMin;
     const MAX = MAX_MEMBERS_MAX;
 
-    const name = (form.name ?? "").trim();
+    const name = (form.name ?? "").trim(); // 저장/검증은 trim 기준
     if (name.length < NAME_MIN || name.length > NAME_MAX) {
       errors.name = `팀 이름은 ${NAME_MIN}~${NAME_MAX}자입니다.`;
     }
@@ -125,7 +163,6 @@ export default function TeamEditModal({
 
     const max = Number(form.maxMembers);
     if (MIN > MAX) {
-      // 현재 인원이 10명 초과 → 정책상 줄일 수 없음
       errors.maxMembers = `현재 인원(${minMembersAllowed}명)이 ${MAX}명을 초과하여 최대 인원을 줄일 수 없습니다.`;
     } else if (!Number.isInteger(max) || max < MIN || max > MAX) {
       errors.maxMembers = `최대 인원은 ${MIN}~${MAX} 사이의 정수입니다.\n현재 인원(${minMembersAllowed}명)보다 작을 수 없습니다.`;
@@ -159,6 +196,11 @@ export default function TeamEditModal({
     if (!hasChanges) {
       setCommonError("변경된 내용이 없습니다.");
       return;
+    }
+    // 저장 직전 이름 앞뒤 공백 제거 적용
+    const trimmedName = (form.name ?? "").trim();
+    if (trimmedName !== (form.name ?? "")) {
+      onChange?.("name", trimmedName);
     }
     onSubmit?.();
   };
@@ -234,7 +276,7 @@ export default function TeamEditModal({
               id="team-image-input"
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp,image/gif"
               onChange={onFileChangeGuard}
               className="hidden"
             />
@@ -249,7 +291,7 @@ export default function TeamEditModal({
               <TextField
                 value={form.name ?? ""}
                 maxLength={15}
-                onChange={(e) => onChange("name", e.target.value)}
+                onChange={handleNameChange}
                 placeholder="팀 이름"
                 className={`w-full ${
                   fieldErrors.name ? "border-rose-300" : ""
@@ -309,13 +351,11 @@ export default function TeamEditModal({
               </div>
             </div>
 
-            {/* 잠김 여부 (좌: 라벨+i / 우: 아이콘+토글) */}
+            {/* 잠김 여부 */}
             <div className="mt-3">
               <div className="flex items-center">
-                {/* 그룹 A: 라벨 + i 툴팁 */}
                 <div className="flex items-center gap-1">
                   <span className="text-sm text-gray-600">잠김 여부</span>
-
                   <div className="relative group">
                     <button
                       type="button"
@@ -324,7 +364,6 @@ export default function TeamEditModal({
                     >
                       <span className="text-[10px] font-bold">i</span>
                     </button>
-                    {/* 커스텀 툴팁 (title 제거) */}
                     <div
                       role="tooltip"
                       className="absolute left-1/2 -translate-x-1/2 top-6 z-20 w-max max-w-xs rounded-md border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
@@ -334,7 +373,6 @@ export default function TeamEditModal({
                   </div>
                 </div>
 
-                {/* 그룹 간 간격: 여기 ml-* 값으로 조절 (예: ml-4 → 더 붙이려면 ml-2 등) */}
                 <div className="flex items-center gap-3 ml-6">
                   <Unlock
                     className={`h-4 w-4 ${!form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"}`}
