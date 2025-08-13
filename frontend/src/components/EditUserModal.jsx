@@ -428,7 +428,7 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
               onClick={handleUserUpdate}
               disabled={!canSubmit || saving}
             >
-              {saving ? "저장 중..." : "수정 완료"}
+              {saving ? "저장 중..." : "저장"}
             </Button>
             <Button variant="outline" className="flex-1" onClick={onClose}>
               취소

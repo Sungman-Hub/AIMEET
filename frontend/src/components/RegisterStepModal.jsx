@@ -36,7 +36,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const isNicknameValid = form.nickname.trim().length > 0;
+  const isNicknameValid = form.nickname.trim().length >= 2;
 
   /* ---------------- 닉네임 중복 확인 ---------------- */
   const handleNicknameChange = (e) => {
@@ -52,7 +52,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
 
   const handleNicknameCheck = async () => {
     if (!isNicknameValid) {
-      setError("닉네임을 입력하세요.");
+      setError("닉네임은 2~10자 이내로 입력하세요.");
       return;
     }
     setError("");
@@ -146,13 +146,13 @@ const RegisterModal = ({ isOpen, onClose }) => {
   const handleSubmit = async () => {
     // 간단 유효성 체크
     if (
-      !form.nickname ||
+      !form.nickname || form.nickname.trim().length < 2 ||
       !form.gender ||
       !form.birthYear ||
       !form.birthMonth ||
       !form.birthDay
     ) {
-      setError("모든 필드를 입력해주세요.");
+      setError("닉네임은 2~10자, 나머지 필드는 모두 입력해주세요.");
       return;
     }
 
@@ -232,7 +232,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
         {step >= 1 && (
           <div className="w-full">
             <label className="block mb-1 text-sm font-medium text-[#6B6B6B]">
-              닉네임
+              닉네임 (2~10자)
             </label>
 
             <div className="flex gap-2 items-center">
