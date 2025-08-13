@@ -31,7 +31,7 @@ public class FileService {
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "pdf", "docx", "pptx", "xlsx", "zip", "txt", "csv", "mp4", "mp3");
     // 파일 크기 5MB 제한
-    private final long MAX_FILE_SIZE = 50 * 1024 * 1024;
+    private final long MAX_FILE_SIZE = 5 * 1024 * 1024;
 
     @Transactional
     public Optional<MeetingFile> uploadFile(Long meetingId, Long uploaderId, MultipartFile file) {
