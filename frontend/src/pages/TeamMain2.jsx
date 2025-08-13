@@ -577,7 +577,6 @@ export default function TeamMain2() {
         e?.response?.data?.error ??
         e?.response?.data?.message ??
         "위임에 실패했습니다.";
-      console.log("delegate error:", e?.response?.data); // 디버깅용
       const { message } = handleAxiosError(e, { context: "팀 정보 수정" });
       setErr(message || errText);
       alert(errText);
@@ -664,11 +663,11 @@ export default function TeamMain2() {
                         </h2>
                         <span
                           className={`self-start rounded-full px-3 py-1 text-[10px] font-bold ${
-                            categoryStyle[team?.category] ??
+                            categoryStyle[ (team?.category || "").replaceAll("-", "_").toUpperCase() ] ??
                             "bg-gray-100 text-gray-700"
                           }`}
                         >
-                          #{categoryLabel[team?.category] ?? "카테고리"}
+                          #{categoryLabel[ (team?.category || "").replaceAll("-", "_").toUpperCase() ] ?? "카테고리"}
                         </span>
                       </div>
                     </div>
