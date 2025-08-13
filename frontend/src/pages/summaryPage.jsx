@@ -81,6 +81,31 @@ const SummaryPage = () => {
     }
   }, [meetingStatus]);
 
+  // 시간 → [HH, mm] 튜플로 비교 (초/밀리초 무시)
+  const getHM = (d) => (d instanceof Date ? [d.getHours(), d.getMinutes()] : null);
+
+  // YYYY-MM-DD
+  const toYmd = (d) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  // meetingData 기준 "원본" 값 메모
+  const originalValues = useMemo(() => {
+    if (!meetingData) return null;
+    const s = new Date(meetingData.start_time);
+    const e = new Date(meetingData.end_time);
+    return {
+      title: meetingData.title ?? "",
+      date: toYmd(s),
+      startHM: [s.getHours(), s.getMinutes()],
+      endHM: [e.getHours(), e.getMinutes()],
+      summary: meetingData.summary ?? "",
+    };
+  }, [meetingData]);
+
   const handleEditStart = () => {
     const startTime = new Date(meetingData.start_time);
     const endTime = new Date(meetingData.end_time);
@@ -201,6 +226,51 @@ const SummaryPage = () => {
       return false;
     if (endTimeError) return false;
     return true;
+  };
+
+  // 변경사항이 있는지?
+  const hasChanges = () => {
+    if (!editMode || !originalValues) return false;
+
+    // 어떤 필드가 수정 가능인지에 따라 비교
+    // 제목
+    if (editableFields.includes("title")) {
+      const nowTitle = (editData.title ?? "").trim();
+      if (nowTitle !== (originalValues.title ?? "")) return true;
+    }
+
+    // 날짜
+    if (editableFields.includes("date")) {
+      const nowDate = editData.date ?? null;
+      if (nowDate && nowDate !== originalValues.date) return true;
+    }
+
+    // 시작·종료 시간 (분 단위 비교)
+    if (editableFields.includes("startTime")) {
+      const nowStartHM = getHM(editData.startTime);
+      if (nowStartHM) {
+        const [h, m] = nowStartHM;
+        const [oh, om] = originalValues.startHM;
+        if (h !== oh || m !== om) return true;
+      }
+    }
+    if (editableFields.includes("endTime")) {
+      const nowEndHM = getHM(editData.endTime);
+      if (nowEndHM) {
+        const [h, m] = nowEndHM;
+        const [oh, om] = originalValues.endHM;
+        if (h !== oh || m !== om) return true;
+      }
+    }
+
+    // 요약
+    if (editableFields.includes("summary")) {
+      const nowSummary = editData.summary ?? "";
+      if (nowSummary !== (originalValues.summary ?? "")) return true;
+    }
+
+    // 여기까지 차이 없으면 변경 없음
+    return false;
   };
 
   const getStatusMessage = () => {
@@ -579,8 +649,8 @@ const SummaryPage = () => {
                 취소
               </button>
               <Button
-                variant={isFormValid() ? "lavender" : "gray"}
-                disabled={!isFormValid()}
+                variant={isFormValid() && hasChanges() ? "lavender" : "gray"}
+                disabled={!isFormValid() || !hasChanges()}
                 onClick={handleEditSave}
               >
                 <Save className="w-4 h-4" />

@@ -40,6 +40,96 @@ export default function MeetingFilesPanel({
   const fileInputRef = useRef(null);
   const isFileLimitReached = files.length >= MAX_TOTAL_FILES_HINT;
 
+  // 이미지 매직 넘버 확인 함수
+  async function sniffImageType(file) {
+    const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    // JPEG: FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+    ) return "png";
+    // GIF: "GIF87a" or "GIF89a"
+    if (
+      buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
+      buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
+    ) return "gif";
+    // WebP: "RIFF" .... "WEBP"
+    if (
+      buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+    ) return "webp";
+    return null;
+  }
+
+  // ── 공통 slice 헬퍼
+  const readBytes = async (file, start, len) =>
+    new Uint8Array(await file.slice(start, start + len).arrayBuffer());
+
+  // ── PDF: "%PDF-" (25 50 44 46 2D)
+  async function isPDF(file) {
+    const b = await readBytes(file, 0, 5);
+    return b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d;
+  }
+
+  // ── ZIP 컨테이너: "PK\x03\x04"
+  async function isZIP(file) {
+    const b = await readBytes(file, 0, 4);
+    return b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+  }
+
+  // ── OOXML(Office) 계열은 ZIP 컨테이너여야 함 (docx/pptx/xlsx)
+  async function isDocx(file) { return isZIP(file); }
+  async function isPptx(file) { return isZIP(file); }
+  async function isXlsx(file) { return isZIP(file); }
+
+  // ── MP4(ISO BMFF): offset 4~8에 'ftyp'
+  async function isMP4(file) {
+    if (file.size < 12) return false;
+    const b = await readBytes(file, 4, 4);
+    return b[0] === 0x66 && b[1] === 0x74 && b[2] === 0x79 && b[3] === 0x70; // 'ftyp'
+  }
+
+  // ── MP3: "ID3" 태그(앞 3바이트) 또는 프레임 싱크 0xFFEx
+  async function isMP3(file) {
+    const b = await readBytes(file, 0, 10);
+    const id3 = (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33); // "ID3"
+    const frameSync = b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
+    return id3 || frameSync;
+  }
+
+  // ── TXT/CSV: 텍스트 유사성 휴리스틱 (앞부분에서 제어문자/널바이트가 거의 없어야 함)
+  async function looksLikeText(file) {
+    const sampleLen = Math.min(4096, file.size);
+    const b = await readBytes(file, 0, sampleLen);
+    let nonPrintable = 0, zeroBytes = 0;
+    for (let i = 0; i < b.length; i++) {
+      const v = b[i];
+      if (v === 0x00) zeroBytes++;
+      // 허용: \t(9), \n(10), \r(13)
+      const printable = (v >= 0x20 && v <= 0x7E) || v === 0x09 || v === 0x0A || v === 0x0D;
+      if (!printable) nonPrintable++;
+    }
+    // 널바이트가 있거나, 비인쇄 문자가 20% 이상이면 바이너리로 간주
+    if (zeroBytes > 0) return false;
+    return (nonPrintable / (b.length || 1)) < 0.2;
+  }
+
+  const extValidators = {
+    pdf:  isPDF,
+    docx: isDocx,
+    pptx: isPptx,
+    xlsx: isXlsx,
+    zip:  isZIP,
+    mp4:  isMP4,
+    mp3:  isMP3,
+    txt:  looksLikeText,
+    csv:  looksLikeText,
+  };
+
+  const prettyExt = (e) => e.toUpperCase();
+
   const fetchFiles = async () => {
     if (!meetingId) return;
     setLoading(true);
@@ -80,12 +170,28 @@ export default function MeetingFilesPanel({
     fetchFiles();
   }, [meetingId]);
 
-  const validateFile = (file) => {
+  const validateFile = async (file) => {
     const name = file.name || "";
     const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
     if (!ALLOWED_EXT.has(ext)) return `허용되지 않은 확장자입니다: ${ext}`;
     if (file.size > MAX_FILE_BYTES)
       return `파일 크기 초과: ${MAX_FILE_MB}MB 이하만 업로드 가능합니다.`;
+    // 이미지 계열이면 매직 넘버로 실제 포맷 확인
+    const imageExts = ["jpg", "jpeg", "png", "gif", "webp"];
+    if (imageExts.includes(ext)) {
+      const detected = await sniffImageType(file);
+      if (!detected || !imageExts.includes(detected)) {
+        return `이미지 파일이 손상되었거나 올바른 형식이 아닙니다. (${ext})`;
+      }
+    }
+    // 비이미지면 포맷별 스니핑/휴리스틱
+    const fn = extValidators[ext];
+    if (typeof fn === "function") {
+      const ok = await fn(file);
+      if (!ok) {
+        return `${prettyExt(ext)} 형식으로 보이지 않습니다. 파일이 손상되었거나 확장자만 바뀐 파일일 수 있어요.`;
+      }
+    }
     return null;
   };
 
