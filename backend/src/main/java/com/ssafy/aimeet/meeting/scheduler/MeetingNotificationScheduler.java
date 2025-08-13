@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,10 +93,20 @@ public class MeetingNotificationScheduler {
             // 각 팀원에게 알림 전송
             for (TeamMember member : teamMembers) {
                 try {
+                    // 알림 메시지 포맷: "[{팀 이름}] {시간}에 회의가 시작됩니다."
+                    String teamName = meeting.getTeam().getName();
+                    Instant startTime = meeting.getStartTime();
+                    String formattedTime = startTime == null
+                            ? ""
+                            : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                                .withZone(ZoneId.systemDefault())
+                                .format(startTime);
+                    String message = String.format("[%s] %s에 회의가 시작됩니다.", teamName, formattedTime);
+
                     NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
                             .userId(member.getUser().getUserId())
                             .type(NotificationType.MEETING_REMINDER)
-                            .message(meeting.getTitle() + " 회의가 5분 후에 시작됩니다.")
+                            .message(message)
                             .teamId(meeting.getTeam().getTeamId())
                             .meetingId(meeting.getMeetingId())
                             .senderId(null) // 시스템 알림이므로 발신자 없음
