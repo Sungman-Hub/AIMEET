@@ -427,7 +427,7 @@ public class TeamService {
             // 모든 팀원에게 알림 전송
             for (TeamMember member : acceptedMembers) {
                 // 새 팀장에게는 알림을 보내지 않음 (자신에게는 알림 불필요)
-                if (!member.getUser().getUserId().equals(newLeaderId)) {
+                if (!member.getUser().getUserId().equals(oldLeaderId)) {
                     NotificationCreateRequest notificationRequest = NotificationCreateRequest.builder()
                             .userId(member.getUser().getUserId())
                             .type(NotificationType.LEADER_CHANGED)
