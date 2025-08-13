@@ -224,9 +224,10 @@ export default function MeetingFilesPanel({
     }
 
     setUploadError("");
-    const bad = list.map(validateFile).filter(Boolean);
-    if (bad.length) {
-      setUploadError(bad[0]);
+    const results = await Promise.all(list.map(validateFile));
+    const firstError = results.find((msg) => !!msg);
+    if (firstError) {
+      setUploadError(firstError);
       return;
     }
 
