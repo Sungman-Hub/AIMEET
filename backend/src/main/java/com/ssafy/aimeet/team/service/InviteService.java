@@ -58,7 +58,7 @@ public class InviteService {
         // 🔒 팀 잠금: adminLocked 로만 판단
         if (Boolean.TRUE.equals(team.getAdminLocked())) {
             log.warn("🔒 팀 잠금 상태: teamId={}, adminLocked={}", teamId, team.getAdminLocked());
-            throw new ResponseStatusException(HttpStatus.LOCKED, "TEAM_LOCKED");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "TEAM_LOCKED");
         }
 
         // 👥 정원 초과: ACCEPTED 수 ≥ maxMembers
@@ -66,7 +66,7 @@ public class InviteService {
         Integer max = team.getMaxMembers();
         if (max != null && max > 0 && current >= max) {
             log.warn("👥 팀 정원 초과: teamId={}, 현재 인원={}, 최대 인원={}", teamId, current, max);
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "TEAM_FULL");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "TEAM_FULL");
         }
 
         TeamMember newMember = TeamMember.builder()
