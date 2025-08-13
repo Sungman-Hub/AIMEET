@@ -34,4 +34,11 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             MeetingStatus meetingStatus,
             Instant now
     );
+
+    /** 회원이 생성한 '예약(SCHEDULED)'이며 '현재 시각 이후' 회의를 일괄 삭제 */
+    long deleteByCreatorAndMeetingStatusAndStartTimeAfter(
+            User creator,
+            MeetingStatus meetingStatus,
+            Instant now
+    );
 }
