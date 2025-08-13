@@ -75,6 +75,22 @@ const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
     }
   };
 
+  const categoryStyle = {
+    BUSINESS: "bg-indigo-100 text-indigo-700",
+    HOBBY: "bg-green-100 text-green-700",
+    SOCIAL: "bg-yellow-100 text-yellow-700",
+    SELF_DEV: "bg-pink-100 text-pink-700",
+  };
+
+  const categoryLabel = {
+    BUSINESS: "비즈니스",
+    HOBBY: "취미",
+    SOCIAL: "소셜",
+    SELF_DEV: "자기개발",
+  };
+  const normalized = (category || "").replaceAll("-", "_").toUpperCase();
+  const style = categoryStyle[normalized] ?? "bg-gray-100 text-gray-700";
+
   return (
     <Modal onClose={onClose} zClass="z-[1100]">
       {/* 상단 */}
@@ -106,8 +122,8 @@ const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
 
       <div className="mt-8">
         <p className="mb-2 text-sm font-medium text-gray-600">카테고리</p>
-        <span className="px-3 py-1 rounded-full bg-[#F3F0FF] text-sm text-[#6842ff]">
-          #{category}
+        <span className={`px-3 py-1 rounded-full text-sm ${style}`}>
+          #{categoryLabel[normalized] ?? "카테고리"}
         </span>
       </div>
 
