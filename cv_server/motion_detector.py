@@ -42,7 +42,6 @@ class MotionDetector:
         
         # 설정값
         self.detection_threshold = 2.0  # 2초
-        self.movement_threshold = 100   # 좌우 이동 감지 임계값
         self.wave_threshold = 3         # 손 흔들기 감지를 위한 프레임 수
         self.frame_skip = 1            # 프레임 스킵 수
         
@@ -108,7 +107,8 @@ class MotionDetector:
             detections = self._detect_hands(frame, client_name, room_name)
             
             # 모션 분석
-            return await self._analyze_motions(detections, data, client_id, client_name, room_name)
+            frame_width = frame.shape[1]
+            return await self._analyze_motions(detections, data, client_id, client_name, room_name, frame_width)
             
         except Exception as e:
             print(f"[ERROR] 프레임 처리 오류: {e}")
@@ -162,7 +162,7 @@ class MotionDetector:
         """감지 결과 처리 - 더 이상 사용하지 않음"""
         return detections
 
-    async def _analyze_motions(self, detections, data, client_id, client_name, room_name):
+    async def _analyze_motions(self, detections, data, client_id, client_name, room_name, frame_width):
         """모션 분석"""
         state = self.client_states[client_id]
         current_time = datetime.now()
@@ -174,7 +174,7 @@ class MotionDetector:
         # 한 손 감지 처리
         elif len(detections) == 1:
             return await self._handle_single_hand_motion(
-                detections[0], state, current_time, room_name, client_name)
+                detections[0], state, current_time, room_name, client_name, frame_width)
         
         # 손이 감지되지 않은 경우
         else:
@@ -211,7 +211,7 @@ class MotionDetector:
         return None
 
     async def _handle_single_hand_motion(self, detection, state, current_time, 
-                                       room_name, client_name):
+                                       room_name, client_name, frame_width):
         """한 손 모션 처리"""
         bbox = detection["bbox"]
         center_x = (bbox["x1"] + bbox["x2"]) // 2
@@ -223,7 +223,7 @@ class MotionDetector:
             state.positions.pop(0)
             
         # 스와이프 동작 확인
-        swipe_result = self._check_swipe_motion(state, room_name, client_name)
+        swipe_result = self._check_swipe_motion(state, frame_width, room_name, client_name)
         if swipe_result:
             return swipe_result
             
@@ -234,14 +234,16 @@ class MotionDetector:
             
         return None
 
-    def _check_swipe_motion(self, state, room_name, client_name):
-        """스와이프 동작 확인"""
-        if len(state.positions) >= 3 and not state.record_started:
-            first_pos = state.positions[0]
-            last_pos = state.positions[-1]
-            x_movement = last_pos.x - first_pos.x
-            
-            if x_movement > self.movement_threshold:
+    def _check_swipe_motion(self, state, frame_width, room_name, client_name):
+        """중앙 세로선 '왼쪽→오른쪽' 교차 시에만 스와이프(녹음 시작) 감지"""
+        if len(state.positions) >= 2 and not state.record_started:
+            prev_x = state.positions[-2].x
+            curr_x = state.positions[-1].x
+            mid_x = frame_width // 2
+
+            crossed_left_to_right = prev_x < mid_x <= curr_x
+
+            if crossed_left_to_right:
                 state.record_started = True
                 print(f"[ACTION] 왼쪽→오른쪽 스와이프 동작 감지! (사용자: {client_name}, 방: {room_name})")
                 # print(f"[INFO] 이동 거리...") # 로그 제거
