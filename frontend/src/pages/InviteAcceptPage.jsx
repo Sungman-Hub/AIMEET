@@ -53,14 +53,32 @@ export default function InviteAcceptPage() {
         } catch (err) {
             setPhase("error");
 
+            console.log("▶ axios error:", err);
+            console.log("▶ status:", err?.response?.status);
+            console.log("▶ headers:", err?.response?.headers);
+            console.log("▶ data(raw):", err?.response?.data);
+
+            // 혹시 바디가 문자열(HTML/텍스트)인 경우 대비
+            if (typeof err?.response?.data === "string") {
+                console.log("▶ data(text):", err.response.data);
+            }
+
+            // axios 표준 에러 JSON
+            if (typeof err?.toJSON === "function") {
+                console.log("▶ err.toJSON():", err.toJSON());
+            }
+
             // 스프링의 ResponseStatusException → ProblemDetail 형식:
             // { type, title, status, detail, instance }
             const status = err?.response?.status;
+            
             // 서버에서 reason을 detail에 담아 보냄: "TEAM_FULL" | "TEAM_LOCKED" | ...
+            // 일부 환경에서 ProblemDetail의 'detail'이 빠질 수 있어 title도 확인
+            const pd = err?.response?.data;
             const reason =
-            err?.response?.data?.detail ||
-            err?.response?.data?.code || // 혹시 커스텀 바디로 내려오는 경우
-            ""; 
+                pd?.detail ||
+                pd?.code ||
+                (pd?.title === "Locked" ? "TEAM_LOCKED" : ""); // 🔁 title 보조 매칭
 
             // 에러별 사용자 메시지
             if (status === 409 || reason === "TEAM_FULL") {
