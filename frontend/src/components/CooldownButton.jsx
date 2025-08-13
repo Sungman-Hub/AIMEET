@@ -10,17 +10,20 @@ export default function CooldownButton({
   className,
   coolingClassName = "cursor-wait opacity-70",
   children,
-  asChild, // 받아서 아래로 넘김
-  disabled, // 외부에서 강제 disabled도 허용
+  asChild,
+  disabled, // 외부 강제 disabled는 그대로 반영
   loadingText = "회의 생성",
-  ...props // variant, size 등
+  ...props
 }) {
   const { withCooldown, cooling } = useCooldownClick(cooldown);
 
-  const isDisabled = Boolean(disabled) || cooling;
-
   const handleClick = (e) => {
-    if (isDisabled) return; // asChild일 때도 클릭 무력화
+    if (cooling) {
+      // 쿨다운 중에는 시각적 클릭은 허용하되, 동작·네비게이션은 막기
+      if (asChild) e.preventDefault(); // <a> 등일 때 이동 방지
+      e.stopPropagation();
+      return;
+    }
     return withCooldown(onClick)?.(e);
   };
 
@@ -29,12 +32,13 @@ export default function CooldownButton({
       {...props}
       asChild={asChild}
       onClick={handleClick}
-      disabled={!asChild ? isDisabled : undefined} // 실제 <button>일 때만 disabled 속성
-      aria-disabled={isDisabled} // asChild 대응 + 스타일 훅
-      aria-busy={cooling}
-      className={cn(className, isDisabled && coolingClassName)}
+      disabled={Boolean(disabled)} // 쿨다운 때문에는 disabled 주지 않음
+      aria-busy={cooling} // 상태 표시는 busy로
+      // ❌ aria-disabled 주지 마세요 (Button 기본 스타일이 pointer-events:none을 걸어요)
+      className={cn(className, cooling && coolingClassName)}
+      data-cooling={cooling || undefined} // 필요시 스타일 훅
     >
-      {isDisabled ? loadingText : children}
+      {children}
     </Button>
   );
 }
