@@ -91,10 +91,10 @@ public class TeamService {
         } else {
             // 이미지가 없으면 카테고리에 맞는 기본 이미지로 설정
             String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (savedTeam.getCategory()) {
-                case SELF_DEV -> "selfDev_default.jpeg";
-                case HOBBY -> "hobby_default.png";
-                case BUSINESS -> "business_default.jpg";
-                case SOCIAL -> "social_default.png";
+                case SELF_DEV -> "selfDev_default.webp";
+                case HOBBY -> "hobby_default.webp";
+                case BUSINESS -> "business_default.webp";
+                case SOCIAL -> "social_default.webp";
                 // default -> "team_default.jpg";
             };
             savedTeam.setProfileImage(defaultImageUrl);
@@ -611,15 +611,15 @@ public class TeamService {
         String baseUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/";
         switch (category) {
             case BUSINESS:
-                return baseUrl + "business_default.jpg";
+                return baseUrl + "business_default.webp";
             case HOBBY:
-                return baseUrl + "hobby_default.png";
+                return baseUrl + "hobby_default.webp";
             case SELF_DEV:
-                return baseUrl + "selfDev_default.jpeg";
+                return baseUrl + "selfDev_default.webp";
             case SOCIAL:
-                return baseUrl + "social_default.png";
+                return baseUrl + "social_default.webp";
             default:
-                return baseUrl + "team_defalut.jpg";
+                return baseUrl + "team_defalut.webp";
         }
     }
 
@@ -631,6 +631,6 @@ public class TeamService {
                 imageUrl.equals(getDefaultImageForCategory(TeamCategory.HOBBY)) ||
                 imageUrl.equals(getDefaultImageForCategory(TeamCategory.SELF_DEV)) ||
                 imageUrl.equals(getDefaultImageForCategory(TeamCategory.SOCIAL)) ||
-                imageUrl.equals("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.jpg");
+                imageUrl.equals("https://i13a503.p.ssafy.io:3001/uploads/team-profile/team_defalut.webp");
     }
 }
