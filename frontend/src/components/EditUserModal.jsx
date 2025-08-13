@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import defaultProfile from "@/assets/icon/logo_purple.svg";
 import axios from "@/apis/axiosInstance";
+import ConfirmModal from "@/components/ConfirmModal";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 
-const EditUserModal = ({ userData, onClose, onUpdate }) => {
+const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
   const MAX_NICK = 10;
   // ───────────────── 상태 ─────────────────
   const defaultNicknameRef = useRef(userData.nickname || "");
@@ -20,24 +23,35 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
   });
 
   const [nickStatus, setNickStatus] = useState(null); // 'ok' | 'dup' | null
-  const [loading, setLoading] = useState(false);       // 닉네임 중복확인 로딩
-  const [saving, setSaving] = useState(false);         // 저장 로딩
-  const [errorMsg, setErrorMsg] = useState("");        // 즉시 에러 문구(닉네임 등)
+  const [loading, setLoading] = useState(false); // 닉네임 중복확인 로딩
+  const [saving, setSaving] = useState(false); // 저장 로딩
+  const [errorMsg, setErrorMsg] = useState(""); // 즉시 에러 문구(닉네임 등)
 
   const fileInputRef = useRef(null);
-  const objectUrlRef = useRef(null);                   // URL.createObjectURL 정리용
+  const objectUrlRef = useRef(null); // URL.createObjectURL 정리용
 
   // ───────────────── 파생 값 ─────────────────
   const trimmedNick = form.nickname.trim();
-  const nicknameValid = trimmedNick.length >= 2 && trimmedNick.length <= MAX_NICK;
-  const nicknameChanged = form.nickname.trim() !== defaultNicknameRef.current.trim();
-  const imageChanged =
-    !!form.file || form.deleteProfileImage; // 새 파일 업로드 or 삭제 클릭
+  const nicknameValid =
+    trimmedNick.length >= 2 && trimmedNick.length <= MAX_NICK;
+  const nicknameChanged =
+    form.nickname.trim() !== defaultNicknameRef.current.trim();
+  const imageChanged = !!form.file || form.deleteProfileImage; // 새 파일 업로드 or 삭제 클릭
 
   // “수정 완료” 활성 조건
   const canSubmit =
     (nicknameChanged || imageChanged) &&
     (!nicknameChanged || (nickStatus === "ok" && nicknameValid));
+
+  //유저 ID
+  const userId = localStorage.getItem("userId");
+
+  // confirm modal을 위한 변수 선언
+  const [openConfirm, setOpenConfirm] = useState(false);
+  const [check, setCheck] = useState(false);
+  const message = useRef("");
+  const navigate = useNavigate();
+  const { logout } = useAuth();
 
   // ───────────────── 핸들러 ─────────────────
   const openFilePicker = () => fileInputRef.current?.click();
@@ -92,8 +106,8 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
   const onChangeNickname = (e) => {
     const value = e.target.value.slice(0, MAX_NICK);
     setForm((p) => ({ ...p, nickname: value }));
-    setNickStatus(null);   // 변경 시 중복결과 리셋
-    setErrorMsg("");       // 에러 리셋
+    setNickStatus(null); // 변경 시 중복결과 리셋
+    setErrorMsg(""); // 에러 리셋
   };
 
   // 닉네임 중복확인 (요구사항 #5: 변경된 경우에만 버튼 노출)
@@ -141,13 +155,49 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
       }
 
       const res = await axios.patch(`/users/${userId}`, fd);
-      onUpdate(res.data);  // 부모 갱신
-      onClose();           // 닫기
+      onUpdate(res.data); // 부모 갱신
+      onClose(); // 닫기
     } catch (err) {
       const msg = err?.response?.data?.message ?? "수정에 실패했습니다.";
       setErrorMsg(msg);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deleteAccount = function () {
+    if (count == 0) {
+      console.log(count);
+      setCheck(true);
+      message.current = "회원 탈퇴하시겠습니까?";
+      setOpenConfirm(true);
+    } else {
+      setCheck(false);
+      message.current =
+        "팀 관리자는 회원 탈퇴하실 수 없습니다.\n관리자 권한을 다른 사람에게 위임한 후 시도해주세요.";
+      setOpenConfirm(true);
+    }
+  };
+
+  const handleConfirm = function () {
+    if (count == 0) {
+      const fd = new FormData();
+      fd.append(
+        "user",
+        JSON.stringify({
+          isDel: true,
+        })
+      );
+      axios({
+        method: "PATCH",
+        url: `/users/${userId}`,
+        data: fd,
+      })
+        .then(() => {
+          logout();
+          navigate("/teams");
+        })
+        .catch((err) => console.log("에러 발생", err));
     }
   };
 
@@ -169,7 +219,7 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
       <div className="bg-white p-6 rounded-xl shadow-lg w-[400px] relative">
         {/* 닫기 */}
         <button
-          className="absolute top-3 right-3 text-gray-500 hover:text-gray-700"
+          className="absolute top-3 right-3 text-gray-500 bg-white hover:text-gray-700"
           onClick={onClose}
           aria-label="모달 닫기"
         >
@@ -212,8 +262,12 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
                 className="w-80 h-80 rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center hover:bg-gray-50 mx-auto"
               >
                 <span className="text-2xl mb-2">📷</span>
-                <p className="text-gray-700 font-semibold">대표 이미지 업로드</p>
-                <p className="text-gray-500 text-sm mt-1">클릭하여 이미지를 선택하세요</p>
+                <p className="text-gray-700 font-semibold">
+                  대표 이미지 업로드
+                </p>
+                <p className="text-gray-500 text-sm mt-1">
+                  클릭하여 이미지를 선택하세요
+                </p>
                 <p className="text-gray-400 text-xs mt-2">
                   이미지를 첨부하지 않으면 기본이미지로 설정됩니다.
                 </p>
@@ -267,14 +321,14 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
               <p className="text-green-600 text-sm mt-1">사용 가능 ✓</p>
             )}
             {nickStatus === "dup" && (
-              <p className="text-red-500 text-sm mt-1">이미 사용 중인 닉네임입니다.</p>
+              <p className="text-red-500 text-sm mt-1">
+                이미 사용 중인 닉네임입니다.
+              </p>
             )}
           </div>
 
           {/* 에러 공통 메시지 */}
-          {errorMsg && (
-            <div className="text-red-600 text-sm">{errorMsg}</div>
-          )}
+          {errorMsg && <div className="text-red-600 text-sm">{errorMsg}</div>}
 
           {/* 액션 */}
           <div className="flex gap-2 w-full mt-2">
@@ -290,8 +344,22 @@ const EditUserModal = ({ userData, onClose, onUpdate }) => {
               취소
             </Button>
           </div>
+          <p
+            className="text-gray-500 text-sm underline ml-auto cursor-pointer"
+            onClick={deleteAccount}
+          >
+            회원 탈퇴
+          </p>
         </div>
       </div>
+      {openConfirm && (
+        <ConfirmModal
+          check={check}
+          message={message.current}
+          handleConfirm={handleConfirm}
+          setOpenConfirm={setOpenConfirm}
+        />
+      )}
     </div>,
     document.body
   );
