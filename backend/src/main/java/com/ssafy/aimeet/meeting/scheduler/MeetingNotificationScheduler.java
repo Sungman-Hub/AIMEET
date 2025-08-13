@@ -98,7 +98,7 @@ public class MeetingNotificationScheduler {
                     Instant startTime = meeting.getStartTime();
                     String formattedTime = startTime == null
                             ? ""
-                            : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                            : DateTimeFormatter.ofPattern("HH:mm")
                                 .withZone(ZoneId.systemDefault())
                                 .format(startTime);
                     String message = String.format("[%s] %s에 회의가 시작됩니다.", teamName, formattedTime);
