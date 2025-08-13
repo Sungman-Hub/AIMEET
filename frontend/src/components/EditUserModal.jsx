@@ -23,6 +23,7 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
   });
 
   const [nickStatus, setNickStatus] = useState(null); // 'ok' | 'dup' | null
+  const [lastCheckedNick, setLastCheckedNick] = useState(null); // 마지막 OK 닉네임
   const [loading, setLoading] = useState(false); // 닉네임 중복확인 로딩
   const [saving, setSaving] = useState(false); // 저장 로딩
   const [errorMsg, setErrorMsg] = useState(""); // 즉시 에러 문구(닉네임 등)
@@ -39,9 +40,12 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
   const imageChanged = !!form.file || form.deleteProfileImage; // 새 파일 업로드 or 삭제 클릭
 
   // “수정 완료” 활성 조건
-  const canSubmit =
+   const canSubmit =
     (nicknameChanged || imageChanged) &&
-    (!nicknameChanged || (nickStatus === "ok" && nicknameValid));
+    (!nicknameChanged ||
+      (nickStatus === "ok" &&
+        nicknameValid &&
+        form.nickname.trim() === (lastCheckedNick ?? "")));
 
   //유저 ID
   const userId = localStorage.getItem("userId");
@@ -102,14 +106,6 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
     setErrorMsg("");
   };
 
-  // 닉네임 입력
-  const onChangeNickname = (e) => {
-    const value = e.target.value.slice(0, MAX_NICK);
-    setForm((p) => ({ ...p, nickname: value }));
-    setNickStatus(null); // 변경 시 중복결과 리셋
-    setErrorMsg(""); // 에러 리셋
-  };
-
   // 닉네임 중복확인 (요구사항 #5: 변경된 경우에만 버튼 노출)
   const handleNicknameCheck = async () => {
     if (!nicknameValid) {
@@ -124,6 +120,7 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
       });
       if (data.available) {
         setNickStatus("ok");
+        setLastCheckedNick(form.nickname.trim());
       } else {
         setNickStatus("dup");
         setErrorMsg("이미 사용 중인 닉네임입니다.");
@@ -209,6 +206,96 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
     []
   );
 
+  // 파일 용량 제한
+  const MAX_IMG_MB = 5;
+
+  // 이미지 포맷 스니핑(매직 넘버) - jpeg/png/gif/webp 판별
+  async function sniffImageType(file) {
+    const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+
+    // JPEG: FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+    ) return "png";
+
+    // GIF: "GIF87a" or "GIF89a"
+    if (
+      buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
+      buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
+    ) return "gif";
+
+    // WebP: "RIFF" .... "WEBP"
+    if (
+      buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+    ) return "webp";
+
+    return null;
+  }
+
+  // 허용: 영문/숫자/한글(완성형+자모), 공백 완전 불가
+  const handleNicknameChange = (e) => {
+    const value = e.target.value.replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, "");
+    setForm((prev) => ({ ...prev, nickname: value }));
+    setNickStatus(null);        // 중복결과 무효화
+    setLastCheckedNick(null);   // 최근 OK 닉네임도 무효화
+    setErrorMsg("");            // 에러 문구 리셋(선택)
+  };
+
+  const handleProfileImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 1) 용량 체크
+    if (file.size > MAX_IMG_MB * 1024 * 1024) {
+      alert(`프로필 이미지는 ${MAX_IMG_MB}MB 이하만 가능합니다.`);
+      e.target.value = "";
+      return;
+    }
+
+    // 2) 헤더(매직넘버) 검사
+    const detected = await sniffImageType(file);
+    const allowed = ["jpeg", "png", "gif", "webp"];
+    if (!detected || !allowed.includes(detected)) {
+      alert("PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다.");
+      e.target.value = "";
+      return;
+    }
+
+    // 3) (선택) 실제 디코딩 가능 여부 확인
+    try {
+      await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(img.src); resolve(); };
+        img.onerror = () => { URL.revokeObjectURL(img.src); reject(); };
+        img.src = URL.createObjectURL(file);
+      });
+    } catch {
+      alert("손상되었거나 지원하지 않는 이미지입니다.");
+      e.target.value = "";
+      return;
+    }
+
+    // 기존 objectURL 정리 후 새 URL 생성
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    const url = URL.createObjectURL(file);
+    objectUrlRef.current = url;
+
+    // 기존 상태 키에 맞춰서 저장 (예: profileImageFile/previewImage 등)
+    setForm((prev) => ({
+      ...prev,
+      file, 
+      previewImage: url,
+      deleteProfileImage: false,
+    }));
+    e.target.value = ""; // 같은 파일 재선택 가능
+  };
+
+
   // ───────────────── UI ─────────────────
   return createPortal(
     <div
@@ -276,10 +363,10 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
 
             <input
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp,image/gif"
               className="hidden"
+              onChange={handleProfileImageChange}
               ref={fileInputRef}
-              onChange={onFileChange}
             />
           </div>
 
@@ -296,7 +383,7 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
                   !nicknameValid ? "border-red-400" : "border-gray-300"
                 }`}
                 value={form.nickname}
-                onChange={onChangeNickname}
+                onChange={handleNicknameChange}
                 placeholder="닉네임을 입력하세요"
               />
               {/* 닉네임 변경된 경우에만 노출 */}
@@ -317,7 +404,10 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
               </p>
             )}
             {/* 중복확인 결과 메시지 */}
-            {nickStatus === "ok" && nicknameChanged && nicknameValid && (
+            {nickStatus === "ok" &&
+              nicknameChanged &&
+              nicknameValid &&
+              form.nickname.trim() === (lastCheckedNick ?? "") && (
               <p className="text-green-600 text-sm mt-1">사용 가능 ✓</p>
             )}
             {nickStatus === "dup" && (
