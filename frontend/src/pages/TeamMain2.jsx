@@ -117,6 +117,9 @@ export default function TeamMain2() {
     [team, myUserId]
   );
 
+  //
+  const [kickedButton, setKickedButton] = useState(true);
+
   // API 래퍼
   const normalizeMeeting = (m) => {
     const start = toDate(m.start_time);
@@ -315,6 +318,14 @@ export default function TeamMain2() {
         setMembers(normalizedMembers);
         setMeetings(mtgs);
         setRequests(reqs);
+
+        mtgs.forEach((meeting) => {
+          const open = meeting.status;
+
+          if (open == "OPEN") {
+            setKickedButton(false);
+          }
+        });
       } finally {
         alive && setLoading(false);
       }
@@ -740,7 +751,7 @@ export default function TeamMain2() {
                   title="팀장 권한 위임 모드"
                   aria-pressed={delegateMode}
                 >
-                  {delegateMode ? "위임 취소" : "위임하기"}
+                  {delegateMode ? "위임 취소" : "팀장 위임"}
                 </button>
               )}
             </div>
@@ -748,7 +759,7 @@ export default function TeamMain2() {
             {/* 안내 배너 */}
             {delegateMode && listType === "members" && isLeader && (
               <div className="mt-2 rounded-xl bg-purple-50 px-3 py-2 text-sm text-purple-800">
-                위임할 팀원을 선택하면 즉시 권한이 넘어갑니다.
+                팀장 권한을 위임할 팀원을 선택하면 즉시 권한이 넘어갑니다.
               </div>
             )}
 
@@ -774,6 +785,7 @@ export default function TeamMain2() {
                         isLeader={m.isLeader}
                         name={m.nickname}
                         avatar={m.profileImage}
+                        kickedButton={kickedButton}
                         mode={
                           isLeader && !m.isLeader
                             ? delegateMode
@@ -803,25 +815,28 @@ export default function TeamMain2() {
                     ))}
               </div>
             </div>
-            {isLeader ? (
-              <Button
-                size="sm"
-                variant="lavender"
-                onClick={deleteTeam}
-                className="mt-4 mr-auto"
-              >
-                팀 삭제
-              </Button>
-            ) : !isLeader ? (
-              <Button
-                size="sm"
-                variant="lavender"
-                onClick={leaveTeam}
-                className="mt-4 mr-auto"
-              >
-                팀 탈퇴
-              </Button>
-            ) : null}
+            {kickedButton &&
+              (isLeader ? (
+                <Button
+                  size="sm"
+                  variant="lavender"
+                  onClick={deleteTeam}
+                  className="mt-4 mr-auto"
+                >
+                  팀 삭제
+                </Button>
+              ) : (
+                !isLeader && (
+                  <Button
+                    size="sm"
+                    variant="lavender"
+                    onClick={leaveTeam}
+                    className="mt-4 mr-auto"
+                  >
+                    팀 탈퇴
+                  </Button>
+                )
+              ))}
           </aside>
 
           {/* Center */}
