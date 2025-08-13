@@ -119,21 +119,21 @@ const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
           onClick={handleJoin}
           disabled={disabled}
           title={
-            team.locked
-              ? "잠김"
-              : isJoined
+            isJoined
               ? "이동하기"
               : isPending
               ? "가입 승인 대기 중"
+              : team.locked
+              ? "잠김"
               : undefined
           }
         >
-          {team.locked
-            ? "잠김"
-            : isJoined
+          {isJoined
             ? "이동하기"
             : isPending
             ? "승인 대기"
+            : team.locked
+            ? "잠김"
             : "참여 요청"}
         </Button>
       </div>
