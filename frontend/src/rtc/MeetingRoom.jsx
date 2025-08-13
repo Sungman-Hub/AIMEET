@@ -70,7 +70,10 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
         audio: deviceId ? { deviceId: { exact: deviceId } } : true,
         video: false,
       };
-      const s = await navigator.mediaDevices.getUserMedia(constraints);
+      const s = await navigator.mediaDevices.getUserMedia({
+        audio: { deviceId: id ? { exact: id } : undefined },
+        video: false,                // ← 반드시 명시
+      });
       s.getTracks().forEach(t => t.stop());
       return true;
     } catch {
@@ -156,7 +159,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       return;
     }
     if (recBusy) return;
-    
+
     setRecBusy(true);
     try {
       if (recOn) {
@@ -226,7 +229,7 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     };
 
     window.addEventListener('handRaiseToast', handleHandRaiseToast);
-    
+
     return () => {
       window.removeEventListener('handRaiseToast', handleHandRaiseToast);
     };

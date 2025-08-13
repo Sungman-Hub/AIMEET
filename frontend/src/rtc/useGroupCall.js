@@ -496,7 +496,7 @@ export default function useGroupCall(token, myName, roomName) {
                 }
 
                 // 다음 프레임 전송 (30fps)
-                setTimeout(sendFrame, 33);
+                setTimeout(sendFrame, 200);
             };
 
             sendFrame();
