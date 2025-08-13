@@ -43,8 +43,8 @@ public class TeamService {
 
     // 파일 업로드 확장자 제한
     private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
-    // 팀 프로필 이미지 크기 제한 (50MB)
-    private final long MAX_TEAM_IMAGE_SIZE = 50 * 1024 * 1024;
+    // 팀 프로필 이미지 크기 제한 (5MB)
+    private final long MAX_TEAM_IMAGE_SIZE = 5 * 1024 * 1024;
 
     /**
      * 팀 생성

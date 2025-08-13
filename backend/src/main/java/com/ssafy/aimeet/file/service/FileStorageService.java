@@ -6,17 +6,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.ImageOutputStream;
-import java.awt.*;
-import java.awt.image.BufferedImage;
+import com.sksamuel.scrimage.ImmutableImage;
+import com.sksamuel.scrimage.webp.WebpWriter;
+
 import java.io.*;
 import java.nio.file.*;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +19,9 @@ import java.util.UUID;
 public class FileStorageService {
 
     private Path fileStorageLocation;
+
+	// 프로필/팀 이미지 최대 허용 용량: 5MB
+	private static final long MAX_PROFILE_OR_TEAM_IMAGE_SIZE = 5L * 1024 * 1024;
 
     // 파일 저장 경로 초기화 및 디렉토리 생성
     public FileStorageService(@Value("${file.upload-dir}") String uploadDir) {
@@ -67,11 +64,19 @@ public class FileStorageService {
      * 프로필 이미지 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/profile/profile_UUID.jpg)
      */
     public Optional<String> saveProfileImage(MultipartFile file) {
-        return save(file, "profile", "profile");
+		if (file == null || file.isEmpty()) {
+			return Optional.empty();
+		}
+		if (file.getSize() > MAX_PROFILE_OR_TEAM_IMAGE_SIZE) {
+			log.warn("프로필 이미지 용량 초과: {} bytes (최대 5MB)", file.getSize());
+			return Optional.empty();
+		}
+		// saveAsWebpCompressed 로 변환 후 리턴턴
+        return saveAsWebpCompressed(file, "profile", "profile", 500 * 1024);
     }
 
     /**
-     * 회의 파일 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/meeting-files/42/file_UUID.pdf)
+     * 회의 파일 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/meeting-files/42/file_UUID.jpg)
      */
     public Optional<String> saveMeetingFile(MultipartFile file, Long meetingId) {
         return save(file, "meeting-files/" + meetingId, "file");
@@ -81,8 +86,59 @@ public class FileStorageService {
      * 팀 이미지 저장 (예: https://i13a503.p.ssafy.io:3001/uploads/team-profile/42/teamImage_UUID.jpg)
      */
     public Optional<String> saveTeamImage(MultipartFile file, Long teamId) {
-        return save(file, "team-profile/" + teamId, "teamImage");
+		if (file == null || file.isEmpty()) {
+			return Optional.empty();
+		}
+		if (file.getSize() > MAX_PROFILE_OR_TEAM_IMAGE_SIZE) {
+			log.warn("팀 이미지 용량 초과: {} bytes (최대 5MB), teamId={}", file.getSize(), teamId);
+			return Optional.empty();
+		}
+		// saveAsWebpCompressed 로 변환 후 리턴
+        return saveAsWebpCompressed(file, "team-profile/" + teamId, "teamImage", 500 * 1024);
     }
+
+	/**
+	 * 이미지를 WEBP로 변환하며 targetMaxBytes(약 500KB)를 넘지 않도록 품질을 조정하여 저장한다.
+	 * 반환 값은 퍼블릭 URL.
+	 */
+	private Optional<String> saveAsWebpCompressed(MultipartFile file, String subDir, String prefix, int targetMaxBytes) {
+		try {
+			ImmutableImage image = ImmutableImage.loader().fromStream(file.getInputStream());
+
+			int[] qualityCandidates = new int[] { 90, 80, 70, 60, 50, 40, 30, 20, 10 };
+			byte[] bestBytes = null;
+			for (int q : qualityCandidates) {
+				WebpWriter writer = new WebpWriter(q, 4, 4, false);
+				Path tmp = Files.createTempFile("img_", ".webp");
+				try {
+					image.output(writer, tmp);
+					byte[] bytes = Files.readAllBytes(tmp);
+					bestBytes = bytes;
+					if (bytes.length <= targetMaxBytes) {
+						break;
+					}
+				} finally {
+					Files.deleteIfExists(tmp);
+				}
+			}
+
+			if (bestBytes == null) {
+				return Optional.empty();
+			}
+
+			String uuidName = prefix + "_" + UUID.randomUUID() + ".webp";
+			Path dir = fileStorageLocation.resolve(subDir);
+			Files.createDirectories(dir);
+			Path target = dir.resolve(uuidName);
+			Files.write(target, bestBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+
+			log.info("Saved WEBP image: {} ({} bytes)", target, Files.size(target));
+			return Optional.of("https://i13a503.p.ssafy.io:3001/uploads/" + subDir + "/" + uuidName);
+		} catch (IOException e) {
+			log.error("WEBP 변환/저장 실패", e);
+			return Optional.empty();
+		}
+	}
 
     /**
      * 파일 삭제

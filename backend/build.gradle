@@ -55,6 +55,9 @@ dependencies {
 	testImplementation 'org.springframework.security:spring-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	implementation 'org.openkoreantext:open-korean-text:2.1.0'
+	// Scrimage (이미지 처리 + WEBP 인코딩)
+	implementation 'com.sksamuel.scrimage:scrimage-core:4.1.0'
+	implementation 'com.sksamuel.scrimage:scrimage-webp:4.1.0'
 }
 
 tasks.named('test') {
