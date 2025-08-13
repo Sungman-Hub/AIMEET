@@ -81,7 +81,7 @@ export default function TeamMain2() {
   const [err, setErr] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [listType, setListType] = useState("members");  // "members" | "requests"
+  const [listType, setListType] = useState("members"); // "members" | "requests"
   const [delegateMode, setDelegateMode] = useState(false);
   const [delegating, setDelegating] = useState(false);
 
@@ -409,25 +409,26 @@ export default function TeamMain2() {
   // 모달 취소: 리셋 후 닫기 - yang 추가
   const handleCancelEdit = () => {
     revokeIfBlob(editForm.previewImage);
-    setEditForm(initialEdit);   // 리셋
+    setEditForm(initialEdit); // 리셋
     setEditOpen(false);
   };
 
   // 변경 여부 계산 - yang 추가
   const hasChanges = useMemo(() => {
-    const f = editForm, i = initialEdit;
-    const diffText = (a="", b="") => String(a).trim() !== String(b).trim();
-    const diffNum  = (a, b) => Number(a ?? "") !== Number(b ?? "");
+    const f = editForm,
+      i = initialEdit;
+    const diffText = (a = "", b = "") => String(a).trim() !== String(b).trim();
+    const diffNum = (a, b) => Number(a ?? "") !== Number(b ?? "");
     const diffBool = (a, b) => Boolean(a) !== Boolean(b);
 
     if (diffText(f.name, i.name)) return true;
     if (diffText(f.category, i.category)) return true;
     if (diffText(f.description, i.description)) return true;
-    if (diffNum (f.maxMembers, i.maxMembers)) return true;
+    if (diffNum(f.maxMembers, i.maxMembers)) return true;
     if (diffBool(f.adminLocked, i.adminLocked)) return true;
 
     // 이미지 변경
-    if (f.file) return true;            // 새 파일 업로드
+    if (f.file) return true; // 새 파일 업로드
     if (f.deleteTeamImage) return true; // 삭제 요청
 
     return false;
@@ -461,10 +462,13 @@ export default function TeamMain2() {
       };
 
       const fd = new FormData();
-      fd.append("team", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      fd.append(
+        "team",
+        new Blob([JSON.stringify(payload)], { type: "application/json" })
+      );
 
       if (editForm.deleteTeamImage) {
-        fd.append("deleteImage", "true");     // ✅ 삭제만
+        fd.append("deleteImage", "true"); // ✅ 삭제만
       } else if (editForm.file) {
         fd.append("teamImage", editForm.file); // ✅ 업로드만
       }
@@ -540,7 +544,7 @@ export default function TeamMain2() {
       if (!team) throw new Error("팀 정보를 먼저 불러오세요.");
 
       const payload = {
-        leaderId: Number(newLeaderId)
+        leaderId: Number(newLeaderId),
       };
 
       const fd = makeTeamFormData(payload, null);
@@ -562,7 +566,7 @@ export default function TeamMain2() {
         e?.response?.data?.error ??
         e?.response?.data?.message ??
         "위임에 실패했습니다.";
-      console.log("delegate error:", e?.response?.data); // 디버깅용 
+      console.log("delegate error:", e?.response?.data); // 디버깅용
       const { message } = handleAxiosError(e, { context: "팀 정보 수정" });
       setErr(message || errText);
       alert(errText);
@@ -572,7 +576,8 @@ export default function TeamMain2() {
 
   const handleDelegate = async (member) => {
     if (!isLeader || member.isLeader || delegating) return;
-    if (!window.confirm(`${member.nickname}님에게 팀장 권한을 위임할까요?`)) return;
+    if (!window.confirm(`${member.nickname}님에게 팀장 권한을 위임할까요?`))
+      return;
 
     try {
       setDelegating(true);
@@ -637,8 +642,12 @@ export default function TeamMain2() {
                       </button>
                     )}
 
-                    <div className="mb-3 pr-12"> {/* 🟢 pr-12 추가해서 버튼 공간 확보 */}
-                      <div className="flex flex-col gap-2"> {/* 🟢 세로 배치로 변경 */}
+                    <div className="mb-3 pr-12">
+                      {" "}
+                      {/* 🟢 pr-12 추가해서 버튼 공간 확보 */}
+                      <div className="flex flex-col gap-2">
+                        {" "}
+                        {/* 🟢 세로 배치로 변경 */}
                         <h2 className="text-lg font-black text-gray-800 leading-tight">
                           {team?.name ?? "팀명"}
                         </h2>
@@ -653,7 +662,7 @@ export default function TeamMain2() {
                       </div>
                     </div>
 
-                    <p className="mb-4 text-sm text-gray-600 leading-relaxed">
+                    <p className="mb-4 text-sm text-gray-600 leading-relaxed break-all">
                       {team?.description ?? "팀 설명이 없습니다."}
                     </p>
 
@@ -708,7 +717,7 @@ export default function TeamMain2() {
                   className="rounded-xl border px-3 py-1.5 text-sm bg-white"
                   value={listType}
                   onChange={(e) => {
-                    setListType(e.target.value);      // "members" | "requests"
+                    setListType(e.target.value); // "members" | "requests"
                     // 요청 목록으로 바꾸면 위임 모드 자동 OFF (혼동 방지)
                     if (e.target.value === "requests") setDelegateMode(false);
                   }}
@@ -721,9 +730,13 @@ export default function TeamMain2() {
               {/* 우측: 위임 모드 토글 (리더 & 멤버 보기일 때만) */}
               {!showRequests && isLeader && listType === "members" && (
                 <button
-                  onClick={() => setDelegateMode(v => !v)}
+                  onClick={() => setDelegateMode((v) => !v)}
                   className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm transition
-                    ${delegateMode ? "border-purple-500 bg-purple-50 text-purple-700" : "border-gray-200 hover:bg-gray-50"}`}
+                    ${
+                      delegateMode
+                        ? "border-purple-500 bg-purple-50 text-purple-700"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
                   disabled={delegating}
                   title="팀장 권한 위임 모드"
                   aria-pressed={delegateMode}
@@ -762,12 +775,20 @@ export default function TeamMain2() {
                         isLeader={m.isLeader}
                         name={m.nickname}
                         avatar={m.profileImage}
-                        mode={isLeader && !m.isLeader ? (delegateMode ? "delegate" : "kick") : undefined}
+                        mode={
+                          isLeader && !m.isLeader
+                            ? delegateMode
+                              ? "delegate"
+                              : "kick"
+                            : undefined
+                        }
                         teamMemberId={m.teamMemberId}
                         email={m.email}
                         joinedAt={m.joinedAt}
                         onKick={
-                          isLeader && !m.isLeader && !delegateMode ? handleKick : undefined
+                          isLeader && !m.isLeader && !delegateMode
+                            ? handleKick
+                            : undefined
                         }
                         onDelegate={
                           isLeader && !m.isLeader && delegateMode
@@ -783,25 +804,25 @@ export default function TeamMain2() {
                     ))}
               </div>
             </div>
-             {isLeader ? (
-                <Button
-                  size="sm"
-                  variant="lavender"
-                  onClick={deleteTeam}
-                  className="mt-4 mr-auto"
-                >
-                  팀 삭제
-                </Button>
-              ) : !isLeader ? (
-                <Button
-                  size="sm"
-                  variant="lavender"
-                  onClick={leaveTeam}
-                  className="mt-4 mr-auto"
-                >
-                  팀 탈퇴
-                </Button>
-              ) : null}
+            {isLeader ? (
+              <Button
+                size="sm"
+                variant="lavender"
+                onClick={deleteTeam}
+                className="mt-4 mr-auto"
+              >
+                팀 삭제
+              </Button>
+            ) : !isLeader ? (
+              <Button
+                size="sm"
+                variant="lavender"
+                onClick={leaveTeam}
+                className="mt-4 mr-auto"
+              >
+                팀 탈퇴
+              </Button>
+            ) : null}
           </aside>
 
           {/* Center */}
@@ -960,7 +981,9 @@ export default function TeamMain2() {
           form={editForm}
           hasChanges={hasChanges}
           minMembersAllowed={Math.max(2, Number(team?.currentMembers ?? 0))}
-          onChange={(key, value) => setEditForm(prev => ({ ...prev, [key]: value }))}
+          onChange={(key, value) =>
+            setEditForm((prev) => ({ ...prev, [key]: value }))
+          }
           onFileChange={onFile}
           onSubmit={onSaveTeam}
           onCancel={handleCancelEdit}

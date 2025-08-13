@@ -9,6 +9,7 @@ import axios from "@/apis/axiosInstance";
 import { ensureMyTeams } from "@/utils/myTeamsStore";
 import ReactSelect from "react-select";
 import { useNavigate } from "react-router-dom";
+import CooldownButton from "@/components/CooldownButton";
 
 /* ★ 초기 상태 분리 */
 const initialForm = {
@@ -261,14 +262,14 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
         </div>
 
         {/* 제출 버튼 */}
-        <Button
+        <CooldownButton
           variant={isFilled ? "lavender" : "gray"}
           disabled={!isFilled}
           className="w-full mt-2"
           onClick={handleCreateTeam}
         >
           팀 생성
-        </Button>
+        </CooldownButton>
       </div>
     </Modal>
   );
