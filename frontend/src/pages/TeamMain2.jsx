@@ -464,7 +464,7 @@ export default function TeamMain2() {
           url: `teams/${teamId}`,
         })
           .then(() => {
-            ensureMyTeams();
+            ensureMyTeams(myUserId);
             navigate("/teams");
           })
           .catch((err) => {
@@ -488,7 +488,7 @@ export default function TeamMain2() {
           url: `/teams/${teamId}/team-members`,
         })
           .then(() => {
-            ensureMyTeams();
+            ensureMyTeams(myUserId);
             navigate("/teams");
           })
           .catch((err) => console.log("에러 발생", err));
