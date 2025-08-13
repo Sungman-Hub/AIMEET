@@ -13,6 +13,8 @@ export default function MemberRow({
   onKick,
   onAccept,
   onRefuse,
+  onDelegate,
+  onClickRow,
   className = "",
 }) {
   const [openConfirm, setOpenConfirm] = useState(false);
@@ -121,6 +123,17 @@ export default function MemberRow({
           )}
         </div>
       )}
+
+       {mode === "delegate" && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 px-3 text-xs font-semibold hover:shadow"
+            onClick={(e) => { e.stopPropagation(); onDelegate?.(); }}
+          >
+            위임
+          </Button>
+        )}
     </div>
 
     {/* 확인 모달 */}

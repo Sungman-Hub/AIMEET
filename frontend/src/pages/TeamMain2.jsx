@@ -75,12 +75,17 @@ export default function TeamMain2() {
 
   // UI 상태
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [showRequests, setShowRequests] = useState(false);
   const [showAllMinutes, setShowAllMinutes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [listType, setListType] = useState("members");  // "members" | "requests"
+  const [delegateMode, setDelegateMode] = useState(false);
+  const [delegating, setDelegating] = useState(false);
+
+  const showRequests = listType === "requests";
 
   const handleAxiosError = useAxiosErrorHandler();
 
@@ -101,8 +106,10 @@ export default function TeamMain2() {
   // 달력 카드 높이를 관찰해서 다른 패널에도 동일 적용
   const calBoxRef = useRef(null);
   const [calBoxHeight, setCalBoxHeight] = useState(0);
+
   // 미팅 카드 헤더 높이
   const rightHeaderRef = useRef(null);
+  const [rightHeaderH, setRightHeaderH] = useState(0);
 
   const myUserId = Number(localStorage.getItem("userId") || 0);
   const isLeader = useMemo(
@@ -148,7 +155,6 @@ export default function TeamMain2() {
   const apiGetMeetings = async () => {
     const { data } = await axios.get(`/teams/${teamId}/meetings`);
     const list = data ?? [];
-    console.log(list);
     return list.map(normalizeMeeting);
   };
 
@@ -364,27 +370,6 @@ export default function TeamMain2() {
   const handleDateSelect = (value) =>
     value && setSelectedDate(value instanceof Date ? value : new Date(value));
 
-  // 관리자 토글
-  const ToggleSwitch = () =>
-    !isLeader ? null : (
-      <button
-        type="button"
-        onClick={() => setShowRequests((prev) => !prev)}
-        title="요청 목록 보기"
-        className={`relative h-7 w-14 p-0.5 rounded-full shadow-inner transition-colors duration-300 ${
-          showRequests
-            ? "bg-gradient-to-r from-[#A594E0] to-[#8B74C9]"
-            : "bg-gray-300"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow-lg transition-transform duration-300 ease-out ${
-            showRequests ? "translate-x-7" : "translate-x-0"
-          }`}
-        />
-      </button>
-    );
-
   // 편집 초기값 만들기 - yang 추가
   const makeInitialEdit = (team) => ({
     name: team?.name || "",
@@ -542,6 +527,65 @@ export default function TeamMain2() {
 
   if (loading) return <div className="p-10 text-center">로딩 중…</div>;
 
+  // 권한 위임
+  const makeTeamFormData = (payload, file) => {
+    const fd = new FormData();
+    fd.append("team", JSON.stringify(payload));
+    if (file) fd.append("teamImage", file);
+    return fd;
+  };
+
+  const onChangeLeader = async (newLeaderId) => {
+    try {
+      if (!team) throw new Error("팀 정보를 먼저 불러오세요.");
+
+      const payload = {
+        leaderId: Number(newLeaderId)
+      };
+
+      const fd = makeTeamFormData(payload, null);
+
+      await axios.patch(`/teams/${teamId}`, fd);
+
+      // 최신 팀 정보 재조회 + 로컬 상태 반영
+      const t = await apiGetTeam();
+      setTeam(t);
+      const newLeader = Number(t.leaderId);
+      setMembers((prev) =>
+        prev.map((m) => ({
+          ...m,
+          isLeader: Number(m.userId) === newLeader,
+        }))
+      );
+    } catch (e) {
+      const errText =
+        e?.response?.data?.error ??
+        e?.response?.data?.message ??
+        "위임에 실패했습니다.";
+      console.log("delegate error:", e?.response?.data); // 디버깅용 
+      const { message } = handleAxiosError(e, { context: "팀 정보 수정" });
+      setErr(message || errText);
+      alert(errText);
+      throw e;
+    }
+  };
+
+  const handleDelegate = async (member) => {
+    if (!isLeader || member.isLeader || delegating) return;
+    if (!window.confirm(`${member.nickname}님에게 팀장 권한을 위임할까요?`)) return;
+
+    try {
+      setDelegating(true);
+      await onChangeLeader(member.userId);
+      setDelegateMode(false);
+      alert("팀장 권한이 위임되었습니다.");
+    } catch {
+      // onChangeLeader에서 에러 처리함
+    } finally {
+      setDelegating(false);
+    }
+  };
+
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-blue-50/50 via-white to-purple-50/30">
       <main className="mx-auto max-w-[1440px] px-6 py-8 items-stretch">
@@ -593,18 +637,20 @@ export default function TeamMain2() {
                       </button>
                     )}
 
-                    <div className="mb-3 flex items-center gap-3">
-                      <h2 className="text-lg font-black text-gray-800 leading-tight">
-                        {team?.name ?? "팀명"}
-                      </h2>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold ${
-                          categoryStyle[team?.category] ??
-                          "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        #{categoryLabel[team?.category] ?? "카테고리"}
-                      </span>
+                    <div className="mb-3 pr-12"> {/* 🟢 pr-12 추가해서 버튼 공간 확보 */}
+                      <div className="flex flex-col gap-2"> {/* 🟢 세로 배치로 변경 */}
+                        <h2 className="text-lg font-black text-gray-800 leading-tight">
+                          {team?.name ?? "팀명"}
+                        </h2>
+                        <span
+                          className={`self-start rounded-full px-3 py-1 text-[10px] font-bold ${
+                            categoryStyle[team?.category] ??
+                            "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          #{categoryLabel[team?.category] ?? "카테고리"}
+                        </span>
+                      </div>
                     </div>
 
                     <p className="mb-4 text-sm text-gray-600 leading-relaxed">
@@ -653,22 +699,46 @@ export default function TeamMain2() {
               </div>
             </div>
 
-            {/* 멤버/요청 헤더 */}
+            {/* 헤더 */}
             <div className="mt-8 flex items-center justify-between">
-              <h3 className="text-lg font-black text-gray-800">
-                {showRequests && isLeader ? (
-                  <span className="flex items-center gap-2">
-                    요청 목록
-                    {(requests?.length ?? 0) > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />
-                    )}
-                  </span>
-                ) : (
-                  "멤버 목록"
-                )}
-              </h3>
-              <ToggleSwitch />
+              {/* 좌측: 셀렉트 */}
+              <div className="flex items-center gap-2">
+                <select
+                  id="listType"
+                  className="rounded-xl border px-3 py-1.5 text-sm bg-white"
+                  value={listType}
+                  onChange={(e) => {
+                    setListType(e.target.value);      // "members" | "requests"
+                    // 요청 목록으로 바꾸면 위임 모드 자동 OFF (혼동 방지)
+                    if (e.target.value === "requests") setDelegateMode(false);
+                  }}
+                >
+                  <option value="members">멤버 목록</option>
+                  {isLeader && <option value="requests">요청 목록</option>}
+                </select>
+              </div>
+
+              {/* 우측: 위임 모드 토글 (리더 & 멤버 보기일 때만) */}
+              {!showRequests && isLeader && listType === "members" && (
+                <button
+                  onClick={() => setDelegateMode(v => !v)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm transition
+                    ${delegateMode ? "border-purple-500 bg-purple-50 text-purple-700" : "border-gray-200 hover:bg-gray-50"}`}
+                  disabled={delegating}
+                  title="팀장 권한 위임 모드"
+                  aria-pressed={delegateMode}
+                >
+                  {delegateMode ? "위임 취소" : "위임하기"}
+                </button>
+              )}
             </div>
+
+            {/* 안내 배너 */}
+            {delegateMode && listType === "members" && isLeader && (
+              <div className="mt-2 rounded-xl bg-purple-50 px-3 py-2 text-sm text-purple-800">
+                위임할 팀원을 선택하면 즉시 권한이 넘어갑니다.
+              </div>
+            )}
 
             {/* 목록 */}
             <div className="mt-4">
@@ -688,21 +758,32 @@ export default function TeamMain2() {
                     ))
                   : (members ?? []).map((m) => (
                       <MemberRow
-                        key={`mem-${m.teamMemberId ?? m.userId}`}
+                        key={`mem-${m.teamMemberId}`}
                         isLeader={m.isLeader}
                         name={m.nickname}
                         avatar={m.profileImage}
-                        mode={isLeader && !m.isLeader ? "kick" : undefined}
+                        mode={isLeader && !m.isLeader ? (delegateMode ? "delegate" : "kick") : undefined}
                         teamMemberId={m.teamMemberId}
                         email={m.email}
                         joinedAt={m.joinedAt}
                         onKick={
-                          isLeader && !m.isLeader ? handleKick : undefined
+                          isLeader && !m.isLeader && !delegateMode ? handleKick : undefined
+                        }
+                        onDelegate={
+                          isLeader && !m.isLeader && delegateMode
+                            ? () => handleDelegate(m)
+                            : undefined
+                        }
+                        onClickRow={
+                          isLeader && !m.isLeader && delegateMode
+                            ? () => handleDelegate(m)
+                            : undefined
                         }
                       />
                     ))}
               </div>
-              {!showRequests && isLeader ? (
+            </div>
+             {isLeader ? (
                 <Button
                   size="sm"
                   variant="lavender"
@@ -711,7 +792,7 @@ export default function TeamMain2() {
                 >
                   팀 삭제
                 </Button>
-              ) : !showRequests && !isLeader ? (
+              ) : !isLeader ? (
                 <Button
                   size="sm"
                   variant="lavender"
@@ -721,7 +802,6 @@ export default function TeamMain2() {
                   팀 탈퇴
                 </Button>
               ) : null}
-            </div>
           </aside>
 
           {/* Center */}
