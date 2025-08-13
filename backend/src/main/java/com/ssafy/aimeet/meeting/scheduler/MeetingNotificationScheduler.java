@@ -99,7 +99,7 @@ public class MeetingNotificationScheduler {
                     String formattedTime = startTime == null
                             ? ""
                             : DateTimeFormatter.ofPattern("HH:mm")
-                                .withZone(ZoneId.systemDefault())
+                                .withZone(ZoneId.of("Asia/Seoul"))
                                 .format(startTime);
                     String message = String.format("[%s] %s에 회의가 시작됩니다.", teamName, formattedTime);
 
