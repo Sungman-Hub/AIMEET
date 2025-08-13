@@ -4,25 +4,28 @@ import { Button } from "@/components/Button";
 import TextField from "@/components/TextField";
 import TextArea from "@/components/TextArea";
 import Select from "@/components/Select";
+import { Lock, Unlock } from "lucide-react";
 
 const CATEGORY_OPTIONS = [
+  { value: "BUSINESS", label: "비즈니스" },
   { value: "SELF-DEV", label: "자기개발" },
   { value: "HOBBY", label: "취미" },
-  { value: "BUSINESS", label: "비즈니스" },
-  { value: "SOCIAL", label: "사교모임" },
+  { value: "SOCIAL", label: "소셜" },
 ];
 
 const NAME_MIN = 2;
-const NAME_MAX = 30;
-const DESC_MAX = 500;
-const MAX_MEMBERS_MIN = 1;
-const MAX_MEMBERS_MAX = 200;
+const NAME_MAX = 15;
+const DESC_MAX = 150;
+const MAX_MEMBERS_MIN = 2;
+const MAX_MEMBERS_MAX = 10;
 const MAX_IMG_MB = 5;
 const IMG_ACCEPT_RE = /^image\/(png|jpe?g|webp|gif)$/i;
 
 export default function TeamEditModal({
   open,
   form,
+  hasChanges,
+  minMembersAllowed,
   onChange,
   onFileChange,
   onSubmit,
@@ -32,6 +35,48 @@ export default function TeamEditModal({
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [commonError, setCommonError] = useState("");
+
+  // 숫자 유틸
+  const isDigits = (v) => /^\d+$/.test(v);
+  const dynamicMin = Math.max(MAX_MEMBERS_MIN, Number(minMembersAllowed ?? 0)); // 현재 인원과 2 중 큰 값
+  const minAttr = Math.min(dynamicMin, MAX_MEMBERS_MAX); // 브라우저 min이 max보다 커지는 것 방지
+
+  const handleMaxMembersChange = (e) => {
+    const v = e.target.value;
+    if (v === "") {
+      onChange?.("maxMembers", "");
+      return;
+    }
+    if (!isDigits(v) || v.length > 2) return;          // 숫자 & 2자리 제한
+    const n = Number(v);
+    if (n > MAX_MEMBERS_MAX) return;                   // 10 초과만 막기
+    // ⬇️ 하한은 타이핑 중엔 허용 (생성 모달과 동일)
+    onChange?.("maxMembers", v);                       // 문자열로 저장
+  };
+
+  const handleMaxMembersBlur = () => {
+    const raw = String(form.maxMembers ?? "");
+    if (raw === "") {
+      onChange?.("maxMembers", dynamicMin);
+      return;
+    }
+    const n = Number(raw);
+    if (Number.isNaN(n)) {
+      onChange?.("maxMembers", dynamicMin);
+      return;
+    }
+    if (n < dynamicMin) {
+      onChange?.("maxMembers", dynamicMin);            // 하한 보정
+      return;
+    }
+    if (n > MAX_MEMBERS_MAX) {
+      onChange?.("maxMembers", MAX_MEMBERS_MAX);       // 이론상 없지만 안전 보정
+      return;
+    }
+    // 정상 범위면 그대로 두기
+  };
+
+  const preventWheelChange = (e) => e.currentTarget.blur(); // 마우스 휠 값 변경 방지
 
   const openFilePicker = () => fileInputRef.current?.click();
 
@@ -65,6 +110,8 @@ export default function TeamEditModal({
   // 필드 검증
   const validate = () => {
     const errors = {};
+    const MIN = dynamicMin;
+    const MAX = MAX_MEMBERS_MAX;
 
     const name = (form.name ?? "").trim();
     if (name.length < NAME_MIN || name.length > NAME_MAX) {
@@ -77,12 +124,11 @@ export default function TeamEditModal({
     }
 
     const max = Number(form.maxMembers);
-    if (
-      !Number.isInteger(max) ||
-      max < MAX_MEMBERS_MIN ||
-      max > MAX_MEMBERS_MAX
-    ) {
-      errors.maxMembers = `최대 인원은 ${MAX_MEMBERS_MIN}~${MAX_MEMBERS_MAX} 사이의 정수입니다.`;
+    if (MIN > MAX) {
+      // 현재 인원이 10명 초과 → 정책상 줄일 수 없음
+      errors.maxMembers = `현재 인원(${minMembersAllowed}명)이 ${MAX}명을 초과하여 최대 인원을 줄일 수 없습니다.`;
+    } else if (!Number.isInteger(max) || max < MIN || max > MAX) {
+      errors.maxMembers = `최대 인원은 ${MIN}~${MAX} 사이의 정수입니다.\n현재 인원(${minMembersAllowed}명)보다 작을 수 없습니다.`;
     }
 
     const desc = form.description ?? "";
@@ -96,11 +142,7 @@ export default function TeamEditModal({
 
   useEffect(() => {
     validate();
-  }, [form.name, form.category, form.maxMembers, form.description]);
-
-  const hasChanges = useMemo(() => {
-    return true;
-  }, [form]);
+  }, [form.name, form.category, form.maxMembers, form.description, minMembersAllowed]);
 
   const isValid = useMemo(
     () => Object.keys(fieldErrors).length === 0,
@@ -135,7 +177,7 @@ export default function TeamEditModal({
 
       {/* modal */}
       <div
-        className="relative z-10 w-[640px] max-w-[95vw] rounded-2xl bg-white p-6 shadow-xl max-h-[85vh] overflow-y-auto"
+        className="relative z-10 w-[720px] max-w-[95vw] rounded-2xl bg-white p-6 shadow-xl max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="team-edit-title" className="text-lg font-bold text-gray-800">
@@ -149,53 +191,44 @@ export default function TeamEditModal({
           </div>
         ) : null}
 
-        <div className="mt-4 grid grid-cols-3 gap-4">
+        <div className="mt-4 grid grid-cols-3 gap-y-4 gap-x-10 md:gap-x-16">
           {/* 이미지 업로드 */}
           <div className="col-span-1">
-            <label className="block text-sm text-gray-600 mb-2">
-              프로필 이미지
-            </label>
+            <label className="block text-sm text-gray-600 mb-2">프로필 이미지</label>
 
-            {/* 클릭 박스(라벨) */}
-            <label
-              htmlFor="team-image-input"
-              className="block w-36 h-36 border rounded-lg overflow-hidden cursor-pointer group"
-              title="이미지 업로드"
-              aria-label="팀 이미지 업로드"
-            >
-              {form.previewImage ? (
-                <div className="relative w-full h-full">
-                  <img
-                    src={form.previewImage}
-                    alt="팀 이미지 미리보기"
-                    className="w-full h-full object-cover"
-                  />
-                  {/* 삭제 버튼 */}
-                  <button
-                    type="button"
-                    onClick={onDeleteImage}
-                    className="absolute top-2 right-2 rounded-full bg-black/60 text-white w-7 h-7 leading-none flex items-center justify-center hover:bg-black/80"
-                    title="이미지 삭제"
-                    aria-label="이미지 삭제"
-                    onMouseDown={(e) => e.preventDefault()} // 라벨 클릭 전파 방지
-                  >
-                    ×
-                  </button>
-                </div>
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-sm text-gray-400 group-hover:bg-gray-50">
-                  <span className="text-xl mb-1">📷</span>
-                  이미지 업로드
-                </div>
-              )}
-            </label>
-
-            {/* 명시적 버튼(가시성/접근성 강화) */}
-            <div className="mt-2 flex gap-2">
-              <Button variant="outline" size="sm" onClick={openFilePicker}>
-                이미지 선택
-              </Button>
-            </div>
+            {form.previewImage ? (
+              <div className="relative w-56 h-56 sm:h-60 rounded-lg overflow-hidden border border-dashed border-gray-300 ">
+                <img
+                  src={form.previewImage}
+                  alt="팀 이미지 미리보기"
+                  className="w-full h-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={onDeleteImage}
+                  className="absolute top-2 right-2 rounded-full bg-black/60 text-white w-8 h-8 flex items-center justify-center hover:bg-black/80"
+                  aria-label="이미지 삭제"
+                  title="이미지 삭제"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={openFilePicker}
+                className="w-56 h-56 sm:h-60 rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center hover:bg-gray-50"
+                aria-label="이미지 업로드"
+                title="이미지 업로드"
+              >
+                <span className="text-2xl mb-1">📷</span>
+                <p className="text-gray-700 text-sm font-semibold">대표 이미지 업로드</p>
+                <p className="text-gray-500 text-[11px] mt-0.5">클릭하여 이미지를 선택하세요</p>
+                <p className="text-gray-400 text-[10px] mt-0.5">
+                  이미지를 첨부하지 않으면 기본이미지로 설정됩니다.
+                </p>
+              </button>
+            )}
 
             <input
               id="team-image-input"
@@ -208,7 +241,7 @@ export default function TeamEditModal({
           </div>
 
           {/* 텍스트 필드들 */}
-          <div className="col-span-2 space-y-3">
+          <div className="col-span-2 space-y-10">
             <div>
               <label className="block text-sm text-gray-600 mb-1">
                 팀 이름
@@ -231,84 +264,111 @@ export default function TeamEditModal({
               )}
             </div>
 
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">
-                카테고리
-              </label>
-              <Select
-                value={form.category ?? ""}
-                onValueChange={(v) => onChange("category", v)}
-                placeholder="카테고리를 선택하세요"
-                options={CATEGORY_OPTIONS}
-                className={`w-full ${
-                  fieldErrors.category ? "ring-1 ring-rose-300 rounded-md" : ""
-                }`}
-                aria-invalid={!!fieldErrors.category}
-                aria-describedby={fieldErrors.category ? "cat-err" : undefined}
-              />
-              {fieldErrors.category && (
-                <p id="cat-err" className="text-rose-600 text-xs mt-1">
-                  {fieldErrors.category}
-                </p>
-              )}
+            <div className="grid grid-cols-2 gap-4">
+              {/* 카테고리 */}
+              <div>
+                <label className="block text-sm text-gray-600 mb-1">카테고리</label>
+                <Select
+                  value={form.category ?? ""}
+                  onValueChange={(v) => onChange("category", v)}
+                  placeholder="카테고리를 선택하세요"
+                  options={CATEGORY_OPTIONS}
+                  className={`w-full ${fieldErrors.category ? "ring-1 ring-rose-300 rounded-md" : ""}`}
+                  aria-invalid={!!fieldErrors.category}
+                  aria-describedby={fieldErrors.category ? "cat-err" : undefined}
+                />
+                {fieldErrors.category && (
+                  <p id="cat-err" className="text-rose-600 text-xs mt-1">
+                    {fieldErrors.category}
+                  </p>
+                )}
+              </div>
+
+              {/* 최대 인원 */}
+              <div>
+                <label className="block text-sm text-gray-600 ">최대 인원</label>
+                  <TextField
+                    label={undefined}
+                    inputMode="numeric"
+                    type="number"
+                    value={String(form.maxMembers ?? "")}
+                    onChange={handleMaxMembersChange}
+                    onBlur={handleMaxMembersBlur}
+                    onWheel={preventWheelChange}
+                    className={`w-full ${fieldErrors.maxMembers ? "border-rose-300" : ""}`}
+                    aria-invalid={!!fieldErrors.maxMembers}
+                    aria-describedby={fieldErrors.maxMembers ? "max-err" : undefined}
+                    min={minAttr}
+                    max={MAX_MEMBERS_MAX}
+                  />
+                {fieldErrors.maxMembers && (
+                  <p id="max-err" className="text-rose-600 text-xs mt-1 whitespace-pre-line">
+                    {fieldErrors.maxMembers}
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">
-                최대 인원
-              </label>
-              <TextField
-                inputMode="numeric"
-                type="number"
-                value={form.maxMembers ?? ""}
-                onChange={(e) => onChange("maxMembers", e.target.value)}
-                className={`w-full ${
-                  fieldErrors.maxMembers ? "border-rose-300" : ""
-                }`}
-                aria-invalid={!!fieldErrors.maxMembers}
-                aria-describedby={
-                  fieldErrors.maxMembers ? "max-err" : undefined
-                }
-                min={MAX_MEMBERS_MIN}
-                max={MAX_MEMBERS_MAX}
-              />
-              {fieldErrors.maxMembers && (
-                <p id="max-err" className="text-rose-600 text-xs mt-1">
-                  {fieldErrors.maxMembers}
-                </p>
-              )}
+            {/* 잠김 여부 (좌: 라벨+i / 우: 아이콘+토글) */}
+            <div className="mt-3">
+              <div className="flex items-center">
+                {/* 그룹 A: 라벨 + i 툴팁 */}
+                <div className="flex items-center gap-1">
+                  <span className="text-sm text-gray-600">잠김 여부</span>
 
-              <label className="block text-sm text-gray-600 mb-1 mt-3">
-                마감 여부
-              </label>
-              <div className="flex gap-4 mt-2">
-                <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="adminLocked"
-                    value="false"
-                    checked={!form.adminLocked}
-                    onChange={() => onChange("adminLocked", false)}
-                  />
-                  모집 중
-                </label>
+                  <div className="relative group">
+                    <button
+                      type="button"
+                      aria-label="잠김 여부 설명"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 text-gray-500 hover:bg-gray-50"
+                    >
+                      <span className="text-[10px] font-bold">i</span>
+                    </button>
+                    {/* 커스텀 툴팁 (title 제거) */}
+                    <div
+                      role="tooltip"
+                      className="absolute left-1/2 -translate-x-1/2 top-6 z-20 w-max max-w-xs rounded-md border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+                    >
+                      정원이 가득 차면 자동으로 잠기며, 이 토글은 팀장의 수동 잠금입니다.
+                    </div>
+                  </div>
+                </div>
 
-                <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="adminLocked"
-                    value="true"
-                    checked={!!form.adminLocked}
-                    onChange={() => onChange("adminLocked", true)}
+                {/* 그룹 간 간격: 여기 ml-* 값으로 조절 (예: ml-4 → 더 붙이려면 ml-2 등) */}
+                <div className="flex items-center gap-3 ml-6">
+                  <Unlock
+                    className={`h-4 w-4 ${!form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"}`}
+                    aria-hidden="true"
                   />
-                  모집 마감
-                </label>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={!!form.adminLocked}
+                    aria-label="수동 잠금 전환"
+                    onClick={() => onChange("adminLocked", !form.adminLocked)}
+                    className={`relative h-7 w-14 rounded-full transition-colors duration-300 shadow-inner
+                      ${form.adminLocked
+                        ? "bg-gradient-to-r from-[#A594E0] to-[#8B74C9]"
+                        : "bg-gray-300"}`}
+                  >
+                    <span
+                      className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-300
+                        ${form.adminLocked ? "translate-x-7" : "translate-x-0"}`}
+                    />
+                  </button>
+
+                  <Lock
+                    className={`h-4 w-4 ${form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"}`}
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
             </div>
           </div>
 
           <div className="col-span-3">
-            <label className="block text-sm text-gray-600 mb-1">설명</label>
+            <label className="block text-sm text-gray-600 mb-1">팀 설명</label>
             <TextArea
               rows={4}
               value={form.description ?? ""}
@@ -337,7 +397,7 @@ export default function TeamEditModal({
           <Button variant="outline" onClick={onCancel}>
             취소
           </Button>
-          <Button variant="lavender" onClick={handleSave} disabled={!isValid}>
+          <Button variant="lavender" onClick={handleSave} disabled={!isValid || !hasChanges}>
             저장
           </Button>
         </div>
