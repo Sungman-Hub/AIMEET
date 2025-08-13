@@ -16,7 +16,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
-import ReactMarkdown from "react-markdown";
+import MarkdownView from "@/components/MarkdownView";
 import MeetingFilesPanel from "@/components/MeetingFilesPanel";
 
 const SummaryPage = () => {
@@ -260,11 +260,11 @@ const SummaryPage = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#f8faff] p-4">
+    <div className="min-h-screen w-full bg-[#fbf8fe] p-4">
       <div className="max-w-6xl mx-auto flex flex-col h-full">
-        <div className="bg-white border border-purple-200 rounded-2xl shadow-lg overflow-hidden">
+        <div className="relative overflow-hidden rounded-3xl bg-white shadow-xl border border-purple-100/50 backdrop-blur-sm ">
           {/* 헤더 */}
-          <div className="bg-gradient-to-r from-purple-50 to-indigo-50 px-6 py-6 border-b border-purple-200">
+          <div className="px-6 py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 to-indigo-50">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <button
@@ -273,7 +273,7 @@ const SummaryPage = () => {
                 >
                   <ArrowLeft className="w-6 h-6 text-purple-600" />
                 </button>
-                <h1 className="text-2xl md:text-3xl font-bold text-gray-800">
+                <h1 className="text-2xl md:text-3l font-bold text-gray-800">
                   회의록
                 </h1>
               </div>
@@ -405,7 +405,7 @@ const SummaryPage = () => {
                         meetingData.attendance.map((attendee) => (
                           <div
                             key={attendee.user_id}
-                            className="px-3 py-1 bg-white rounded-full text-sm font-medium text-gray-700 border"
+                            className="px-3 py-1 bg-white rounded-full text-sm font-medium text-gray-700 border border-purple-100"
                           >
                             {attendee.user_name}
                           </div>
@@ -433,17 +433,20 @@ const SummaryPage = () => {
             {/* 오른쪽 컨텐츠 영역 */}
             <div className="lg:w-2/3 flex flex-col flex-1">
               {/* 제목 섹션 */}
-              <div className="px-6 py-4 bg-gradient-to-r from-purple-50 to-indigo-50 border-b border-purple-100">
+              <div className="px-6 py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 to-indigo-50">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-1 h-6 bg-purple-500 rounded-full"></div>
-                  <span className="text-sm font-medium text-purple-700">
+                  <span className="text-sm font-medium text-purple-700 whitespace-nowrap">
                     회의 제목
                   </span>
                 </div>
+                
                 {editMode && editableFields.includes("title") ? (
+                  <>
                   <input
                     type="text"
                     value={editData.title}
+                    maxLength={25}
                     onChange={(e) =>
                       setEditData((prev) => ({
                         ...prev,
@@ -453,6 +456,12 @@ const SummaryPage = () => {
                     className="w-full text-2xl font-bold text-purple-800 border-none outline-none bg-transparent placeholder:text-purple-400"
                     placeholder="회의 제목을 입력하세요"
                   />
+                  <div className="flex items-center justify-end">
+                       {editMode && editableFields.includes("title")
+                         ? <span className="text-xs text-gray-500">{editData.title?.length || 0} / 25자</span>
+                         : <span className="text-xs opacity-0">0 / 25자</span>}
+                  </div>
+                  </>
                 ) : (
                   <h2 className="text-2xl font-bold text-purple-800">
                     {meetingData.title}
@@ -469,11 +478,10 @@ const SummaryPage = () => {
                         value={editData.summary}
                         onChange={(e) => {
                           setEditData((prev) => ({ ...prev, summary: e.target.value }));
-                          e.target.style.height = "auto";
-                          e.target.style.height = Math.max(500, e.target.scrollHeight) + "px";
                         }}
-                        className="w-full min-h-[500px] p-4 border border-gray-300 rounded-lg resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all duration-200"
+                        className="w-full min-h-[450px] p-4 border border-gray-300 rounded-lg overflow-auto resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all duration-200 custom-scroll"
                         placeholder="회의 요약을 마크다운으로 입력하세요. (예: # 개요, - 할 일)"
+                        maxLength={1900}
                         style={{
                           fontFamily:
                             'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
@@ -481,20 +489,18 @@ const SummaryPage = () => {
                           lineHeight: "1.5",
                         }}
                       />
+                     <div className="flex items-center justify-end">
+                       {editMode && editableFields.includes("title")
+                         ? <span className="text-xs text-gray-500">{editData.summary?.length || 0} / 1900자</span>
+                         : <span className="text-xs opacity-0">0 / 1900자</span>}
+                     </div>
                     </div>
                   ) : meetingData.summary ? (
-                    <ReactMarkdown
-                      components={{
-                        h1: ({ ...props }) => <h1 className="text-2xl font-bold mt-6 mb-4" {...props} />,
-                        h2: ({ ...props }) => <h2 className="text-xl font-semibold mt-4 mb-3" {...props} />,
-                        li: ({ ...props }) => <li className="ml-4 mb-1 list-disc" {...props} />,
-                        p: ({ ...props }) => <p className="mb-2" {...props} />,
-                      }}
-                    >
-                      {meetingData.summary}
-                    </ReactMarkdown>
+                    <div className="h-[450px] overflow-auto custom-scroll">
+                      <MarkdownView source={meetingData.summary} />
+                    </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center min-h-[300px]">
+                    <div className="flex flex-col items-center justify-center h-full text-center min-h-[450px]">
                       <div className="w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-purple-100 to-indigo-100 rounded-full flex items-center justify-center shadow-sm">
                         <div className="text-4xl">📝</div>
                       </div>
@@ -557,8 +563,8 @@ const SummaryPage = () => {
         {/* 수정 안내 메시지 */}
         {editMode && (
           <div className="mt-2 space-y-2">
-            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <div className="text-sm text-blue-700">
+            <div className="p-3 bg-purple-100 border border-purple-50 rounded-lg">
+              <div className="text-sm text-purple-700">
                 <strong>수정 가능한 항목:</strong>
                 {editableFields.includes("title") && " 제목"}
                 {editableFields.includes("date") && " 날짜"}
