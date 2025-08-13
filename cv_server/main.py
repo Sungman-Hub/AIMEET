@@ -1,7 +1,22 @@
 import asyncio
 import threading
 import sys
+import os
+import torch
 from websocket_server import WebSocketServer
+
+# GPU 설정 - 8번 디바이스 사용
+os.environ["CUDA_VISIBLE_DEVICES"] = "8"
+
+# Ultralytics 설정 디렉토리 지정 (권한 문제 해결)
+os.environ["YOLO_CONFIG_DIR"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ultralytics_config")
+# 설정 디렉토리가 없으면 생성
+if not os.path.exists(os.environ["YOLO_CONFIG_DIR"]):
+    try:
+        os.makedirs(os.environ["YOLO_CONFIG_DIR"])
+        print(f"[INFO] Ultralytics 설정 디렉토리 생성: {os.environ['YOLO_CONFIG_DIR']}")
+    except Exception as e:
+        print(f"[WARNING] Ultralytics 설정 디렉토리 생성 실패: {e}")
 
 # 전역 서버 인스턴스
 server_instance = None
@@ -68,10 +83,17 @@ async def main():
     print("CV 서버 - 영상 처리 및 모션 인식")
     print("=" * 60)
     
+    # GPU 정보 출력
+    if torch.cuda.is_available():
+        print(f"[INFO] GPU 사용 가능: {torch.cuda.get_device_name(0)}")
+        print(f"[INFO] 설정된 GPU 디바이스: 8번 (CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES', '설정 안됨')})")
+    else:
+        print("[WARNING] GPU를 사용할 수 없습니다. CPU를 사용합니다.")
+    
     # 서버 설정
     host = "0.0.0.0"  # 모든 IP에서 접근 가능
     port = 3000
-    use_ssl = False
+    use_ssl = True
     
     print("[INFO] 사용자 및 방 관리 기능이 활성화되었습니다.")
     print("[INFO] 다음 명령어로 방 정보를 요청할 수 있습니다:")

@@ -5,7 +5,7 @@ import os
 import json
 from datetime import datetime
 from motion_detector import MotionDetector
-
+client_num = 0
 class WebSocketServer:
     def __init__(self, host="0.0.0.0", port=3000, use_ssl=False):
         self.host = host
@@ -93,7 +93,9 @@ class WebSocketServer:
 
     async def handle_client(self, websocket):
         """클라이언트 연결 처리"""
-        client_id = f"client_{len(self.clients) + 1}"
+        global client_num
+        client_id = f"client_{client_num}"
+        client_num += 1
         self.clients.add(websocket)
         self.client_websocket_map[client_id] = websocket
         
@@ -183,48 +185,10 @@ class WebSocketServer:
             await self.handle_get_room_status(websocket, data, client_id)
         elif message_type == "get_all_rooms":
             await self.handle_get_all_rooms(websocket)
-        elif message_type == "manual_request_speak":
-            # 수동으로 발언권 요청 처리
-            await self.handle_manual_request_speak(websocket, data, client_id)
         else:
             print(f"[WARNING] 알 수 없는 메시지 타입: {message_type}")
             
-    async def handle_manual_request_speak(self, websocket, data, client_id):
-        """수동 발언권 요청 처리"""
-        try:
-            if client_id in self.user_room_map:
-                user_id = self.user_room_map[client_id]["user_id"]
-                room_id = self.user_room_map[client_id]["room_id"]
-                
-                # 발언권 요청 메시지 생성 (닉네임 정보 포함)
-                nickname = self.user_room_map[client_id].get("nickname", user_id)
-                print(f"[DEBUG] 수동 발언권 요청 시 사용자 정보: user_id={user_id}, nickname={nickname}")
-                request_message = {
-                    "type": "request_speak",
-                    "user_id": user_id,
-                    "name": nickname,
-                    "room": room_id,
-                    "room_id": room_id,
-                    "message": data.get("message") or "발언권을 요청합니다",
-                    "timestamp": datetime.now().isoformat(),
-                    "event": "manual_request"
-                }
-                
-                # 같은 방의 모든 사용자에게 메시지 전송
-                await self.broadcast_to_room(room_id, request_message)
-                print(f"[INFO] 사용자 '{user_id}'의 수동 발언권 요청이 방 '{room_id}'에 전송되었습니다.")
-                
-                # 요청자에게 확인 메시지 전송
-                confirm_message = {
-                    "type": "request_speak_confirm",
-                    "message": "발언권 요청이 전송되었습니다.",
-                    "timestamp": datetime.now().isoformat()
-                }
-                await websocket.send(json.dumps(confirm_message))
-                
-        except Exception as e:
-            print(f"[ERROR] 수동 발언권 요청 처리 오류: {e}")
-            await self.send_error_message(websocket, "발언권 요청 처리 중 오류가 발생했습니다.")
+
             
     async def handle_get_room_status(self, websocket, data, client_id):
         """특정 방의 상태 정보 요청 처리"""
@@ -302,7 +266,7 @@ class WebSocketServer:
                 # 감지된 모션에 따른 명령 전송
                 await self.send_motion_command(websocket, detection_result)
                 
-                # 두 손 흔들기 → 퇴장: 서버 측 브로드캐스트 처리
+                # 두 손 흔들기 → 퇴장: 해당 사용자에게만 전송
                 if detection_result.get("type") == "leave_meeting":
                     leave_message = {
                         "type": "leave_meeting",
@@ -313,8 +277,9 @@ class WebSocketServer:
                         "timestamp": detection_result.get("timestamp", datetime.now().isoformat()),
                         "event": detection_result.get("event", "two_hands_wave")
                     }
-                    await self.broadcast_to_room(room_id, leave_message)
-                    print(f"[INFO] 두 손 흔들기 퇴장 이벤트가 방 '{room_id}' 전체에 전송되었습니다.")
+                    # 해당 사용자에게만 전송
+                    await websocket.send(json.dumps(leave_message))
+                    print(f"[INFO] 두 손 감지 퇴장 이벤트가 사용자 '{user_id}'에게 전송되었습니다.")
 
                 # 한 손 2초 유지 → 발언권 요청: 토스트 + 요청 브로드캐스트
                 if detection_result.get("type") == "request_speak":

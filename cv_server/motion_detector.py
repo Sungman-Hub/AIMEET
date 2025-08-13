@@ -5,6 +5,7 @@ from datetime import datetime
 from dataclasses import dataclass, asdict
 from typing import Dict, List, Optional
 import os
+import torch
 
 @dataclass
 class HandPosition:
@@ -24,7 +25,6 @@ class MotionState:
     
     # 두 손 감지 추적
     consecutive_frames: int = 0
-    wave_detected: bool = False
     
     def __post_init__(self):
         if self.positions is None:
@@ -44,18 +44,30 @@ class MotionDetector:
         self.detection_threshold = 2.0  # 2초
         self.movement_threshold = 100   # 좌우 이동 감지 임계값
         self.wave_threshold = 3         # 손 흔들기 감지를 위한 프레임 수
-        self.frame_skip = 5            # 프레임 스킵 수
+        self.frame_skip = 1            # 프레임 스킵 수
         
         # 클라이언트 상태 관리
         self.client_states: Dict[str, MotionState] = {}
         self.frame_counters: Dict[str, int] = {}
 
     def load_model(self):
-        """YOLO 모델 로드"""
+        """YOLO 모델 로드 - GPU 8번 디바이스 사용"""
         try:
+            # GPU 디바이스 확인 (환경변수는 main.py에서 이미 설정됨)
+            if torch.cuda.is_available():
+                device = torch.device("cuda:0")
+                print(f"[INFO] 사용 중인 디바이스: {device} (물리적 디바이스: GPU 8번)")
+            else:
+                device = torch.device("cpu")
+                print(f"[INFO] 사용 중인 디바이스: {device}")
+            
             from ultralytics import YOLO
             model = YOLO("model/best.pt")
-            print("[SUCCESS] 모델 로드 완료")
+            
+            # 모델 정보 출력
+            print(f"[SUCCESS] 모델 로드 완료")
+            print(f"[INFO] 모델 타입: {type(model)}")
+            
             return model
         except Exception as e:
             print(f"[ERROR] 모델 로드 실패: {e}")
@@ -75,7 +87,7 @@ class MotionDetector:
 
     async def process_frame(self, data, client_id: str):
         """프레임 처리 및 모션 감지"""
-        # print(f"[DEBUG] 프레임 수신 (클라이언트: {client_id})") # 로그 제거
+        #print(f"[DEBUG] 프레임 수신 (클라이언트: {client_id}), (프레임 카운터: {self.frame_counters[client_id]})") # 로그 제거
         
         # 프레임 스킵 처리
         self.frame_counters[client_id] += 1
@@ -101,7 +113,6 @@ class MotionDetector:
         except Exception as e:
             print(f"[ERROR] 프레임 처리 오류: {e}")
             return None
-
     def _decode_image(self, image_data):
         """이미지 디코딩"""
         if not image_data:
@@ -123,14 +134,14 @@ class MotionDetector:
     def _detect_hands(self, frame, client_name, room_name):
         """손 감지"""
         try:
-            # YOLO 모델로 손 감지
+            # YOLO 모델로 손 감지 (GPU 8번 디바이스는 환경변수로 이미 설정됨)
             results = self.model(frame, verbose=False)
             
             detections = []
             for result in results:
                 boxes = result.boxes
                 for box in boxes:
-                    if box.conf[0] > 0.5:
+                    if box.conf[0] > 0.9:
                         x1, y1, x2, y2 = map(int, box.xyxy[0])
                         confidence = float(box.conf[0])
                         detections.append({
@@ -171,20 +182,32 @@ class MotionDetector:
             return None
 
     def _handle_two_hands_motion(self, state, room_name, client_name):
-        """두 손 모션 처리: 두 손 흔들기 → 회의실 나가기"""
-        # 두 손이 감지되면 즉시 1회만 퇴장 이벤트 발생
-        if not state.wave_detected:
-            state.wave_detected = True
-            print(f"[ACTION] 두 손 감지 → 퇴장! (사용자: {client_name}, 방: {room_name})")
-
+        """두 손 모션 처리: 두 손을 2초간 유지 → 회의실 나가기"""
+        current_time = datetime.now()
+        
+        # 두 손 감지 시작 시간 기록
+        if state.start_time is None:
+            state.start_time = current_time
+            state.detected = False
+            print(f"[INFO] 두 손 감지 시작... (사용자: {client_name}, 방: {room_name})")
+            return None
+        
+        # 2초 경과 확인
+        elapsed_time = (current_time - state.start_time).total_seconds()
+        
+        if elapsed_time >= self.detection_threshold and not state.detected:
+            state.detected = True
+            print(f"[ACTION] 두 손을 {self.detection_threshold}초간 유지 → 퇴장! (사용자: {client_name}, 방: {room_name})")
+            
             return {
                 "type": "leave_meeting",
                 "event": "two_hands_detected",
-                "message": "두 손이 감지되어 회의에서 퇴장합니다",
+                "message": f"두 손을 {self.detection_threshold}초간 유지하여 회의에서 퇴장합니다",
                 "room": room_name,
                 "name": client_name,
                 "timestamp": datetime.now().isoformat()
             }
+        
         return None
 
     async def _handle_single_hand_motion(self, detection, state, current_time, 
@@ -237,7 +260,7 @@ class MotionDetector:
         if state.start_time is None:
             state.start_time = current_time
             state.detected = False
-            # print(f"[INFO] 손들기 시작 감지...") # 로그 제거
+            #print(f"[INFO] 손들기 시작 감지...", current_time, state.start_time) # 로그 제거
         else:
             elapsed_time = (current_time - state.start_time).total_seconds()
             
@@ -262,7 +285,7 @@ class MotionDetector:
         state.positions = []
         state.record_started = False
         state.consecutive_frames = 0
-        state.wave_detected = False
+        # wave_detected는 더 이상 사용하지 않음
 
     def _create_skip_response(self):
         """스킵된 프레임 응답 생성"""
