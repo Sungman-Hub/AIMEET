@@ -47,60 +47,41 @@ export default function InviteAcceptPage() {
         setPhase("calling");
         try {
             const { data } = await axios.post("/invites/accept", { inviteToken });
-            setPhase("done");
-            const teamId = data?.teamId;
-            navigate(teamId ? `/teams/${teamId}` : "/teams", { replace: true });
-        } catch (err) {
-            setPhase("error");
+            const o = data?.outcome;
 
-            console.log("▶ axios error:", err);
-            console.log("▶ status:", err?.response?.status);
-            console.log("▶ headers:", err?.response?.headers);
-            console.log("▶ data(raw):", err?.response?.data);
-
-            // 혹시 바디가 문자열(HTML/텍스트)인 경우 대비
-            if (typeof err?.response?.data === "string") {
-                console.log("▶ data(text):", err.response.data);
+            if (o === "JOINED" || o === "ALREADY_MEMBER") {
+                const teamId = data?.teamId;
+                if (o === "JOINED") toast.success("팀에 가입되었습니다!");
+                if (o === "ALREADY_MEMBER") toast.info("이미 팀 멤버입니다.");
+                navigate(teamId ? `/teams/${teamId}` : "/teams", { replace: true });
+                return;
             }
 
-            // axios 표준 에러 JSON
-            if (typeof err?.toJSON === "function") {
-                console.log("▶ err.toJSON():", err.toJSON());
-            }
-
-            // 스프링의 ResponseStatusException → ProblemDetail 형식:
-            // { type, title, status, detail, instance }
-            const status = err?.response?.status;
-            
-            // 서버에서 reason을 detail에 담아 보냄: "TEAM_FULL" | "TEAM_LOCKED" | ...
-            // 일부 환경에서 ProblemDetail의 'detail'이 빠질 수 있어 title도 확인
-            const pd = err?.response?.data;
-            const reason =
-                pd?.detail ||
-                pd?.code ||
-                (pd?.title === "Locked" ? "TEAM_LOCKED" : ""); // 🔁 title 보조 매칭
-
-            // 에러별 사용자 메시지
-            if (status === 403 && reason === "TEAM_FULL") {
-            toast.error("팀 인원이 가득찼습니다.");
-            } else if (status === 403 && reason === "TEAM_LOCKED") {
-            toast.error("팀이 잠겨있습니다.");
-            } else if (status === 404 || reason === "TEAM_NOT_FOUND") {
-            toast.error("초대받은 팀이 존재하지 않습니다.");
-            } else if (status === 400 || reason === "INVITE_INVALID") {
-            toast.error("유효하지 않은 초대 링크입니다.");
-            } else if (status === 401) {
-            // 예상치 못한 인증 만료 등
-            toast.error("로그인이 필요합니다. 다시 로그인해 주세요.");
-            const next = encodeURIComponent(`/invite?token=${inviteToken}`);
-            navigate(`/login?next=${next}`, { replace: true });
-            return;
+            // 실패 계열 (모두 200이지만 outcome으로 구분)
+            if (o === "TEAM_FULL") {
+                toast.error("팀 인원이 가득찼습니다.");
+            } else if (o === "TEAM_LOCKED") {
+                toast.error("팀이 잠겨있습니다.");
+            } else if (o === "TEAM_NOT_FOUND") {
+                toast.error("초대받은 팀이 존재하지 않습니다.");
+            } else if (o === "INVITE_INVALID") {
+                toast.error("유효하지 않은 초대 링크입니다.");
+            } else if (o === "UNAUTHORIZED") {
+                toast.error("로그인이 필요합니다. 다시 로그인해 주세요.");
+                const next = encodeURIComponent(`/invite?token=${inviteToken}`);
+                navigate(`/login?next=${next}`, { replace: true });
+                return;
             } else {
-            toast.error("초대 처리 중 오류가 발생했습니다.");
+                toast.error("초대 처리 중 알 수 없는 오류가 발생했습니다.");
             }
 
             navigate("/", { replace: true });
-        }
+            } catch (err) {
+            // 네트워크/타임아웃 등 진짜 예외만 여기로
+            console.error("초대 수락 요청 실패:", err);
+            toast.error("네트워크 오류가 발생했습니다.");
+            navigate("/", { replace: true });
+            }
         };
         doAccept();
     }, [inviteToken, navigate]);
