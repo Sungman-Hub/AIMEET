@@ -250,11 +250,11 @@ public class TeamService {
             if (team.getProfileImage() != null) {
 //                fileStorageService.delete(team.getProfileImage());
                 String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (team.getCategory()) {
-                    case SELF_DEV -> "selfDev_default.jpeg";
-                    case HOBBY -> "hobby_default.png";
-                    case BUSINESS -> "business_default.jpg";
-                    case SOCIAL -> "social_default.png";
-                    default -> "team_default.jpg";
+                    case SELF_DEV -> "selfDev_default.webp";
+                    case HOBBY -> "hobby_default.webp";
+                    case BUSINESS -> "business_default.webp";
+                    case SOCIAL -> "social_default.webp";
+                    default -> "team_default.webp";
                 };
                 team.setProfileImage(defaultImageUrl);
                 log.info("기본 이미지로 설정: {}", team.getProfileImage());
@@ -322,10 +322,10 @@ public class TeamService {
         TeamCategory newCategory = requestDto.getCategory();
         if (newCategory != null && team.getCategory() != newCategory && isDefaultImage(team.getProfileImage())) {
             String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (newCategory) {
-                case SELF_DEV -> "selfDev_default.jpeg";
-                case HOBBY -> "hobby_default.png";
-                case BUSINESS -> "business_default.jpg";
-                case SOCIAL -> "social_default.png";
+                case SELF_DEV -> "selfDev_default.webp";
+                case HOBBY -> "hobby_default.webp";
+                case BUSINESS -> "business_default.webp";
+                case SOCIAL -> "social_default.webp";
             };
             team.setProfileImage(defaultImageUrl);
             log.info("카테고리 변경으로 팀 기본 이미지 업데이트: {}", team.getProfileImage());
