@@ -2,10 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "@/apis/axiosInstance";
-import {
-    getInviteTokenFromSearch,
-    storePendingInvite,
-} from "@/utils/invite";
+import { toast } from "react-toastify";
+import { getInviteTokenFromSearch, storePendingInvite } from "@/utils/invite";
 
 /**
  * 동작:
@@ -44,26 +42,47 @@ export default function InviteAcceptPage() {
             return;
         }
 
-        // 3) 로그인 상태 → 즉시 수락 API
+        // 3) 로그인 상태 → 수락 API
         const doAccept = async () => {
-            setPhase("calling");
-            try {
-                const { data } = await axios.post("/invites/accept", { inviteToken });
-                setPhase("done");
-                // 백엔드에서 teamId를 반환한다고 가정
-                const teamId = data?.teamId;
-                if (teamId) {
-                    navigate(`/teams/${teamId}`, { replace: true });
-                } else {
-                    // teamId가 없으면 기본 팀 목록으로 이동
-                    navigate("/teams", { replace: true });
-                }
-            } catch (err) {
-                console.error("초대 수락 실패:", err);
-                setPhase("error");
-                // 상황에 따라 만료/중복 등 에러 메시지 처리
-                navigate("/", { replace: true });
+        setPhase("calling");
+        try {
+            const { data } = await axios.post("/invites/accept", { inviteToken });
+            setPhase("done");
+            const teamId = data?.teamId;
+            navigate(teamId ? `/teams/${teamId}` : "/teams", { replace: true });
+        } catch (err) {
+            setPhase("error");
+
+            // 스프링의 ResponseStatusException → ProblemDetail 형식:
+            // { type, title, status, detail, instance }
+            const status = err?.response?.status;
+            // 서버에서 reason을 detail에 담아 보냄: "TEAM_FULL" | "TEAM_LOCKED" | ...
+            const reason =
+            err?.response?.data?.detail ||
+            err?.response?.data?.code || // 혹시 커스텀 바디로 내려오는 경우
+            ""; 
+
+            // 에러별 사용자 메시지
+            if (status === 409 || reason === "TEAM_FULL") {
+            toast.error("팀 인원이 가득찼습니다.");
+            } else if (status === 423 || reason === "TEAM_LOCKED") {
+            toast.error("팀이 잠겨있습니다.");
+            } else if (status === 404 || reason === "TEAM_NOT_FOUND") {
+            toast.error("초대받은 팀이 존재하지 않습니다.");
+            } else if (status === 400 || reason === "INVITE_INVALID") {
+            toast.error("유효하지 않은 초대 링크입니다.");
+            } else if (status === 401) {
+            // 예상치 못한 인증 만료 등
+            toast.error("로그인이 필요합니다. 다시 로그인해 주세요.");
+            const next = encodeURIComponent(`/invite?token=${inviteToken}`);
+            navigate(`/login?next=${next}`, { replace: true });
+            return;
+            } else {
+            toast.error("초대 처리 중 오류가 발생했습니다.");
             }
+
+            navigate("/", { replace: true });
+        }
         };
         doAccept();
     }, [inviteToken, navigate]);
