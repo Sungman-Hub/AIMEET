@@ -53,6 +53,10 @@ export default function InviteAcceptPage() {
         } catch (err) {
             setPhase("error");
 
+            console.log("초대 수락 실패 - 전체 에러 객체:", err);
+            console.log("응답 상태 코드:", err?.response?.status);
+            console.log("응답 바디:", err?.response?.data);
+
             // 스프링의 ResponseStatusException → ProblemDetail 형식:
             // { type, title, status, detail, instance }
             const status = err?.response?.status;
