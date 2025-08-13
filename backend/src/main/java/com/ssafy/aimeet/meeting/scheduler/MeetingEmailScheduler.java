@@ -57,10 +57,13 @@ public class MeetingEmailScheduler {
                 String subject  = isReminder ? "AIMeet - 회의 시작 30분 전 알림"
                         : "AIMeet - 새로운 회의가 등록되었습니다.";
 
+                long teamId = n.getMeeting().getTeam().getTeamId(); // 팀 ID 조회
+
                 Context ctx = new Context();
                 ctx.setVariable("title", n.getMeeting().getTitle());
                 ctx.setVariable("teamName", n.getMeeting().getTeam().getName());
                 ctx.setVariable("meetingId", n.getMeeting().getMeetingId());
+                ctx.setVariable("teamId", teamId);
                 ctx.setVariable("startTime", formatter.format(n.getEventTime()));
 
                 String html = templateEngine.process(template, ctx);
