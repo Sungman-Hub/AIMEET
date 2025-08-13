@@ -50,7 +50,6 @@ const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
     team;
 
   const handleJoin = async (event) => {
-    
     // 로그인 가드
     if (!userId) {
       onRequireLogin?.(); // 부모(TeamList)에서 로그인 모달 띄우기
@@ -98,7 +97,9 @@ const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
           </div>
           <div>
             <p className="text-sm text-gray-500">소개</p>
-            <p className="text-base whitespace-pre-line">{description}</p>
+            <p className="text-base whitespace-pre-line break-all">
+              {description}
+            </p>
           </div>
         </div>
       </div>
@@ -118,21 +119,21 @@ const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
           onClick={handleJoin}
           disabled={disabled}
           title={
-            team.locked
-              ? "잠김"
-              : isJoined
+            isJoined
               ? "이동하기"
               : isPending
               ? "가입 승인 대기 중"
+              : team.locked
+              ? "잠김"
               : undefined
           }
         >
-          {team.locked
-            ? "잠김"
-            : isJoined
+          {isJoined
             ? "이동하기"
             : isPending
             ? "승인 대기"
+            : team.locked
+            ? "잠김"
             : "참여 요청"}
         </Button>
       </div>

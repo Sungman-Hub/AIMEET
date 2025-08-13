@@ -36,11 +36,13 @@ const RegisterModal = ({ isOpen, onClose }) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const isNicknameValid = form.nickname.trim().length > 0;
+  const isNicknameValid = form.nickname.trim().length >= 2;
 
   /* ---------------- 닉네임 중복 확인 ---------------- */
   const handleNicknameChange = (e) => {
-    const value = e.target.value;
+    // 허용 문자: 한글, 영문, 숫자만
+    const value = e.target.value.replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, "");
+
     handleChange("nickname", value);
 
     setNickStatus(null);
@@ -50,7 +52,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
 
   const handleNicknameCheck = async () => {
     if (!isNicknameValid) {
-      setError("닉네임을 입력하세요.");
+      setError("닉네임은 2~10자 이내로 입력하세요.");
       return;
     }
     setError("");
@@ -79,22 +81,78 @@ const RegisterModal = ({ isOpen, onClose }) => {
     }
   };
 
+  // --- 이미지 포맷 스니핑 (매직 넘버 검사) ---
+  async function sniffImageType(file) {
+    const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+    if (
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+    ) return "png";
+    if (
+      buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
+      buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
+    ) return "gif";
+    if (
+      buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+    ) return "webp";
+
+    return null;
+  }
+
   /* ---------------- 파일 선택 ---------------- */
-  const handleFileChange = (e) => {
-    handleChange("profileImage", e.target.files[0]);
+  const MAX_IMG_MB = 5;
+
+  const handleFileChange = async (e) => { // ← async 추가
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 용량 제한
+    if (file.size > MAX_IMG_MB * 1024 * 1024) {
+      alert(`프로필 이미지는 ${MAX_IMG_MB}MB 이하만 가능합니다.`);
+      e.target.value = "";
+      return;
+    }
+
+    // 실제 포맷 검사
+    const detected = await sniffImageType(file);
+    const allowed = ["jpeg", "png", "gif", "webp"];
+    if (!detected || !allowed.includes(detected)) {
+      alert("PNG/JPG/JPEG/GIF/WEBP 형식만 업로드 가능합니다.");
+      e.target.value = "";
+      return;
+    }
+
+    // (선택) 실제 디코딩 가능한지 확인
+    try {
+      await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(img.src); resolve(); };
+        img.onerror = () => { URL.revokeObjectURL(img.src); reject(); };
+        img.src = URL.createObjectURL(file);
+      });
+    } catch {
+      alert("손상되었거나 지원하지 않는 이미지입니다.");
+      e.target.value = "";
+      return;
+    }
+
+    handleChange("profileImage", file);
   };
 
   /* ---------------- 회원가입 제출 ---------------- */
   const handleSubmit = async () => {
     // 간단 유효성 체크
     if (
-      !form.nickname ||
+      !form.nickname || form.nickname.trim().length < 2 ||
       !form.gender ||
       !form.birthYear ||
       !form.birthMonth ||
       !form.birthDay
     ) {
-      setError("모든 필드를 입력해주세요.");
+      setError("닉네임은 2~10자, 나머지 필드는 모두 입력해주세요.");
       return;
     }
 
@@ -174,7 +232,7 @@ const RegisterModal = ({ isOpen, onClose }) => {
         {step >= 1 && (
           <div className="w-full">
             <label className="block mb-1 text-sm font-medium text-[#6B6B6B]">
-              닉네임
+              닉네임 (2~10자)
             </label>
 
             <div className="flex gap-2 items-center">

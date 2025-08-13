@@ -27,11 +27,13 @@ const MyPage = function () {
   const [selectedTeamId, setSelectedTeamId] = useState(null);
   const curYear = new Date().getFullYear();
   const { updateUser } = useAuth();
+  const leaderCount = useRef(0);
+
+  const userId = localStorage.getItem("userId");
 
   const handleModalUpdate = async (updated) => {
     try {
       updateUser(updated);
-      const userId = localStorage.getItem("userId");
       if (!userId) return;
 
       const { data } = await axios.get(`/users/${userId}/profile`);
@@ -66,6 +68,9 @@ const MyPage = function () {
       .get(`/users/${userId}/teams`)
       .then((res) => {
         setUserTeam(res.data);
+        leaderCount.current = res.data.filter(
+          (m) => m.leaderId == userId
+        ).length;
       })
       .catch((err) => {
         console.error("팀 정보 에러:", err);
@@ -196,6 +201,7 @@ const MyPage = function () {
       {/* 회원정보 수정 모달 */}
       {showEditModal && (
         <EditUserModal
+          count={leaderCount.current}
           userData={userData}
           onClose={() => setShowEditModal(false)}
           onUpdate={handleModalUpdate}
