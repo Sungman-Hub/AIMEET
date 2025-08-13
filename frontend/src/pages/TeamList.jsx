@@ -22,6 +22,11 @@ import AllIcon from "@/assets/icon/all_icon.png";
 import UpScroll from "@/assets/icon/UpScroll.svg";
 
 const TeamList = function () {
+  //
+  const [loading, setLoading] = useState(false); // 첫 로드/검색 버튼 로딩
+  const [loadingMore, setLoadingMore] = useState(false); // 무한스크롤 다음 페이지 로딩
+  //
+
   // 로그인 여부 판단
   const isAuthed =
     !!localStorage.getItem("userId") || !!localStorage.getItem("accessToken");
@@ -139,7 +144,10 @@ const TeamList = function () {
   };
 
   const fetchNextPage = async function () {
-    if (!hasNext) return;
+    // if (!hasNext) return;
+    if (!hasNext || loadingMore) return; // 중복 호출 방지
+    setLoadingMore(true);
+    //
     page.current = searchPage + 1; // 현재페이지 + 1
 
     await axios({
@@ -152,7 +160,10 @@ const TeamList = function () {
         setSearchPage(page.current);
         if (data.length < 10) setHasNext(false);
       })
-      .catch((err) => console.log("에러발생", err));
+      .catch((err) => console.log("에러발생", err)) //;
+      //
+      .finally(() => setLoadingMore(false));
+    //
   };
 
   // axios 경합을 피하기 위한 이전 요청 cancel 함수 선언 (추가 했을때 생기는 문제가 있을까여...?)
@@ -167,7 +178,9 @@ const TeamList = function () {
     cancelOngoing();
     // 새로운 컨트롤서 생성
     controllerRef.current = new AbortController();
-
+    //
+    setLoading(true);
+    //
     resetListState();
 
     axios({
@@ -191,7 +204,10 @@ const TeamList = function () {
         // 취소된 요청이면 로그 생략
         if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
         console.log("에러 발생", err);
-      });
+      }) //;
+      //
+      .finally(() => setLoading(false)); // ✨ 끝
+    //
   };
 
   // scroll 올리기
@@ -214,14 +230,19 @@ const TeamList = function () {
 
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) fetchNextPage();
+        // if (entry.isIntersecting) fetchNextPage();
+        if (entry.isIntersecting && !loadingMore) fetchNextPage();
+        //
       },
       { root: scrollRef.current, threshold: 0.1 } // 10%만 보여도 호출
     );
 
     io.observe(sentinelRef.current); // 🔗 항상 최신 노드 관찰
+    //   return () => io.disconnect();
+    // }, [teamList]); // ← teamList 바뀔 때마다(=sentinel 재생성) 재연결
     return () => io.disconnect();
-  }, [teamList]); // ← teamList 바뀔 때마다(=sentinel 재생성) 재연결
+  }, [teamList, loadingMore]); // 로딩 상태 반영
+  //
 
   useEffect(() => {
     if (state?.resetFilters) {
@@ -345,7 +366,19 @@ const TeamList = function () {
           className="flex-1 overflow-y-auto p-6 bg-white hide-scrollbar"
         >
           <div className="max-w-6xl">
-            {teamList && teamList.length > 0 ? (
+            {/* {teamList && teamList.length > 0 ? ( */}
+            {loading ? (
+              // 🔹 스켈레톤 (필요 개수 만큼 반복)
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-[150px] rounded-lg bg-gray-100 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : teamList && teamList.length > 0 ? (
+              //
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3">
                 {teamList.map((team) => (
                   <TeamListCard
@@ -357,6 +390,14 @@ const TeamList = function () {
                   />
                 ))}
                 <div ref={sentinelRef} className="h-1 col-span-full" />
+                {/*  */}
+                {/* 🔹 다음 페이지 로딩 스피너 */}
+                {loadingMore && (
+                  <div className="col-span-full py-6 flex justify-center">
+                    <div className="h-6 w-6 rounded-full border-2 border-gray-300 border-t-gray-600 animate-spin" />
+                  </div>
+                )}
+                {/*  */}
               </div>
             ) : (
               <div className="flex justify-center items-center h-64">
