@@ -248,7 +248,7 @@ public class TeamService {
         // 이미지 삭제 요청 처리
         if (deleteImage) {
             if (team.getProfileImage() != null) {
-                fileStorageService.delete(team.getProfileImage());
+//                fileStorageService.delete(team.getProfileImage());
                 String defaultImageUrl = "https://i13a503.p.ssafy.io:3001/uploads/team-profile/" + switch (team.getCategory()) {
                     case SELF_DEV -> "selfDev_default.jpeg";
                     case HOBBY -> "hobby_default.png";
@@ -257,7 +257,7 @@ public class TeamService {
                     default -> "team_default.jpg";
                 };
                 team.setProfileImage(defaultImageUrl);
-                log.info("팀 이미지 삭제 완료, 기본 이미지로 설정: {}", team.getProfileImage());
+                log.info("기본 이미지로 설정: {}", team.getProfileImage());
             }
         }
         // 새 이미지 업로드 처리
