@@ -51,7 +51,7 @@ const Google = ({ onClose }) => {
     const idToken = response.credential;
     console.log("받은 id_token:", idToken);
 
-    fetch("https://i13a503.p.ssafy.io:3001/auth/login", {
+    fetch("http://localhost:8080/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
