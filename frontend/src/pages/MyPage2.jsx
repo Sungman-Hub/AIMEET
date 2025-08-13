@@ -266,7 +266,7 @@ function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
         slidesPerView="auto"
         spaceBetween={GAP}
         // ✅ 오프셋 제거
-        style={{ paddingTop: 4, paddingBottom: 4 }}
+        style={{ paddingTop: 4, paddingBottom: 5 }}
       >
         {data.map((team, idx) => {
           const isSelected = selectedTeamId === team.teamId;
