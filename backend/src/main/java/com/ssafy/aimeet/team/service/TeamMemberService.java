@@ -1,7 +1,9 @@
 package com.ssafy.aimeet.team.service;
 
+import com.ssafy.aimeet.common.enums.MeetingStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.common.security.JwtProvider;
+import com.ssafy.aimeet.meeting.repository.MeetingRepository;
 import com.ssafy.aimeet.team.domain.Team;
 import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.*;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +33,7 @@ import java.util.Optional;
 public class TeamMemberService {
 
     private final TeamMemberRepository teamMemberRepository;
+    private final MeetingRepository meetingRepository;
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
     private final JwtProvider jwtProvider;
@@ -204,6 +208,13 @@ public class TeamMemberService {
             log.error("팀장은 탈퇴할 수 없습니다 - teamId: {}, userId: {}", teamId, userId);
             throw new RuntimeException("팀장은 탈퇴할 수 없습니다. 팀장을 위임하거나 팀을 삭제해주세요.");
         }
+
+        // 탈퇴자가 생성한 '미시작 회의' 모두 삭제 (SCHEDULED + start_time > now)
+        long deletedMeetings = meetingRepository
+                .deleteByTeamAndCreatorAndMeetingStatusAndStartTimeAfter(
+                        team, user, MeetingStatus.SCHEDULED, Instant.now()
+                );
+        log.info("미시작 회의 {}건 삭제 - teamId: {}, userId: {}", deletedMeetings, teamId, userId);
 
         // 팀 멤버 조회 및 ACCEPTED 상태 확인
         TeamMember teamMember = teamMemberRepository.findByTeamAndUser(team, user)
