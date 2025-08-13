@@ -122,6 +122,16 @@ public class InviteService {
                 .build();
         teamMemberRepository.save(newMember);
 
+        // 가입 직후 인원 = current + 1
+        int after = current + 1;
+
+        if (max != null && max > 0
+                && after >= max
+                && !Boolean.TRUE.equals(team.getLocked())) {
+            team.lockTeam();
+            log.info("🔒 정원 도달로 자동 잠금: teamId={}, after={}, max={}", team.getTeamId(), after, max);
+        }
+
         log.info("✅ 초대 수락 완료: teamId={}, userId={}, 가입 후 인원={}", teamId, userId, current + 1);
         return InviteAcceptResponseDto.builder()
                 .outcome(InviteAcceptOutcome.JOINED)

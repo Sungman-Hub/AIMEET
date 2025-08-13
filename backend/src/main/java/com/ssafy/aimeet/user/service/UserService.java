@@ -1,6 +1,7 @@
 package com.ssafy.aimeet.user.service;
 
 import com.ssafy.aimeet.attendance.repository.AttendanceRepository;
+import com.ssafy.aimeet.common.enums.MeetingStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.file.service.FileStorageService;
 import com.ssafy.aimeet.meeting.repository.MeetingRepository;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -103,9 +105,16 @@ public class UserService {
         if (Boolean.TRUE.equals(request.getIsDel())) {
             // 팀장 여부 체크
             if (teamRepository.existsByLeader(user)) {
-                // 메시지는 프론트 정책에 맞게
                 throw new IllegalStateException("팀장으로 있는 팀을 먼저 위임하거나 삭제해야 탈퇴할 수 있습니다.");
             }
+
+            // 내가 생성한 '미시작 예약 회의' 전체 삭제 (OPEN 제외)
+            long deleted = meetingRepository.deleteByCreatorAndMeetingStatusAndStartTimeAfter(
+                    user,                 // creator
+                    MeetingStatus.SCHEDULED,
+                    Instant.now()         // 현재 시각 이후(미시작)
+            );
+            log.info("회원 탈퇴로 예약 회의 {}건 삭제 - userId: {}", deleted, user.getUserId());
 
             // 내가 가입된 모든 팀 멤버십 제거 (PENDING/ACCEPTED 모두 제거)
             teamMemberRepository.deleteAllByUser(user);
