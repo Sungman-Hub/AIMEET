@@ -81,9 +81,9 @@ export default function InviteAcceptPage() {
                 (pd?.title === "Locked" ? "TEAM_LOCKED" : ""); // 🔁 title 보조 매칭
 
             // 에러별 사용자 메시지
-            if (status === 403 || reason === "TEAM_FULL") {
+            if (status === 403 && reason === "TEAM_FULL") {
             toast.error("팀 인원이 가득찼습니다.");
-            } else if (status === 403 || reason === "TEAM_LOCKED") {
+            } else if (status === 403 && reason === "TEAM_LOCKED") {
             toast.error("팀이 잠겨있습니다.");
             } else if (status === 404 || reason === "TEAM_NOT_FOUND") {
             toast.error("초대받은 팀이 존재하지 않습니다.");
