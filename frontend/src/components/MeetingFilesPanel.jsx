@@ -67,7 +67,7 @@ export default function MeetingFilesPanel({
         }
       } catch (e) {
         console.warn(
-          "[MeetingFilesPanel] 팀장 정보 조회 실패(옵션):",
+          "[MeetingFilesPanel] 팀장 정보 조회 실패:",
           e?.message
         );
       }

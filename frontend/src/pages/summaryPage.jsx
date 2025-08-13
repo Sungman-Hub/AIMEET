@@ -28,6 +28,7 @@ const SummaryPage = () => {
   const [currentTime] = useState(new Date());
   const [endTimeError, setEndTimeError] = useState("");
   const [showAlert, setShowAlert] = useState(false);
+  const [teamLeaderId, setTeamLeaderId] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -230,6 +231,42 @@ const SummaryPage = () => {
     }
   };
 
+  const currentUserId = useMemo(() => {
+    try {
+      return Number(JSON.parse(localStorage.getItem("userId")));
+    } catch {
+      return Number(localStorage.getItem("userId"));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!meetingData?.team_id) return;
+
+    (async () => {
+      try {
+        const { data: t } = await axios.get(`/teams/${meetingData.team_id}`);
+        setTeamLeaderId(
+          t.leader_id ?? t.leaderId ?? t.leader?.user_id ?? t.leader?.id ?? null
+        );
+      } catch (e) {
+        console.error("팀 정보 조회 실패(leaderId):", e);
+      }
+    })();
+  }, [meetingData?.team_id]);
+
+  const canDeleteMeeting = useMemo(() => {
+    if (!meetingData) return false;
+
+    const me = currentUserId;
+    const creator = Number(meetingData.creator_id);
+    const leader = Number(teamLeaderId);
+
+    if (!me) return false;
+    if (me === creator) return true;
+    if (leader && me === leader) return true;
+    return false;
+  }, [meetingData, teamLeaderId, currentUserId]);
+
   if (!meetingData)
     return <div className="text-center mt-20">회의 정보를 불러오는 중...</div>;
 
@@ -424,7 +461,7 @@ const SummaryPage = () => {
             <MeetingFilesPanel
               meetingId={meetingId}
               canUpload={meetingStatus === "before"} 
-              currentUserId={JSON.parse(localStorage.getItem("userId"))}
+              currentUserId={currentUserId}
               meetingCreatorId={meetingData.creator_id}
               teamId={teamId}
             />
@@ -520,7 +557,8 @@ const SummaryPage = () => {
 
         {/* 수정 버튼 */}
         <div className="flex justify-end mt-4 gap-2">
-          {meetingStatus === "before" && (
+          <div className="flex gap-2">
+            {!editMode && meetingStatus === "before" && canDeleteMeeting && (
               <Button
                 variant="red"
                 onClick={handleDeleteMeeting}
@@ -529,7 +567,8 @@ const SummaryPage = () => {
                 삭제하기
               </Button>
             )}
-
+          </div>
+          <div className="flex gap-2">
           {editMode ? (
             <>
               <button
@@ -558,6 +597,7 @@ const SummaryPage = () => {
               수정하기
             </Button>
           )}
+        </div>
         </div>
 
         {/* 수정 안내 메시지 */}
