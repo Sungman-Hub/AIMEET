@@ -479,9 +479,9 @@ export default function TeamMain2() {
       );
 
       if (editForm.deleteTeamImage) {
-        fd.append("deleteImage", "true"); // ✅ 삭제만
+        fd.append("deleteImage", "true"); // 삭제만
       } else if (editForm.file) {
-        fd.append("teamImage", editForm.file); // ✅ 업로드만
+        fd.append("teamImage", editForm.file); // 업로드만
       }
 
       await axios.patch(`/teams/${teamId}`, fd, {
@@ -522,7 +522,7 @@ export default function TeamMain2() {
 
   // 팀 탈퇴
   const leaveTeam = function () {
-    const result = confirm("정말 삭제하시겠습니까?");
+    const result = confirm("정말 탈퇴하시겠습니까?");
     if (result) {
       if (isLeader) {
         alert("관리자는 팀을 탈퇴 할 수 없습니다.");
