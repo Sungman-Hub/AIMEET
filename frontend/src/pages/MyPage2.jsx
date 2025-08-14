@@ -1,17 +1,13 @@
-import { useRef } from "react";
+import { useMemo, useRef, useEffect, useState } from "react";
 import TeamBoxCard from "../components/TeamBoxCard";
 import TeamMeetingList from "../components/TeamMeetingList";
 import axios from "@/apis/axiosInstance";
-import { useEffect, useState } from "react";
 import EditUserModal from "../components/EditUserModal";
 import profile from "@/assets/video/purple.mp4";
-
-// MyPage.jsx 상단 import 추가
 import { Swiper, SwiperSlide } from "swiper/react";
 import { FreeMode } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/free-mode";
-import { useMemo } from "react";
 
 import emailIcon from "@/assets/icon/email_icon.png";
 import admissionIcon from "@/assets/icon/admission_icon.png";
@@ -29,6 +25,7 @@ const MyPage = function () {
   const leaderCount = useRef(0);
 
   const userId = localStorage.getItem("userId");
+  const currentUserId = Number(userId || 0);
 
   const handleModalUpdate = async (updated) => {
     try {
@@ -165,6 +162,7 @@ const MyPage = function () {
             items={userTeam}
             selectedTeamId={selectedTeamId}
             onSelect={setSelectedTeamId}
+            currentUserId={currentUserId}
           />
         )}
       </div>
@@ -213,7 +211,7 @@ const MyPage = function () {
 export default MyPage;
 
 // MyPage.jsx 하단(컴포넌트 내부)에 추가: 프리모드 캐러셀 구현
-function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
+function FreeModeTeamCarousel({ items, selectedTeamId, onSelect, currentUserId }) {
   const CARD_W = 198;
   const CARD_H = 250;
   const GAP = 20;
@@ -305,6 +303,7 @@ function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
       >
         {data.map((team, idx) => {
           const isSelected = selectedTeamId === team.teamId;
+          const isLeader = Number(team.leaderId) === Number(currentUserId); //
           const handleClick = () => {
             swiperRef.current?.slideTo(idx, 420);
             onSelect?.(team.teamId);
@@ -318,6 +317,7 @@ function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
               <TeamBoxCard
                 team={team}
                 isSelected={isSelected}
+                isLeader={isLeader}
                 visible
                 onCardClick={handleClick}
               />
