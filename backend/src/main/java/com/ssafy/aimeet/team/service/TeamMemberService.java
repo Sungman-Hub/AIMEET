@@ -455,7 +455,22 @@ public class TeamMemberService {
         String status = teamMember.getStatus().toString();
         Long deletedUserId = teamMember.getUser().getUserId();
         String teamName = team.getName();
-        
+
+        // 강퇴 대상이 'ACCEPTED' 멤버였다면
+        if ("ACCEPTED".equals(status)) {
+            // 강퇴 대상 유저 엔티티 필요
+            User deletedUser = teamMember.getUser();
+
+            // 그 멤버가 해당 팀에서 만든 '미시작 예약 회의' 전체 삭제 (OPEN은 제외)
+            long deletedMeetings = meetingRepository.deleteByTeamAndCreatorAndMeetingStatusAndStartTimeAfter(
+                    team,
+                    deletedUser,
+                    MeetingStatus.SCHEDULED,
+                    Instant.now()
+            );
+            log.info("강퇴로 인한 예약 회의 {}건 삭제 - teamId: {}, deletedUserId: {}", deletedMeetings, team.getTeamId(), deletedUserId);
+        }
+
         // 팀 멤버 삭제
         teamMemberRepository.delete(teamMember);
         
