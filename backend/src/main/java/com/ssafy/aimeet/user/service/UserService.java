@@ -108,6 +108,11 @@ public class UserService {
                 throw new IllegalStateException("팀장으로 있는 팀을 먼저 위임하거나 삭제해야 탈퇴할 수 있습니다.");
             }
 
+            // 사용자 is_del = true
+            user.setDel(true);
+            userRepository.saveAndFlush(user); // UPDATE 즉시 발생 보장
+            log.info("user id_del 상태 : " + user.isDel());
+
             // 내가 생성한 '미시작 예약 회의' 전체 삭제 (OPEN 제외)
             long deleted = meetingRepository.deleteByCreatorAndMeetingStatusAndStartTimeAfter(
                     user,                 // creator
@@ -118,9 +123,6 @@ public class UserService {
 
             // 내가 가입된 모든 팀 멤버십 제거 (PENDING/ACCEPTED 모두 제거)
             teamMemberRepository.deleteAllByUser(user);
-
-            // 사용자 is_del = true
-            user.setDel(true);
         } else if (request.getIsDel() != null && !request.getIsDel()) {
             // 재가입
             user.setDel(false);
