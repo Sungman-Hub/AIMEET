@@ -43,14 +43,16 @@ export const AuthProvider = ({ children }) => {
           if (token && userId) {
             await bootstrapAuth(token, userId);
             await fetchAndSetProfile(userId); // 프로필 동기화
-            try { await acceptPendingInviteIfAny(axios); } catch { }
+            try {
+              await acceptPendingInviteIfAny(axios);
+            } catch {}
           }
         }
       }
 
       // nickname 변경 시에도 동기화(옵션)
       if (e.key === "nickname" && user) {
-        setUser((prev) => prev ? { ...prev, nickname: e.newValue } : prev);
+        setUser((prev) => (prev ? { ...prev, nickname: e.newValue } : prev));
       }
     };
     window.addEventListener("storage", handler);
@@ -65,7 +67,8 @@ export const AuthProvider = ({ children }) => {
 
       localStorage.setItem("nickname", data.nickname ?? "");
       if (data.userId) localStorage.setItem("userId", data.userId);
-      if (data.profileImage) localStorage.setItem("profileImage", data.profileImage);
+      if (data.profileImage)
+        localStorage.setItem("profileImage", data.profileImage);
     } catch (e) {
       console.error("프로필 불러오기 실패:", e);
     }
@@ -92,7 +95,7 @@ export const AuthProvider = ({ children }) => {
     es.addEventListener("notification", (ev) => {
       const payload = JSON.parse(ev.data);
       setNotifications((prev) => [payload, ...prev]);
-      toast.info(payload.message);           // ← 토스트
+      toast.info(payload.message); // ← 토스트
     });
 
     es.addEventListener("connect", (ev) =>
@@ -103,7 +106,7 @@ export const AuthProvider = ({ children }) => {
       es.close();
     };
 
-    eventSourceRef.current = es;             // 전역 ref 저장
+    eventSourceRef.current = es; // 전역 ref 저장
   };
 
   /* ───────────────────────── ③ 새로고침 부트스트랩 ───────────────────────── */
@@ -111,10 +114,10 @@ export const AuthProvider = ({ children }) => {
     const token = localStorage.getItem("accessToken");
     const userId = localStorage.getItem("userId");
     if (token && userId && !eventSourceRef.current) {
-      setIsLoggedIn(true);              // 헤더 등 즉시 반영
-      fetchAndSetProfile(userId);       // 프로필 복구
-      bootstrapAuth(token, userId);     // 알림·SSE 복구
-      acceptPendingInviteIfAny(axios).catch(() => { });
+      setIsLoggedIn(true); // 헤더 등 즉시 반영
+      fetchAndSetProfile(userId); // 프로필 복구
+      bootstrapAuth(token, userId); // 알림·SSE 복구
+      acceptPendingInviteIfAny(axios).catch(() => {});
     }
   }, []);
 
@@ -180,12 +183,13 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider
       value={{
         isLoggedIn,
+        setIsLoggedIn,
         user,
         updateUser,
         login,
         logout,
         notifications,
-        setNotifications
+        setNotifications,
       }}
     >
       {children}
