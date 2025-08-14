@@ -117,6 +117,9 @@ export default function TeamMain2() {
     [team, myUserId]
   );
 
+  //
+  const [kickedButton, setKickedButton] = useState(true);
+
   // API 래퍼
   const normalizeMeeting = (m) => {
     const start = toDate(m.start_time);
@@ -315,6 +318,14 @@ export default function TeamMain2() {
         setMembers(normalizedMembers);
         setMeetings(mtgs);
         setRequests(reqs);
+
+        mtgs.forEach((meeting) => {
+          const open = meeting.status;
+
+          if (open == "OPEN") {
+            setKickedButton(false);
+          }
+        });
       } finally {
         alive && setLoading(false);
       }
@@ -468,9 +479,9 @@ export default function TeamMain2() {
       );
 
       if (editForm.deleteTeamImage) {
-        fd.append("deleteImage", "true"); // ✅ 삭제만
+        fd.append("deleteImage", "true"); // 삭제만
       } else if (editForm.file) {
-        fd.append("teamImage", editForm.file); // ✅ 업로드만
+        fd.append("teamImage", editForm.file); // 업로드만
       }
 
       await axios.patch(`/teams/${teamId}`, fd, {
@@ -511,7 +522,7 @@ export default function TeamMain2() {
 
   // 팀 탈퇴
   const leaveTeam = function () {
-    const result = confirm("정말 삭제하시겠습니까?");
+    const result = confirm("정말 탈퇴하시겠습니까?");
     if (result) {
       if (isLeader) {
         alert("관리자는 팀을 탈퇴 할 수 없습니다.");
@@ -566,7 +577,6 @@ export default function TeamMain2() {
         e?.response?.data?.error ??
         e?.response?.data?.message ??
         "위임에 실패했습니다.";
-      console.log("delegate error:", e?.response?.data); // 디버깅용
       const { message } = handleAxiosError(e, { context: "팀 정보 수정" });
       setErr(message || errText);
       alert(errText);
@@ -653,11 +663,19 @@ export default function TeamMain2() {
                         </h2>
                         <span
                           className={`self-start rounded-full px-3 py-1 text-[10px] font-bold ${
-                            categoryStyle[team?.category] ??
-                            "bg-gray-100 text-gray-700"
+                            categoryStyle[
+                              (team?.category || "")
+                                .replaceAll("-", "_")
+                                .toUpperCase()
+                            ] ?? "bg-gray-100 text-gray-700"
                           }`}
                         >
-                          #{categoryLabel[team?.category] ?? "카테고리"}
+                          #
+                          {categoryLabel[
+                            (team?.category || "")
+                              .replaceAll("-", "_")
+                              .toUpperCase()
+                          ] ?? "카테고리"}
                         </span>
                       </div>
                     </div>
@@ -728,28 +746,31 @@ export default function TeamMain2() {
               </div>
 
               {/* 우측: 위임 모드 토글 (리더 & 멤버 보기일 때만) */}
-              {!showRequests && isLeader && listType === "members" && (
-                <button
-                  onClick={() => setDelegateMode((v) => !v)}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm transition
+              {kickedButton &&
+                !showRequests &&
+                isLeader &&
+                listType === "members" && (
+                  <button
+                    onClick={() => setDelegateMode((v) => !v)}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm transition
                     ${
                       delegateMode
                         ? "border-purple-500 bg-purple-50 text-purple-700"
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
-                  disabled={delegating}
-                  title="팀장 권한 위임 모드"
-                  aria-pressed={delegateMode}
-                >
-                  {delegateMode ? "위임 취소" : "위임하기"}
-                </button>
-              )}
+                    disabled={delegating}
+                    title="팀장 권한 위임 모드"
+                    aria-pressed={delegateMode}
+                  >
+                    {delegateMode ? "위임 취소" : "팀장 위임"}
+                  </button>
+                )}
             </div>
 
             {/* 안내 배너 */}
             {delegateMode && listType === "members" && isLeader && (
               <div className="mt-2 rounded-xl bg-purple-50 px-3 py-2 text-sm text-purple-800">
-                위임할 팀원을 선택하면 즉시 권한이 넘어갑니다.
+                팀장 권한을 위임할 팀원을 선택하면 즉시 권한이 넘어갑니다.
               </div>
             )}
 
@@ -775,6 +796,7 @@ export default function TeamMain2() {
                         isLeader={m.isLeader}
                         name={m.nickname}
                         avatar={m.profileImage}
+                        kickedButton={kickedButton}
                         mode={
                           isLeader && !m.isLeader
                             ? delegateMode
@@ -804,25 +826,28 @@ export default function TeamMain2() {
                     ))}
               </div>
             </div>
-            {isLeader ? (
-              <Button
-                size="sm"
-                variant="lavender"
-                onClick={deleteTeam}
-                className="mt-4 mr-auto"
-              >
-                팀 삭제
-              </Button>
-            ) : !isLeader ? (
-              <Button
-                size="sm"
-                variant="lavender"
-                onClick={leaveTeam}
-                className="mt-4 mr-auto"
-              >
-                팀 탈퇴
-              </Button>
-            ) : null}
+            {kickedButton &&
+              (isLeader ? (
+                <Button
+                  size="sm"
+                  variant="lavender"
+                  onClick={deleteTeam}
+                  className="mt-4 mr-auto"
+                >
+                  팀 삭제
+                </Button>
+              ) : (
+                !isLeader && (
+                  <Button
+                    size="sm"
+                    variant="lavender"
+                    onClick={leaveTeam}
+                    className="mt-4 mr-auto"
+                  >
+                    팀 탈퇴
+                  </Button>
+                )
+              ))}
           </aside>
 
           {/* Center */}

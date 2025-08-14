@@ -2,10 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "@/apis/axiosInstance";
-import {
-    getInviteTokenFromSearch,
-    storePendingInvite,
-} from "@/utils/invite";
+import { toast } from "react-toastify";
+import { getInviteTokenFromSearch, storePendingInvite } from "@/utils/invite";
 
 /**
  * 동작:
@@ -44,25 +42,45 @@ export default function InviteAcceptPage() {
             return;
         }
 
-        // 3) 로그인 상태 → 즉시 수락 API
+        // 3) 로그인 상태 → 수락 API
         const doAccept = async () => {
-            setPhase("calling");
-            try {
-                const { data } = await axios.post("/invites/accept", { inviteToken });
-                setPhase("done");
-                // 백엔드에서 teamId를 반환한다고 가정
+        setPhase("calling");
+        try {
+            const { data } = await axios.post("/invites/accept", { inviteToken });
+            const o = data?.outcome;
+
+            if (o === "JOINED" || o === "ALREADY_MEMBER") {
                 const teamId = data?.teamId;
-                if (teamId) {
-                    navigate(`/teams/${teamId}`, { replace: true });
-                } else {
-                    // teamId가 없으면 기본 팀 목록으로 이동
-                    navigate("/teams", { replace: true });
-                }
+                if (o === "JOINED") toast.success("팀에 가입되었습니다!");
+                if (o === "ALREADY_MEMBER") toast.info("이미 팀 멤버입니다.");
+                navigate(teamId ? `/teams/${teamId}` : "/teams", { replace: true });
+                return;
+            }
+
+            // 실패 계열 (모두 200이지만 outcome으로 구분)
+            if (o === "TEAM_FULL") {
+                toast.error("팀 인원이 가득찼습니다.");
+            } else if (o === "TEAM_LOCKED") {
+                toast.error("팀이 잠겨있습니다.");
+            } else if (o === "TEAM_NOT_FOUND") {
+                toast.error("초대받은 팀이 존재하지 않습니다.");
+            } else if (o === "INVITE_INVALID") {
+                toast.error("유효하지 않은 초대 링크입니다.");
+            } else if (o === "UNAUTHORIZED") {
+                toast.error("로그인이 필요합니다. 다시 로그인해 주세요.");
+                const next = encodeURIComponent(`/invite?token=${inviteToken}`);
+                navigate(`/login?next=${next}`, { replace: true });
+                return;
+            } else {
+                toast.error("초대 처리 중 알 수 없는 오류가 발생했습니다.");
+            }
+
+            navigate("/", { replace: true });
             } catch (err) {
-                console.error("초대 수락 실패:", err);
-                setPhase("error");
-                // 상황에 따라 만료/중복 등 에러 메시지 처리
-                navigate("/", { replace: true });
+            // 네트워크/타임아웃 등 진짜 예외만 여기로
+            console.error("초대 수락 요청 실패:", err);
+            toast.error("네트워크 오류가 발생했습니다.");
+            navigate("/", { replace: true });
             }
         };
         doAccept();

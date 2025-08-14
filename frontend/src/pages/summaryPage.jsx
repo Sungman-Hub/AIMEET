@@ -28,6 +28,7 @@ const SummaryPage = () => {
   const [currentTime] = useState(new Date());
   const [endTimeError, setEndTimeError] = useState("");
   const [showAlert, setShowAlert] = useState(false);
+  const [teamLeaderId, setTeamLeaderId] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -68,6 +69,18 @@ const SummaryPage = () => {
     return "after";
   }, [meetingData, currentTime]);
 
+  // 상태별 스타일 매핑
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case "PRESENT":
+        return { badgeColor: "bg-green-100 text-green-700", statusText: "참석" };
+      case "LATE":
+        return { badgeColor: "bg-yellow-100 text-yellow-700", statusText: "지각" };
+      default:
+        return { badgeColor: "bg-gray-100 text-gray-700", statusText: "미확인" };
+    }
+  };
+
   // 회의 수정가능 항목 확인
   const editableFields = useMemo(() => {
     switch (meetingStatus) {
@@ -79,6 +92,31 @@ const SummaryPage = () => {
         return [];
     }
   }, [meetingStatus]);
+
+  // 시간 → [HH, mm] 튜플로 비교 (초/밀리초 무시)
+  const getHM = (d) => (d instanceof Date ? [d.getHours(), d.getMinutes()] : null);
+
+  // YYYY-MM-DD
+  const toYmd = (d) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  // meetingData 기준 "원본" 값 메모
+  const originalValues = useMemo(() => {
+    if (!meetingData) return null;
+    const s = new Date(meetingData.start_time);
+    const e = new Date(meetingData.end_time);
+    return {
+      title: meetingData.title ?? "",
+      date: toYmd(s),
+      startHM: [s.getHours(), s.getMinutes()],
+      endHM: [e.getHours(), e.getMinutes()],
+      summary: meetingData.summary ?? "",
+    };
+  }, [meetingData]);
 
   const handleEditStart = () => {
     const startTime = new Date(meetingData.start_time);
@@ -202,6 +240,51 @@ const SummaryPage = () => {
     return true;
   };
 
+  // 변경사항이 있는지?
+  const hasChanges = () => {
+    if (!editMode || !originalValues) return false;
+
+    // 어떤 필드가 수정 가능인지에 따라 비교
+    // 제목
+    if (editableFields.includes("title")) {
+      const nowTitle = (editData.title ?? "").trim();
+      if (nowTitle !== (originalValues.title ?? "")) return true;
+    }
+
+    // 날짜
+    if (editableFields.includes("date")) {
+      const nowDate = editData.date ?? null;
+      if (nowDate && nowDate !== originalValues.date) return true;
+    }
+
+    // 시작·종료 시간 (분 단위 비교)
+    if (editableFields.includes("startTime")) {
+      const nowStartHM = getHM(editData.startTime);
+      if (nowStartHM) {
+        const [h, m] = nowStartHM;
+        const [oh, om] = originalValues.startHM;
+        if (h !== oh || m !== om) return true;
+      }
+    }
+    if (editableFields.includes("endTime")) {
+      const nowEndHM = getHM(editData.endTime);
+      if (nowEndHM) {
+        const [h, m] = nowEndHM;
+        const [oh, om] = originalValues.endHM;
+        if (h !== oh || m !== om) return true;
+      }
+    }
+
+    // 요약
+    if (editableFields.includes("summary")) {
+      const nowSummary = editData.summary ?? "";
+      if (nowSummary !== (originalValues.summary ?? "")) return true;
+    }
+
+    // 여기까지 차이 없으면 변경 없음
+    return false;
+  };
+
   const getStatusMessage = () => {
     switch (meetingStatus) {
       case "before":
@@ -229,6 +312,42 @@ const SummaryPage = () => {
         return { text: "", color: "", bg: "" };
     }
   };
+
+  const currentUserId = useMemo(() => {
+    try {
+      return Number(JSON.parse(localStorage.getItem("userId")));
+    } catch {
+      return Number(localStorage.getItem("userId"));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!meetingData?.team_id) return;
+
+    (async () => {
+      try {
+        const { data: t } = await axios.get(`/teams/${meetingData.team_id}`);
+        setTeamLeaderId(
+          t.leader_id ?? t.leaderId ?? t.leader?.user_id ?? t.leader?.id ?? null
+        );
+      } catch (e) {
+        console.error("팀 정보 조회 실패(leaderId):", e);
+      }
+    })();
+  }, [meetingData?.team_id]);
+
+  const canDeleteMeeting = useMemo(() => {
+    if (!meetingData) return false;
+
+    const me = currentUserId;
+    const creator = Number(meetingData.creator_id);
+    const leader = Number(teamLeaderId);
+
+    if (!me) return false;
+    if (me === creator) return true;
+    if (leader && me === leader) return true;
+    return false;
+  }, [meetingData, teamLeaderId, currentUserId]);
 
   if (!meetingData)
     return <div className="text-center mt-20">회의 정보를 불러오는 중...</div>;
@@ -393,27 +512,28 @@ const SummaryPage = () => {
                 </div>
 
                 {/* 참석자 */}
-                <div className="flex items-start gap-3">
-                  <div className="p-2 bg-orange-100 rounded-lg">
-                    <Users className="w-4 h-4 text-orange-600" />
+                <div className="flex items-start gap-4">
+                  <div className="p-3 bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl shadow-sm">
+                    <Users className="w-5 h-5 text-orange-600" />
                   </div>
-                  <div className="flex-1">
-                    <div className="text-sm text-gray-500 mb-2">참석자</div>
-                    <div className="space-y-1">
+                  <div className="flex-1 space-y-3">
+                    <div className="text-sm font-medium text-gray-600 tracking-wide">참석자</div>
+                    <div className="flex items-center gap-2 flex-wrap">
                       {meetingData.attendance &&
                       meetingData.attendance.length > 0 ? (
                         meetingData.attendance.map((attendee) => (
                           <div
                             key={attendee.user_id}
-                            className="px-3 py-1 bg-white rounded-full text-sm font-medium text-gray-700 border border-purple-100"
+                            className="flex items-center gap-1 text-sm"
                           >
-                            {attendee.user_name}
+                            <span className="text-gray-800 font-medium">{attendee.user_name}</span>
+                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusStyle(attendee.attendance_status).badgeColor}`}>
+                              {getStatusStyle(attendee.attendance_status).statusText}
+                            </span>
                           </div>
                         ))
                       ) : (
-                        <div className="text-sm text-gray-400">
-                          참석자 정보 없음
-                        </div>
+                        <div className="text-sm text-gray-400">참석자 정보가 없습니다.</div>
                       )}
                     </div>
                   </div>
@@ -424,7 +544,7 @@ const SummaryPage = () => {
             <MeetingFilesPanel
               meetingId={meetingId}
               canUpload={meetingStatus === "before"} 
-              currentUserId={JSON.parse(localStorage.getItem("userId"))}
+              currentUserId={currentUserId}
               meetingCreatorId={meetingData.creator_id}
               teamId={teamId}
             />
@@ -520,7 +640,8 @@ const SummaryPage = () => {
 
         {/* 수정 버튼 */}
         <div className="flex justify-end mt-4 gap-2">
-          {meetingStatus === "before" && (
+          <div className="flex gap-2">
+            {!editMode && meetingStatus === "before" && canDeleteMeeting && (
               <Button
                 variant="red"
                 onClick={handleDeleteMeeting}
@@ -529,7 +650,8 @@ const SummaryPage = () => {
                 삭제하기
               </Button>
             )}
-
+          </div>
+          <div className="flex gap-2">
           {editMode ? (
             <>
               <button
@@ -540,8 +662,8 @@ const SummaryPage = () => {
                 취소
               </button>
               <Button
-                variant={isFormValid() ? "lavender" : "gray"}
-                disabled={!isFormValid()}
+                variant={isFormValid() && hasChanges() ? "lavender" : "gray"}
+                disabled={!isFormValid() || !hasChanges()}
                 onClick={handleEditSave}
               >
                 <Save className="w-4 h-4" />
@@ -558,6 +680,7 @@ const SummaryPage = () => {
               수정하기
             </Button>
           )}
+        </div>
         </div>
 
         {/* 수정 안내 메시지 */}
