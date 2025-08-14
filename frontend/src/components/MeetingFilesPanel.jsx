@@ -47,19 +47,38 @@ export default function MeetingFilesPanel({
     if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
     // PNG: 89 50 4E 47 0D 0A 1A 0A
     if (
-      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
-      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
-    ) return "png";
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    )
+      return "png";
     // GIF: "GIF87a" or "GIF89a"
     if (
-      buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
-      buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
-    ) return "gif";
+      buf[0] === 0x47 &&
+      buf[1] === 0x49 &&
+      buf[2] === 0x46 &&
+      buf[3] === 0x38 &&
+      (buf[4] === 0x39 || buf[4] === 0x37) &&
+      buf[5] === 0x61
+    )
+      return "gif";
     // WebP: "RIFF" .... "WEBP"
     if (
-      buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
-      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
-    ) return "webp";
+      buf[0] === 0x52 &&
+      buf[1] === 0x49 &&
+      buf[2] === 0x46 &&
+      buf[3] === 0x46 &&
+      buf[8] === 0x57 &&
+      buf[9] === 0x45 &&
+      buf[10] === 0x42 &&
+      buf[11] === 0x50
+    )
+      return "webp";
     return null;
   }
 
@@ -70,7 +89,13 @@ export default function MeetingFilesPanel({
   // ── PDF: "%PDF-" (25 50 44 46 2D)
   async function isPDF(file) {
     const b = await readBytes(file, 0, 5);
-    return b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d;
+    return (
+      b[0] === 0x25 &&
+      b[1] === 0x50 &&
+      b[2] === 0x44 &&
+      b[3] === 0x46 &&
+      b[4] === 0x2d
+    );
   }
 
   // ── ZIP 컨테이너: "PK\x03\x04"
@@ -80,9 +105,15 @@ export default function MeetingFilesPanel({
   }
 
   // ── OOXML(Office) 계열은 ZIP 컨테이너여야 함 (docx/pptx/xlsx)
-  async function isDocx(file) { return isZIP(file); }
-  async function isPptx(file) { return isZIP(file); }
-  async function isXlsx(file) { return isZIP(file); }
+  async function isDocx(file) {
+    return isZIP(file);
+  }
+  async function isPptx(file) {
+    return isZIP(file);
+  }
+  async function isXlsx(file) {
+    return isZIP(file);
+  }
 
   // ── MP4(ISO BMFF): offset 4~8에 'ftyp'
   async function isMP4(file) {
@@ -94,38 +125,132 @@ export default function MeetingFilesPanel({
   // ── MP3: "ID3" 태그(앞 3바이트) 또는 프레임 싱크 0xFFEx
   async function isMP3(file) {
     const b = await readBytes(file, 0, 10);
-    const id3 = (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33); // "ID3"
+    const id3 = b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33; // "ID3"
     const frameSync = b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
     return id3 || frameSync;
   }
 
   // ── TXT/CSV: 텍스트 유사성 휴리스틱 (앞부분에서 제어문자/널바이트가 거의 없어야 함)
-  async function looksLikeText(file) {
+  async function looksLikeCSV(file) {
     const sampleLen = Math.min(4096, file.size);
     const b = await readBytes(file, 0, sampleLen);
-    let nonPrintable = 0, zeroBytes = 0;
+    let nonPrintable = 0,
+      zeroBytes = 0;
     for (let i = 0; i < b.length; i++) {
       const v = b[i];
       if (v === 0x00) zeroBytes++;
       // 허용: \t(9), \n(10), \r(13)
-      const printable = (v >= 0x20 && v <= 0x7E) || v === 0x09 || v === 0x0A || v === 0x0D;
+      const printable =
+        (v >= 0x20 && v <= 0x7e) || v === 0x09 || v === 0x0a || v === 0x0d;
       if (!printable) nonPrintable++;
     }
     // 널바이트가 있거나, 비인쇄 문자가 20% 이상이면 바이너리로 간주
     if (zeroBytes > 0) return false;
-    return (nonPrintable / (b.length || 1)) < 0.2;
+    return nonPrintable / (b.length || 1) < 0.2;
   }
 
+  async function looksLikeText(file) {
+    // 0) 간단 MIME 힌트
+    const t = file.type || "";
+    const likelyTextTypes = [
+      /^text\//,
+      /^application\/(json|xml|javascript|x-javascript|x-www-form-urlencoded)$/i,
+    ];
+    if (likelyTextTypes.some((rx) => rx.test(t))) return true;
+    if (/^image\/|^audio\/|^video\//i.test(t)) return false;
+
+    // 1) 샘플 읽기
+    const sampleLen = Math.min(8192, file.size);
+    const sample = new Uint8Array(await file.slice(0, sampleLen).arrayBuffer());
+    if (sample.length === 0) return true; // 빈 파일은 텍스트로 간주
+
+    // 2) 매직 넘버(대표 바이너리들 빠르게 컷)
+    const startsWith = (...bytes) => bytes.every((b, i) => sample[i] === b);
+    if (
+      startsWith(0x25, 0x50, 0x44, 0x46) || // %PDF
+      startsWith(0x50, 0x4b, 0x03, 0x04) || // PK.. (ZIP/docx/xlsx)
+      startsWith(0x50, 0x4b, 0x05, 0x06) || // PK.. (empty ZIP)
+      startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) || // PNG
+      startsWith(0xff, 0xd8, 0xff) || // JPEG
+      startsWith(0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || // GIF87a
+      startsWith(0x47, 0x49, 0x46, 0x38, 0x39, 0x61) || // GIF89a
+      startsWith(0x4d, 0x5a) // MZ (exe)
+    )
+      return false;
+
+    // 3) BOM 처리
+    // UTF-8 BOM
+    if (startsWith(0xef, 0xbb, 0xbf)) return true;
+    // UTF-16 BE/LE BOM
+    if (startsWith(0xfe, 0xff)) {
+      try {
+        new TextDecoder("utf-16be", { fatal: true }).decode(sample);
+        return true;
+      } catch {}
+    }
+    if (startsWith(0xff, 0xfe)) {
+      try {
+        new TextDecoder("utf-16le", { fatal: true }).decode(sample);
+        return true;
+      } catch {}
+    }
+
+    // 4) UTF-8 엄격 디코드 시도 (대부분의 텍스트 파일 커버)
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(sample);
+      return true;
+    } catch {
+      // 계속 진행: 휴리스틱
+    }
+
+    // 5) 휴리스틱: 제어문자/널바이트/UTF-16 패턴
+    let zeroBytes = 0,
+      controlBytes = 0;
+    for (let i = 0; i < sample.length; i++) {
+      const v = sample[i];
+      if (v === 0x00) zeroBytes++;
+      // 허용: 탭(9), 개행(10), 캐리지리턴(13)
+      const printable =
+        (v >= 0x20 && v <= 0x7e) || v === 0x09 || v === 0x0a || v === 0x0d;
+      if (!printable) controlBytes++;
+    }
+
+    // UTF-16 추정: 동일 홀짝 위치에 0x00이 많이 분포
+    const zerosEven = countZerosAtParity(sample, 0);
+    const zerosOdd = countZerosAtParity(sample, 1);
+    const zeroRate = zeroBytes / sample.length;
+
+    // 널이 많고(>25%), 짝/홀중 한쪽에 편중되면 UTF-16 텍스트로 간주
+    if (
+      zeroRate > 0.25 &&
+      (zerosEven > zeroBytes * 0.8 || zerosOdd > zeroBytes * 0.8)
+    ) {
+      return true;
+    }
+
+    // 널이 아주 많으면 바이너리일 확률↑
+    if (zeroBytes > sample.length * 0.3) return false;
+
+    // 제어문자 비율로 최종 판단 (여유있게 20% 기준)
+    const controlRate = controlBytes / sample.length;
+    return controlRate < 0.2;
+
+    function countZerosAtParity(bytes, parity) {
+      let c = 0;
+      for (let i = parity; i < bytes.length; i += 2) if (bytes[i] === 0x00) c++;
+      return c;
+    }
+  }
   const extValidators = {
-    pdf:  isPDF,
+    pdf: isPDF,
     docx: isDocx,
     pptx: isPptx,
     xlsx: isXlsx,
-    zip:  isZIP,
-    mp4:  isMP4,
-    mp3:  isMP3,
-    txt:  looksLikeText,
-    csv:  looksLikeText,
+    zip: isZIP,
+    mp4: isMP4,
+    mp3: isMP3,
+    txt: looksLikeText,
+    csv: looksLikeCSV,
   };
 
   const prettyExt = (e) => e.toUpperCase();
@@ -156,10 +281,7 @@ export default function MeetingFilesPanel({
           if (leaderId) setTeamLeaderId(leaderId);
         }
       } catch (e) {
-        console.warn(
-          "[MeetingFilesPanel] 팀장 정보 조회 실패:",
-          e?.message
-        );
+        console.warn("[MeetingFilesPanel] 팀장 정보 조회 실패:", e?.message);
       }
     };
     run();
@@ -189,7 +311,9 @@ export default function MeetingFilesPanel({
     if (typeof fn === "function") {
       const ok = await fn(file);
       if (!ok) {
-        return `${prettyExt(ext)} 형식으로 보이지 않습니다. 파일이 손상되었거나 확장자만 바뀐 파일일 수 있어요.`;
+        return `${prettyExt(
+          ext
+        )} 형식으로 보이지 않습니다. 파일이 손상되었거나 확장자만 바뀐 파일일 수 있어요.`;
       }
     }
     return null;
