@@ -10,7 +10,6 @@ import com.ssafy.aimeet.team.domain.TeamMember;
 import com.ssafy.aimeet.team.dto.TeamResponseDto;
 import com.ssafy.aimeet.team.repository.TeamMemberRepository;
 import com.ssafy.aimeet.team.repository.TeamRepository;
-import com.ssafy.aimeet.team.service.TeamService;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.UserDto;
 import com.ssafy.aimeet.user.dto.UserProfileResponseDto;
@@ -21,7 +20,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
@@ -43,7 +41,7 @@ public class UserService {
     private final FileStorageService fileStorageService;
 
     // 파일 업로드 확장자 제한
-    private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
+    private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
 
     @Transactional(readOnly = true)
     public Optional<User> findUserByProviderId(String providerId) {

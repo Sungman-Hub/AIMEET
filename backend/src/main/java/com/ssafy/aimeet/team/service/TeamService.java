@@ -1,6 +1,5 @@
 package com.ssafy.aimeet.team.service;
 
-import com.ssafy.aimeet.common.enums.AttendanceStatus;
 import com.ssafy.aimeet.common.enums.MemberStatus;
 import com.ssafy.aimeet.common.enums.NotificationType;
 import com.ssafy.aimeet.common.enums.TeamCategory;
@@ -42,7 +41,7 @@ public class TeamService {
     private final NotificationService notificationService;
 
     // 파일 업로드 확장자 제한
-    private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png");
+    private final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
     // 팀 프로필 이미지 크기 제한 (5MB)
     private final long MAX_TEAM_IMAGE_SIZE = 5 * 1024 * 1024;
 
