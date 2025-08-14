@@ -664,19 +664,6 @@ const SummaryPage = () => {
               </Button>
             )}
           </div>
-          {/* 삭제하기 버튼 */}
-  <div className="flex gap-2">
-    {!editMode && meetingStatus === "before" && canDeleteMeeting && (
-      <Button
-        variant="red"
-        onClick={handleDeleteMeeting}
-      >
-        <X className="w-4 h-4" />
-        삭제하기
-      </Button>
-    )}
-  </div>
-
   {/* 수정하기 버튼 */}
   <div className="flex gap-2">
     {editMode ? (
