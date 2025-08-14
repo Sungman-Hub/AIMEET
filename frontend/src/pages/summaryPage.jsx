@@ -349,6 +349,19 @@ const SummaryPage = () => {
     return false;
   }, [meetingData, teamLeaderId, currentUserId]);
 
+    const canUpdateMeeting = useMemo(() => {
+    if (!meetingData) return false;
+
+    const me = currentUserId;
+    const creator = Number(meetingData.creator_id);
+    const leader = Number(teamLeaderId);
+
+    if (!me) return false;
+    if (me === creator) return true;
+    if (leader && me === leader) return true;
+    return false;
+  }, [meetingData, teamLeaderId, currentUserId]);
+
   if (!meetingData)
     return <div className="text-center mt-20">회의 정보를 불러오는 중...</div>;
 
@@ -651,37 +664,53 @@ const SummaryPage = () => {
               </Button>
             )}
           </div>
-          <div className="flex gap-2">
-          {editMode ? (
-            <>
-              <button
-                onClick={handleEditCancel}
-                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-              >
-                <X className="w-4 h-4" />
-                취소
-              </button>
-              <Button
-                variant={isFormValid() && hasChanges() ? "lavender" : "gray"}
-                disabled={!isFormValid() || !hasChanges()}
-                onClick={handleEditSave}
-              >
-                <Save className="w-4 h-4" />
-                수정 완료
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant={meetingStatus === "ongoing" ? "gray" : "lavender"}
-              disabled={meetingStatus === "ongoing"}
-              onClick={handleEditStart}
-            >
-              <Edit3 className="w-4 h-4" />
-              수정하기
-            </Button>
-          )}
-        </div>
-        </div>
+          {/* 삭제하기 버튼 */}
+  <div className="flex gap-2">
+    {!editMode && meetingStatus === "before" && canDeleteMeeting && (
+      <Button
+        variant="red"
+        onClick={handleDeleteMeeting}
+      >
+        <X className="w-4 h-4" />
+        삭제하기
+      </Button>
+    )}
+  </div>
+
+  {/* 수정하기 버튼 */}
+  <div className="flex gap-2">
+    {editMode ? (
+      <>
+        <button
+          onClick={handleEditCancel}
+          className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
+        >
+          <X className="w-4 h-4" />
+          취소
+        </button>
+        <Button
+          variant={isFormValid() && hasChanges() ? "lavender" : "gray"}
+          disabled={!isFormValid() || !hasChanges()}
+          onClick={handleEditSave}
+        >
+          <Save className="w-4 h-4" />
+          수정 완료
+        </Button>
+      </>
+    ) : (
+      canUpdateMeeting && (
+        <Button
+          variant={meetingStatus === "ongoing" ? "gray" : "lavender"}
+          disabled={meetingStatus === "ongoing"}
+          onClick={handleEditStart}
+        >
+          <Edit3 className="w-4 h-4" />
+          수정하기
+        </Button>
+      )
+    )}
+  </div>
+</div>
 
         {/* 수정 안내 메시지 */}
         {editMode && (
