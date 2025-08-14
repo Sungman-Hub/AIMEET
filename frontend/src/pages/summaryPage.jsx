@@ -533,11 +533,7 @@ const SummaryPage = () => {
                           </div>
                         ))
                       ) : (
-                        <div className="px-4 py-6 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-center">
-                          <div className="text-sm text-gray-500 font-medium">
-                            참석자 정보 없음
-                          </div>
-                        </div>
+                        <div className="text-sm text-gray-400">참석자 정보가 없습니다.</div>
                       )}
                     </div>
                   </div>
