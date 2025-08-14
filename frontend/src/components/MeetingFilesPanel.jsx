@@ -250,7 +250,7 @@ export default function MeetingFilesPanel({
     mp4: isMP4,
     mp3: isMP3,
     txt: looksLikeText,
-    csv: looksLikeCSV,
+    csv: looksLikeText,
   };
 
   const prettyExt = (e) => e.toUpperCase();
