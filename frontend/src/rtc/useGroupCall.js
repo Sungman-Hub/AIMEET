@@ -44,6 +44,24 @@ export default function useGroupCall(token, myName, roomName) {
         wsRef.current?.send(json);
     }, []);
 
+    const bindCvVideo = useCallback(async (stream) => {
+        if (!stream) return;
+        try {
+            if (!cvVideoElRef.current) {
+                const video = document.createElement('video');
+                video.muted = true;
+                video.playsInline = true;
+                cvVideoElRef.current = video;
+            }
+            if (cvVideoElRef.current.srcObject !== stream) {
+                cvVideoElRef.current.srcObject = stream;
+                try { await cvVideoElRef.current.play(); } catch (e) { /* iOS 자동재생 제한 등 무시 */ }
+            }
+        } catch (e) {
+            console.warn('[CV] bindCvVideo error:', e);
+        }
+    }, []);
+
     // 닉네임 조회 (이미 있으면 skip)
     const ensureNickname = useCallback(async (id) => {
         if (!id) return null;
@@ -621,24 +639,36 @@ export default function useGroupCall(token, myName, roomName) {
             }
 
             // 재사용 가능한 스트림 확보 (가능하면 meRef의 webcamStream 재사용)
-            let stream = cvCaptureStreamRef.current || meRef.current?.webcamStream;
-            if (!stream) {
-                stream = await navigator.mediaDevices.getUserMedia({ video: true });
-                cvCaptureStreamRef.current = stream;
-                if (!window.mediaStreams) window.mediaStreams = [];
-                window.mediaStreams.push(stream);
-            } else {
-                cvCaptureStreamRef.current = stream;
-            }
+            // let stream = cvCaptureStreamRef.current || meRef.current?.webcamStream;
+            // if (!stream) {
+            //     stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            //     cvCaptureStreamRef.current = stream;
+            //     if (!window.mediaStreams) window.mediaStreams = [];
+            //     window.mediaStreams.push(stream);
+            // } else {
+            //     cvCaptureStreamRef.current = stream;
+            // }
 
-            // 비디오 엘리먼트 준비
-            if (!cvVideoElRef.current) {
-                const video = document.createElement('video');
-                video.srcObject = stream;
-                video.muted = true;
-                try { await video.play(); } catch (_) { }
-                cvVideoElRef.current = video;
+            // // 비디오 엘리먼트 준비
+            // if (!cvVideoElRef.current) {
+            //     const video = document.createElement('video');
+            //     video.srcObject = stream;
+            //     video.muted = true;
+            //     try { await video.play(); } catch (_) { }
+            //     cvVideoElRef.current = video;
+            // }
+            const isLive = (s) => {
+                try { const t = s?.getVideoTracks?.()[0]; return !!t && t.readyState === 'live'; } catch { return false; }
+            };
+            let stream = cvCaptureStreamRef.current;
+            if (!isLive(stream)) stream = meRef.current?.webcamStream;
+            if (!isLive(stream)) {
+                // 최후 수단: 새로 획득 (일부 환경에서 필요)
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
             }
+            cvCaptureStreamRef.current = stream;
+            // ✅ 로컬 프리뷰 때와 동일한 방식으로 CV 비디오에도 바인딩
+            await bindCvVideo(stream);
 
             const sendLoop = () => {
                 if (!cvWsConnected || !cameraOn || hasLeftRoom) {
@@ -719,9 +749,11 @@ export default function useGroupCall(token, myName, roomName) {
             try {
                 const stream = await startLocalVideoCapture();
                 // CV와도 공유(별도 스트림 열지 않도록)
-                if (!cvCaptureStreamRef.current) {
-                    cvCaptureStreamRef.current = stream;
-                }
+                // if (!cvCaptureStreamRef.current) {
+                //     cvCaptureStreamRef.current = stream;
+                // }
+                cvCaptureStreamRef.current = stream;
+                await bindCvVideo(stream);
                 // CV WS 연결되어 있으면 전송 루프 재가동
                 if (cvWsConnected) {
                     sendVideoFrame();
