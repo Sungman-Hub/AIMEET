@@ -123,7 +123,7 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
         setLastCheckedNick(form.nickname.trim());
       } else {
         setNickStatus("dup");
-        setErrorMsg("이미 사용 중인 닉네임입니다.");
+        // setErrorMsg("이미 사용 중인 닉네임입니다.");
       }
     } catch {
       setNickStatus(null);
