@@ -28,19 +28,38 @@ async function sniffImageType(file) {
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
   // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
-    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
-    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
-  ) return "png";
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  )
+    return "png";
   // GIF: "GIF87a" or "GIF89a"
   if (
-    buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
-    buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
-  ) return "gif";
+    buf[0] === 0x47 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x38 &&
+    (buf[4] === 0x39 || buf[4] === 0x37) &&
+    buf[5] === 0x61
+  )
+    return "gif";
   // WebP: "RIFF" .... "WEBP"
   if (
-    buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
-    buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
-  ) return "webp";
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  )
+    return "webp";
   return null;
 }
 
@@ -118,7 +137,9 @@ export default function TeamEditModal({
     const detected = await sniffImageType(file);
     const allowed = ["jpeg", "png", "gif", "webp"];
     if (!detected || !allowed.includes(detected)) {
-      alert("PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다.");
+      alert(
+        "PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다."
+      );
       e.target.value = "";
       return;
     }
@@ -141,7 +162,7 @@ export default function TeamEditModal({
   const handleNameChange = (e) => {
     let v = e.target.value;
     v = v.replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ ]/g, ""); // 허용 문자만
-    v = v.replace(/^\s+/, "");                          // 선행 공백 제거
+    v = v.replace(/^\s+/, ""); // 선행 공백 제거
     onChange?.("name", v);
   };
 
@@ -179,7 +200,13 @@ export default function TeamEditModal({
 
   useEffect(() => {
     validate();
-  }, [form.name, form.category, form.maxMembers, form.description, minMembersAllowed]);
+  }, [
+    form.name,
+    form.category,
+    form.maxMembers,
+    form.description,
+    minMembersAllowed,
+  ]);
 
   const isValid = useMemo(
     () => Object.keys(fieldErrors).length === 0,
@@ -236,7 +263,9 @@ export default function TeamEditModal({
         <div className="mt-4 grid grid-cols-3 gap-y-4 gap-x-10 md:gap-x-16">
           {/* 이미지 업로드 */}
           <div className="col-span-1">
-            <label className="block text-sm text-gray-600 mb-2">프로필 이미지</label>
+            <label className="block text-sm text-gray-600 mb-2">
+              프로필 이미지
+            </label>
 
             {form.previewImage ? (
               <div className="relative w-56 h-56 sm:h-60 rounded-lg overflow-hidden border border-dashed border-gray-300 ">
@@ -264,10 +293,17 @@ export default function TeamEditModal({
                 title="이미지 업로드"
               >
                 <span className="text-2xl mb-1">📷</span>
-                <p className="text-gray-700 text-sm font-semibold">대표 이미지 업로드</p>
-                <p className="text-gray-500 text-[11px] mt-0.5">클릭하여 이미지를 선택하세요</p>
+                <p className="text-gray-700 text-sm font-semibold">
+                  대표 이미지 업로드
+                </p>
+                <p className="text-gray-500 text-[11px] mt-0.5">
+                  클릭하여 이미지를 선택하세요
+                </p>
                 <p className="text-gray-400 text-[10px] mt-0.5">
                   이미지를 첨부하지 않으면 기본이미지로 설정됩니다.
+                </p>
+                <p className="text-gray-400 mt-1 text-xs">
+                  허용 확장자 : "jpg", "jpeg", "png", "webp" / 5MB 이하
                 </p>
               </button>
             )}
@@ -309,15 +345,23 @@ export default function TeamEditModal({
             <div className="grid grid-cols-2 gap-4">
               {/* 카테고리 */}
               <div>
-                <label className="block text-sm text-gray-600 mb-1">카테고리</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  카테고리
+                </label>
                 <Select
                   value={form.category ?? ""}
                   onValueChange={(v) => onChange("category", v)}
                   placeholder="카테고리를 선택하세요"
                   options={CATEGORY_OPTIONS}
-                  className={`w-full ${fieldErrors.category ? "ring-1 ring-rose-300 rounded-md" : ""}`}
+                  className={`w-full ${
+                    fieldErrors.category
+                      ? "ring-1 ring-rose-300 rounded-md"
+                      : ""
+                  }`}
                   aria-invalid={!!fieldErrors.category}
-                  aria-describedby={fieldErrors.category ? "cat-err" : undefined}
+                  aria-describedby={
+                    fieldErrors.category ? "cat-err" : undefined
+                  }
                 />
                 {fieldErrors.category && (
                   <p id="cat-err" className="text-rose-600 text-xs mt-1">
@@ -328,23 +372,32 @@ export default function TeamEditModal({
 
               {/* 최대 인원 */}
               <div>
-                <label className="block text-sm text-gray-600 ">최대 인원</label>
-                  <TextField
-                    label={undefined}
-                    inputMode="numeric"
-                    type="number"
-                    value={String(form.maxMembers ?? "")}
-                    onChange={handleMaxMembersChange}
-                    onBlur={handleMaxMembersBlur}
-                    onWheel={preventWheelChange}
-                    className={`w-full ${fieldErrors.maxMembers ? "border-rose-300" : ""}`}
-                    aria-invalid={!!fieldErrors.maxMembers}
-                    aria-describedby={fieldErrors.maxMembers ? "max-err" : undefined}
-                    min={minAttr}
-                    max={MAX_MEMBERS_MAX}
-                  />
+                <label className="block text-sm text-gray-600 ">
+                  최대 인원
+                </label>
+                <TextField
+                  label={undefined}
+                  inputMode="numeric"
+                  type="number"
+                  value={String(form.maxMembers ?? "")}
+                  onChange={handleMaxMembersChange}
+                  onBlur={handleMaxMembersBlur}
+                  onWheel={preventWheelChange}
+                  className={`w-full ${
+                    fieldErrors.maxMembers ? "border-rose-300" : ""
+                  }`}
+                  aria-invalid={!!fieldErrors.maxMembers}
+                  aria-describedby={
+                    fieldErrors.maxMembers ? "max-err" : undefined
+                  }
+                  min={minAttr}
+                  max={MAX_MEMBERS_MAX}
+                />
                 {fieldErrors.maxMembers && (
-                  <p id="max-err" className="text-rose-600 text-xs mt-1 whitespace-pre-line">
+                  <p
+                    id="max-err"
+                    className="text-rose-600 text-xs mt-1 whitespace-pre-line"
+                  >
                     {fieldErrors.maxMembers}
                   </p>
                 )}
@@ -368,14 +421,17 @@ export default function TeamEditModal({
                       role="tooltip"
                       className="absolute left-1/2 -translate-x-1/2 top-6 z-20 w-max max-w-xs rounded-md border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
                     >
-                      정원이 가득 차면 자동으로 잠기며, 이 토글은 팀장의 수동 잠금입니다.
+                      정원이 가득 차면 자동으로 잠기며, 이 토글은 팀장의 수동
+                      잠금입니다.
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3 ml-6">
                   <Unlock
-                    className={`h-4 w-4 ${!form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"}`}
+                    className={`h-4 w-4 ${
+                      !form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"
+                    }`}
                     aria-hidden="true"
                   />
 
@@ -386,18 +442,24 @@ export default function TeamEditModal({
                     aria-label="수동 잠금 전환"
                     onClick={() => onChange("adminLocked", !form.adminLocked)}
                     className={`relative h-7 w-14 rounded-full transition-colors duration-300 shadow-inner
-                      ${form.adminLocked
-                        ? "bg-gradient-to-r from-[#A594E0] to-[#8B74C9]"
-                        : "bg-gray-300"}`}
+                      ${
+                        form.adminLocked
+                          ? "bg-gradient-to-r from-[#A594E0] to-[#8B74C9]"
+                          : "bg-gray-300"
+                      }`}
                   >
                     <span
                       className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-300
-                        ${form.adminLocked ? "translate-x-7" : "translate-x-0"}`}
+                        ${
+                          form.adminLocked ? "translate-x-7" : "translate-x-0"
+                        }`}
                     />
                   </button>
 
                   <Lock
-                    className={`h-4 w-4 ${form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"}`}
+                    className={`h-4 w-4 ${
+                      form.adminLocked ? "text-[#8B74C9]" : "text-gray-400"
+                    }`}
                     aria-hidden="true"
                   />
                 </div>
@@ -435,7 +497,11 @@ export default function TeamEditModal({
           <Button variant="outline" onClick={onCancel}>
             취소
           </Button>
-          <Button variant="lavender" onClick={handleSave} disabled={!isValid || !hasChanges}>
+          <Button
+            variant="lavender"
+            onClick={handleSave}
+            disabled={!isValid || !hasChanges}
+          >
             저장
           </Button>
         </div>

@@ -69,6 +69,18 @@ const SummaryPage = () => {
     return "after";
   }, [meetingData, currentTime]);
 
+  // 상태별 스타일 매핑
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case "PRESENT":
+        return { badgeColor: "bg-green-100 text-green-700", statusText: "참석" };
+      case "LATE":
+        return { badgeColor: "bg-yellow-100 text-yellow-700", statusText: "지각" };
+      default:
+        return { badgeColor: "bg-gray-100 text-gray-700", statusText: "미확인" };
+    }
+  };
+
   // 회의 수정가능 항목 확인
   const editableFields = useMemo(() => {
     switch (meetingStatus) {
@@ -500,27 +512,28 @@ const SummaryPage = () => {
                 </div>
 
                 {/* 참석자 */}
-                <div className="flex items-start gap-3">
-                  <div className="p-2 bg-orange-100 rounded-lg">
-                    <Users className="w-4 h-4 text-orange-600" />
+                <div className="flex items-start gap-4">
+                  <div className="p-3 bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl shadow-sm">
+                    <Users className="w-5 h-5 text-orange-600" />
                   </div>
-                  <div className="flex-1">
-                    <div className="text-sm text-gray-500 mb-2">참석자</div>
-                    <div className="space-y-1">
+                  <div className="flex-1 space-y-3">
+                    <div className="text-sm font-medium text-gray-600 tracking-wide">참석자</div>
+                    <div className="flex items-center gap-2 flex-wrap">
                       {meetingData.attendance &&
                       meetingData.attendance.length > 0 ? (
                         meetingData.attendance.map((attendee) => (
                           <div
                             key={attendee.user_id}
-                            className="px-3 py-1 bg-white rounded-full text-sm font-medium text-gray-700 border border-purple-100"
+                            className="flex items-center gap-1 text-sm"
                           >
-                            {attendee.user_name}
+                            <span className="text-gray-800 font-medium">{attendee.user_name}</span>
+                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusStyle(attendee.attendance_status).badgeColor}`}>
+                              {getStatusStyle(attendee.attendance_status).statusText}
+                            </span>
                           </div>
                         ))
                       ) : (
-                        <div className="text-sm text-gray-400">
-                          참석자 정보 없음
-                        </div>
+                        <div className="text-sm text-gray-400">참석자 정보가 없습니다.</div>
                       )}
                     </div>
                   </div>

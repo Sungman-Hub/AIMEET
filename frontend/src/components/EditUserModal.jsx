@@ -40,7 +40,7 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
   const imageChanged = !!form.file || form.deleteProfileImage; // 새 파일 업로드 or 삭제 클릭
 
   // “수정 완료” 활성 조건
-   const canSubmit =
+  const canSubmit =
     (nicknameChanged || imageChanged) &&
     (!nicknameChanged ||
       (nickStatus === "ok" &&
@@ -218,21 +218,40 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
 
     // PNG: 89 50 4E 47 0D 0A 1A 0A
     if (
-      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
-      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
-    ) return "png";
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    )
+      return "png";
 
     // GIF: "GIF87a" or "GIF89a"
     if (
-      buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
-      buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
-    ) return "gif";
+      buf[0] === 0x47 &&
+      buf[1] === 0x49 &&
+      buf[2] === 0x46 &&
+      buf[3] === 0x38 &&
+      (buf[4] === 0x39 || buf[4] === 0x37) &&
+      buf[5] === 0x61
+    )
+      return "gif";
 
     // WebP: "RIFF" .... "WEBP"
     if (
-      buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
-      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
-    ) return "webp";
+      buf[0] === 0x52 &&
+      buf[1] === 0x49 &&
+      buf[2] === 0x46 &&
+      buf[3] === 0x46 &&
+      buf[8] === 0x57 &&
+      buf[9] === 0x45 &&
+      buf[10] === 0x42 &&
+      buf[11] === 0x50
+    )
+      return "webp";
 
     return null;
   }
@@ -241,9 +260,9 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
   const handleNicknameChange = (e) => {
     const value = e.target.value.replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, "");
     setForm((prev) => ({ ...prev, nickname: value }));
-    setNickStatus(null);        // 중복결과 무효화
-    setLastCheckedNick(null);   // 최근 OK 닉네임도 무효화
-    setErrorMsg("");            // 에러 문구 리셋(선택)
+    setNickStatus(null); // 중복결과 무효화
+    setLastCheckedNick(null); // 최근 OK 닉네임도 무효화
+    setErrorMsg(""); // 에러 문구 리셋(선택)
   };
 
   const handleProfileImageChange = async (e) => {
@@ -259,9 +278,11 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
 
     // 2) 헤더(매직넘버) 검사
     const detected = await sniffImageType(file);
-    const allowed = ["jpeg", "png", "gif", "webp"];
+    const allowed = ["jpeg", "png", "jpg", "webp"];
     if (!detected || !allowed.includes(detected)) {
-      alert("PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다.");
+      alert(
+        "PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다."
+      );
       e.target.value = "";
       return;
     }
@@ -270,8 +291,14 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
     try {
       await new Promise((resolve, reject) => {
         const img = new Image();
-        img.onload = () => { URL.revokeObjectURL(img.src); resolve(); };
-        img.onerror = () => { URL.revokeObjectURL(img.src); reject(); };
+        img.onload = () => {
+          URL.revokeObjectURL(img.src);
+          resolve();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(img.src);
+          reject();
+        };
         img.src = URL.createObjectURL(file);
       });
     } catch {
@@ -288,13 +315,12 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
     // 기존 상태 키에 맞춰서 저장 (예: profileImageFile/previewImage 등)
     setForm((prev) => ({
       ...prev,
-      file, 
+      file,
       previewImage: url,
       deleteProfileImage: false,
     }));
     e.target.value = ""; // 같은 파일 재선택 가능
   };
-
 
   // ───────────────── UI ─────────────────
   return createPortal(
@@ -358,6 +384,9 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
                 <p className="text-gray-400 text-xs mt-2">
                   이미지를 첨부하지 않으면 기본이미지로 설정됩니다.
                 </p>
+                <p className="text-gray-400 mt-1 text-xs">
+                  허용 확장자 : "jpg", "jpeg", "png", "webp" / 5MB 이하
+                </p>
               </button>
             )}
 
@@ -408,8 +437,8 @@ const EditUserModal = ({ count, userData, onClose, onUpdate }) => {
               nicknameChanged &&
               nicknameValid &&
               form.nickname.trim() === (lastCheckedNick ?? "") && (
-              <p className="text-green-600 text-sm mt-1">사용 가능 ✓</p>
-            )}
+                <p className="text-green-600 text-sm mt-1">사용 가능 ✓</p>
+              )}
             {nickStatus === "dup" && (
               <p className="text-red-500 text-sm mt-1">
                 이미 사용 중인 닉네임입니다.
