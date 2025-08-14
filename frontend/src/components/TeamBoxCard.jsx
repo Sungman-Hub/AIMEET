@@ -1,7 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import enterIcon from "@/assets/icon/enter_icon.svg";
+import crownIcon from "@/assets/icon/crown_icon.png";
 
-const TeamBoxCard = ({ team, isSelected, visible = true, onCardClick }) => {
+const TeamBoxCard = ({ team, isSelected, visible = true, onCardClick, isLeader = false }) => {
   const navigate = useNavigate();
 
   const { teamId, profileImage, name, category } = team;
@@ -52,8 +53,19 @@ const TeamBoxCard = ({ team, isSelected, visible = true, onCardClick }) => {
           src={profileImage}
           alt="team"
           className="w-[180px] h-[180px] object-cover border border-gray rounded-lg transition-transform duration-300 ease-out"
-          style={{ transform: "scale(1)" }} // ✅ 확대 금지
+          style={{ transform: "scale(1)" }} // 확대 금지
         />
+
+        {/* 팀장 뱃지 (좌상단 오버레이) */}
+        {isLeader && (
+          <img
+            src={crownIcon}
+            alt="팀장"
+            title="팀장"
+            className="absolute -top-3 -left-1 w-7 h-7 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] select-none pointer-events-none"
+          />
+        )}
+
         <button
           onClick={goDetail}
           className="absolute top-2 right-2 p-1 rounded-full bg-black/40 hover:bg-black/75 transition-colors"
