@@ -134,7 +134,7 @@ const TeamMeetingList = ({ teamId }) => {
                 {meeting.attendees.length > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-600 font-semibold">참가자 :</span>
-                    <div className="flex -space-x-2">
+                    <div className="flex -space-x-0">
                       {meeting.attendees.map((attendee) => (
                         <img
                           key={attendee.user_id}
