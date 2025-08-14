@@ -74,11 +74,11 @@ const ParticipantView = ({ name, isLocal = false, participant, small = false }) 
                 className="w-full h-full object-cover"
             />
             {/* 이름 라벨(작은 썸네일에는 생략) */}
-            {!small && (
+            {/* {!small && (
                 <span className="absolute bottom-1 left-1 text-xs text-white bg-black/60 px-1 rounded">
                     {name}
                 </span>
-            )}
+            )} */}
         </div>
     );
 };

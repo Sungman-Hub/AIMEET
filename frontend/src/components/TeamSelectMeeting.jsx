@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useEffect, useState } from "react";
 import { ZoomIn } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -16,15 +16,36 @@ export default function TeamSelectMeeting({
   const navigate = useNavigate();
   const toDateSafe = (v) => (v instanceof Date ? v : v ? new Date(v) : null);
 
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const toMs = (v) => (v instanceof Date ? v.getTime() : v ? Date.parse(String(v).replace(" ", "T")) : null);
+
+    const now = Date.now();
+    const s = toMs(start);
+    const e = toMs(end);
+
+    // 앞으로 다가올 가장 가까운 경계(ms)
+    const deltas = [s, e].filter(Boolean).map(t => t - now).filter(d => d > 0);
+    const nextDelta = deltas.length ? Math.min(...deltas) : null;
+
+    // 경계가 있으면 그 시각에 1회 리렌더, 없으면 폴백 간헐 리렌더(1분)
+    const id = nextDelta != null
+      ? setTimeout(() => setTick(v => v + 1), Math.max(50, nextDelta + 10))
+      : setInterval(() => setTick(v => v + 1), 60_000);
+
+    return () => nextDelta != null ? clearTimeout(id) : clearInterval(id);
+  }, [start, end]);
+
   // ⏰ 시간 기준 상태(예정/종료/참여 가능) — 기존 status를 timeStatus로 명확히
   const timeStatus = useMemo(() => {
     const s = toDateSafe(start);
     const e = toDateSafe(end);
     const now = new Date();
     if (s && now < s) return "예정";
-    if (e && now > e) return "종료";
+    if (e && now >= e) return "종료";
     return "참여하기";
-  }, [start, end]);
+  }, [start, end, tick]);
 
   // 👑 소유자 여부
   const userId = localStorage.getItem("userId");

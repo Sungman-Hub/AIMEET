@@ -25,7 +25,6 @@ const MyPage = function () {
   const [userTeam, setUserTeam] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState(null);
-  const curYear = new Date().getFullYear();
   const { updateUser } = useAuth();
   const leaderCount = useRef(0);
 
@@ -223,24 +222,28 @@ function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
   const swiperRef = useRef(null);
   const data = useMemo(() => items ?? [], [items]);
 
-  // 유령 슬라이드
+  // 유령 슬라이드 개수(현재 미사용)
   const GHOST = 2;
-  const slides = useMemo(() => {
-    const leftGhosts = Array.from({ length: GHOST }, (_, i) => ({
-      ghost: true,
-      key: `gL-${i}`,
-    }));
-    const rightGhosts = Array.from({ length: GHOST }, (_, i) => ({
-      ghost: true,
-      key: `gR-${i}`,
-    }));
-    const real = (items ?? []).map((it, i) => ({
-      ghost: false,
-      it,
-      key: `real-${i}`,
-    }));
-    return [...leftGhosts, ...real, ...rightGhosts];
-  }, [items]);
+  // const curYear = new Date().getFullYear();
+  // // 유령 슬라이드
+  // const slides = useMemo(() => {
+  //   const leftGhosts = Array.from({ length: GHOST }, (_, i) => ({
+  //     ghost: true,
+  //     key: `gL-${i}`,
+  //   }));
+  //   const rightGhosts = Array.from({ length: GHOST }, (_, i) => ({
+  //     ghost: true,
+  //     key: `gR-${i}`,
+  //   }));
+  //   const real = (items ?? []).map((it, i) => ({
+  //     ghost: false,
+  //     it,
+  //     key: `real-${i}`,
+  //   }));
+  //   return [...leftGhosts, ...real, ...rightGhosts];
+  // }, [items]);
+
+
 
   const handleInit = (sw) => {
     swiperRef.current = sw;
@@ -254,8 +257,40 @@ function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
     if (index >= 0) sw.slideTo(index, 420); // 클릭/외부 변경 시 중앙 스냅
   }, [selectedTeamId, data]);
 
+  const slidePrev = () => {
+    const sw = swiperRef.current;
+    if (!sw) return;
+    sw.slidePrev(420);
+  };
+
+  const slideNext = () => {
+    const sw = swiperRef.current;
+    if (!sw) return;
+    sw.slideNext(420);
+  };
+
   return (
     <div className="relative mx-auto" style={{ width: VIEW_W }}>
+      <button
+        type="button"
+        aria-label="이전 팀"
+        onClick={slidePrev}
+        className="absolute top-1/2 -translate-y-1/2 -left-10 z-10 p-2 rounded-full bg-white/80 hover:bg-white shadow border border-gray-200"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M15 6L9 12L15 18" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
+      <button
+        type="button"
+        aria-label="다음 팀"
+        onClick={slideNext}
+        className="absolute top-1/2 -translate-y-1/2 -right-10 z-10 p-2 rounded-full bg-white/80 hover:bg-white shadow border border-gray-200"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M9 6L15 12L9 18" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
       <Swiper
         modules={[FreeMode]}
         onSwiper={handleInit}
@@ -266,7 +301,7 @@ function FreeModeTeamCarousel({ items, selectedTeamId, onSelect }) {
         slidesPerView="auto"
         spaceBetween={GAP}
         // ✅ 오프셋 제거
-        style={{ paddingTop: 4, paddingBottom: 4 }}
+        style={{ paddingTop: 4, paddingBottom: 5 }}
       >
         {data.map((team, idx) => {
           const isSelected = selectedTeamId === team.teamId;
