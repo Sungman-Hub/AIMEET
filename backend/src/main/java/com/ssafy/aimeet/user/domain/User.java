@@ -44,7 +44,7 @@ public class User implements UserDetails {
     @Column
     private String profileImage;
 
-    @Column(nullable = false)
+    @Column(name = "is_del", nullable = false)
     @Builder.Default
     private boolean isDel = false;
 
