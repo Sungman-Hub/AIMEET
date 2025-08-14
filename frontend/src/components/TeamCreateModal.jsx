@@ -22,21 +22,40 @@ async function sniffImageType(file) {
 
   // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
-    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
-    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
-  ) return "png";
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  )
+    return "png";
 
   // GIF: "GIF87a" or "GIF89a"
   if (
-    buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 &&
-    buf[3] === 0x38 && (buf[4] === 0x39 || buf[4] === 0x37) && buf[5] === 0x61
-  ) return "gif";
+    buf[0] === 0x47 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x38 &&
+    (buf[4] === 0x39 || buf[4] === 0x37) &&
+    buf[5] === 0x61
+  )
+    return "gif";
 
   // WebP: "RIFF" .... "WEBP"
   if (
-    buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
-    buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
-  ) return "webp";
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  )
+    return "webp";
 
   return null;
 }
@@ -82,7 +101,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
     const detected = await sniffImageType(file);
     const allowed = ["jpeg", "png", "gif", "webp"];
     if (!detected || !allowed.includes(detected)) {
-      alert("PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다.");
+      alert(
+        "PNG/JPG/JPEG/GIF/WEBP 형식의 올바른 이미지 파일만 업로드할 수 있습니다."
+      );
       e.target.value = "";
       return;
     }
@@ -91,8 +112,14 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
     try {
       await new Promise((resolve, reject) => {
         const img = new Image();
-        img.onload = () => { URL.revokeObjectURL(img.src); resolve(); };
-        img.onerror = () => { URL.revokeObjectURL(img.src); reject(); };
+        img.onload = () => {
+          URL.revokeObjectURL(img.src);
+          resolve();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(img.src);
+          reject();
+        };
         img.src = URL.createObjectURL(file);
       });
     } catch {
@@ -124,14 +151,17 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
 
     try {
       const team = {
-        name: form.name.trim(),               // 앞뒤 공백 제거
+        name: form.name.trim(), // 앞뒤 공백 제거
         category: form.category,
         description: form.description.trim(), // 앞뒤 공백 제거
         maxMembers: Number(form.maxMembers),
       };
 
       const fd = new FormData();
-      fd.append("team", new Blob([JSON.stringify(team)], { type: "application/json" }));
+      fd.append(
+        "team",
+        new Blob([JSON.stringify(team)], { type: "application/json" })
+      );
 
       if (form.profileImage) {
         fd.append("teamImage", form.profileImage);
@@ -213,7 +243,11 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
       fontSize: 14,
       padding: "10px 12px",
       cursor: "pointer",
-      backgroundColor: state.isSelected ? "#F3F0FF" : state.isFocused ? "#F7F7FD" : "#fff",
+      backgroundColor: state.isSelected
+        ? "#F3F0FF"
+        : state.isFocused
+        ? "#F7F7FD"
+        : "#fff",
       color: state.isSelected ? "#6842ff" : "#111827",
     }),
   };
@@ -239,11 +273,13 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
           placeholder="팀 이름을 입력하세요"
           maxLength={15}
           value={form.name}
-          onChange={handleNameChange}  // ← 이름 입력 제한
+          onChange={handleNameChange} // ← 이름 입력 제한
         />
 
         {/* 카테고리 */}
-        <label className="h-1 text-sm font-medium text-[#6B6B6B]">카테고리</label>
+        <label className="h-1 text-sm font-medium text-[#6B6B6B]">
+          카테고리
+        </label>
         <ReactSelect
           instanceId="team-category"
           options={categoryOptions}
@@ -275,7 +311,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
           placeholder="팀에 대해 소개해주세요"
           maxLength={DESC_MAX}
           value={form.description}
-          onChange={(e) => handleChange("description", e.target.value.slice(0, DESC_MAX))}
+          onChange={(e) =>
+            handleChange("description", e.target.value.slice(0, DESC_MAX))
+          }
           className="resize-none h-28"
         />
         <div className="mt-1 text-right text-xs text-gray-400">
@@ -284,7 +322,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
 
         {/* 프로필 사진 */}
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-[#6B6B6B]">팀 프로필 사진</label>
+          <label className="text-sm font-medium text-[#6B6B6B]">
+            팀 프로필 사진
+          </label>
           <label className="flex items-center gap-2 cursor-pointer text-sm border border-[#C9BFFB] rounded-md px-3 py-2 w-fit hover:bg-[#f6f4ff]">
             <span className="text-[#6B6B6B]">파일 선택</span>
             <input
@@ -297,6 +337,9 @@ const TeamCreateModal = ({ isOpen, onClose, onTeamCreated }) => {
               <span className="text-[#444]">{form.profileImage.name}</span>
             )}
           </label>
+          <p className="text-gray-400 mt-1 text-xs">
+            허용 확장자 : "jpg", "jpeg", "png", "webp" / 5MB 이하
+          </p>
         </div>
 
         {/* 제출 버튼 */}
