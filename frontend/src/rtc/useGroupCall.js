@@ -2,13 +2,11 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import createParticipant from "./createParticipant";
 import axios from "@/apis/axiosInstance"; // ⬅️ 닉네임 조회용
-
 export default function useGroupCall(token, myName, roomName) {
     const wsRef = useRef(null);
     const [participants, setParticipants] = useState({});
     const participantsRef = useRef(participants);
     useEffect(() => { participantsRef.current = participants; }, [participants]);
-
     const pendingCandidatesRef = useRef({});
     const meRef = useRef(null);
 
@@ -35,6 +33,173 @@ export default function useGroupCall(token, myName, roomName) {
     // 방을 나갔는지 추적하는 상태 (재연결 방지용)
     const [hasLeftRoom, setHasLeftRoom] = useState(false);
     useEffect(() => { nickMapRef.current = nickMap; }, [nickMap]);
+    
+    // Python CV 서버 WebSocket 연결
+    const cvWsRef = useRef(null);
+    const [cvWsConnected, setCvWsConnected] = useState(false);
+    const videoCanvasRef = useRef(null);
+    const videoContextRef = useRef(null);
+    // Python CV 서버 연결
+    const connectCvServer = useCallback(async () => {
+        try {
+            // 먼저 닉네임을 확보
+            const nickname = await ensureNickname(myName);
+            console.log('[CV WebSocket] 닉네임 확보 완료:', nickname);
+            
+            const ws = new WebSocket('ws://localhost:3000');
+            cvWsRef.current = ws;
+
+            ws.onopen = () => {
+                console.log('[CV WebSocket] Python 서버에 연결되었습니다.');
+                setCvWsConnected(true);
+                
+                // 닉네임이 확보된 후 방 입장 메시지 전송
+                const joinMessage = {
+                    type: 'join',
+                    name: myName,
+                    room: roomName,
+                    nickname: nickname
+                };
+                console.log('[CV WebSocket] 방 입장 메시지 전송:', joinMessage);
+                ws.send(JSON.stringify(joinMessage));
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    handleCvMessage(data);
+                } catch (error) {
+                    console.error('[CV WebSocket] 메시지 파싱 오류:', error);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('[CV WebSocket] 연결이 종료되었습니다.');
+                setCvWsConnected(false);
+            };
+
+            ws.onerror = (error) => {
+                console.error('[CV WebSocket] 연결 오류:', error);
+                setCvWsConnected(false);
+            };
+
+        } catch (error) {
+            console.error('[CV WebSocket] 연결 실패:', error);
+        }
+    }, [myName, roomName]);
+
+    const disconnectCvServer = useCallback(() => {
+        if (cvWsRef.current) {
+            cvWsRef.current.close();
+            cvWsRef.current = null;
+        }
+        setCvWsConnected(false);
+    }, []);
+
+    const handleCvMessage = useCallback((data) => {
+        switch (data.type) {
+            case 'welcome':
+                console.log('[CV WebSocket] 환영 메시지:', data.message);
+                break;
+            
+            case 'join_ack':
+                console.log('[CV WebSocket] 방 입장 확인:', data);
+                break;
+            
+            case 'request_speak':
+                console.log('[CV] 발언권 요청:', data);
+                break;
+            
+            case 'hand_raise_toast': {
+                console.log('[CV] 두 손 감지 발언권 요청 토스트:', data);
+                // 토스트 메시지를 MeetingRoom으로 전달하기 위해 이벤트 발생
+                const toastEvent = new CustomEvent('handRaiseToast', {
+                    detail: {
+                        nickname: data.nickname,
+                        message: data.message,
+                        timestamp: data.timestamp
+                    }
+                });
+                window.dispatchEvent(toastEvent);
+                break;
+            }
+            
+            case 'leave_meeting':
+                console.log('[CV] 회의 퇴장:', data);
+                break;
+            
+            case 'record_start':
+                console.log('[CV] 녹음 시작:', data);
+                break;
+            
+            case 'detection_result':
+                if (data.total_detections > 0) {
+                    console.log('[CV] 모션 감지:', data);
+                }
+                break;
+            
+            default:
+                console.log('[CV WebSocket] 알 수 없는 메시지 타입:', data.type);
+        }
+    }, []);
+
+    // 영상 데이터 전송
+    const sendVideoFrame = useCallback(async () => {
+        if (!cvWsConnected || !cameraOn) return;
+
+        try {
+            // 비디오 캔버스 초기화
+            if (!videoCanvasRef.current) {
+                const canvas = document.createElement('canvas');
+                canvas.width = 640;
+                canvas.height = 480;
+                videoCanvasRef.current = canvas;
+                videoContextRef.current = canvas.getContext('2d');
+            }
+
+            // 로컬 비디오 스트림 가져오기
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            const video = document.createElement('video');
+            video.srcObject = stream;
+            video.play();
+
+            // 프레임 캡처 및 전송
+            const sendFrame = () => {
+                if (!cvWsConnected || !cameraOn) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+
+                try {
+                    // 비디오 프레임을 캔버스에 그리기
+                    videoContextRef.current.drawImage(video, 0, 0, 640, 480);
+                    
+                    // 캔버스를 Base64로 인코딩
+                    const imageData = videoCanvasRef.current.toDataURL('image/jpeg', 0.8);
+                    
+                    // WebSocket으로 전송
+                    if (cvWsRef.current && cvWsRef.current.readyState === WebSocket.OPEN) {
+                        cvWsRef.current.send(JSON.stringify({
+                            type: 'video_frame',
+                            image: imageData,
+                            room: roomName,
+                            name: myName,
+                            timestamp: Date.now()
+                        }));
+                    }
+                } catch (error) {
+                    console.error('[CV] 프레임 전송 오류:', error);
+                }
+
+                // 다음 프레임 전송 (30fps)
+                setTimeout(sendFrame, 33);
+            };
+
+            sendFrame();
+        } catch (error) {
+            console.error('[CV] 비디오 스트림 가져오기 실패:', error);
+        }
+    }, [cvWsConnected, cameraOn, roomName, myName]);
 
     const WS_URL = `wss://i13a503.p.ssafy.io:3001/groupcall?token=${token}`;
 
@@ -766,7 +931,6 @@ export default function useGroupCall(token, myName, roomName) {
 
         return true;
     };
-
     const switchMicDevice = useCallback(async (deviceId) => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -808,7 +972,6 @@ export default function useGroupCall(token, myName, roomName) {
         }
         setParticipants((prev) => ({ ...prev, [name]: participant }));
     }, [sendMessage]);
-
     const removeParticipant = useCallback((name) => {
         console.log(`❌ [${name}] 퇴장`);
         setParticipants((prev) => {
@@ -820,7 +983,6 @@ export default function useGroupCall(token, myName, roomName) {
             return updated;
         });
     }, []);
-
     const handleMessage = useCallback(
         (message) => {
             const parsed = JSON.parse(message.data);
@@ -912,7 +1074,12 @@ export default function useGroupCall(token, myName, roomName) {
                     handleServerRoomClosed(reason);
                     break;
                 }
-
+                case "roomClosed": {
+                    // 서버가 방을 닫았다는 공식 통지
+                    const reason = parsed?.message || "호스트가 회의를 종료했습니다.";
+                    handleServerRoomClosed(reason);
+                    break;
+                }
                 default: {
                     console.warn("❓ Unknown message:", parsed);
                     break;
@@ -995,6 +1162,29 @@ export default function useGroupCall(token, myName, roomName) {
         }
     }, [cvWsConnected, cameraOn, sendVideoFrame, hasLeftRoom]);
 
+    // Python CV 서버 연결 및 영상 전송
+    useEffect(() => {
+        if (cameraOn) {
+            // async 함수를 호출하기 위해 즉시 실행 함수 사용
+            (async () => {
+                try {
+                    await connectCvServer();
+                } catch (error) {
+                    console.error('[CV WebSocket] 연결 실패:', error);
+                }
+            })();
+        }
+        return () => {
+            disconnectCvServer();
+        };
+    }, [cameraOn, connectCvServer, disconnectCvServer]);
+
+    // 카메라가 켜져있고 CV 서버에 연결되면 영상 전송 시작
+    useEffect(() => {
+        if (cvWsConnected && cameraOn) {
+            sendVideoFrame();
+        }
+    }, [cvWsConnected, cameraOn, sendVideoFrame]);
     return {
         participants,
         me: meRef,

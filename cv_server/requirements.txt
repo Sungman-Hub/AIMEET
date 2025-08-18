@@ -1,0 +1,28 @@
+# 기본 패키지
+numpy>=1.24.0
+opencv-python>=4.8.0
+websockets>=11.0.3
+
+# YOLO 관련
+ultralytics>=8.0.0
+torch>=2.0.0
+torchvision>=0.15.0
+
+# 유틸리티
+python-dateutil>=2.8.2
+psutil>=5.9.0
+
+# SSL 및 보안
+cryptography>=41.0.0
+
+# 타입 힌트 지원
+typing-extensions>=4.7.0
+
+# 데이터 처리
+dataclasses>=0.6
+python-jose>=3.3.0
+
+# 개발 도구 (선택적)
+pytest>=7.4.0  # 테스트용
+black>=23.7.0  # 코드 포맷팅
+flake8>=6.1.0  # 코드 린팅
