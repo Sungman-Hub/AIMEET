@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="kr">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/aimlogo.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIMEET</title>
+  <!-- ✅ 주소창 등 브라우저 UI 톤 라이트 고정 도움 -->
+  <meta name="theme-color" content="#ffffff" />
+
+  <!-- ✅ 혹시 라이브러리/이전 코드가 html.dark를 붙이면 즉시 제거 -->
+  <script>
+    document.documentElement.classList.remove('dark');
+    try { localStorage.removeItem('theme'); } catch (_) { }
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+
+</html>
