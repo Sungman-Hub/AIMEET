@@ -10,7 +10,7 @@ import {
   upsertTeamState,
 } from "@/utils/myTeamsStore";
 
-const TeamInfoModal = ({ open, onClose, team }) => {
+const TeamInfoModal = ({ open, onClose, team, onRequireLogin }) => {
   const shouldOpen = open && !!team;
   const userId = Number(localStorage.getItem("userId"));
 
@@ -38,7 +38,13 @@ const TeamInfoModal = ({ open, onClose, team }) => {
 
   const isJoined = myState === "ACCEPTED";
   const isPending = myState === "PENDING";
-  const disabled = isPending || team.locked;
+  const disabled = isJoined
+    ? false
+    : isPending
+    ? true
+    : team.locked
+    ? true
+    : false;
 
   const navigate = useNavigate();
 
@@ -50,6 +56,12 @@ const TeamInfoModal = ({ open, onClose, team }) => {
     team;
 
   const handleJoin = async (event) => {
+    // 로그인 가드
+    if (!userId) {
+      onRequireLogin?.(); // 부모(TeamList)에서 로그인 모달 띄우기
+      return;
+    }
+
     if (event.target.title === "이동하기") {
       navigate(`/teams/${curTeamId}`);
       return;
@@ -69,8 +81,24 @@ const TeamInfoModal = ({ open, onClose, team }) => {
     }
   };
 
+  const categoryStyle = {
+    BUSINESS: "bg-indigo-100 text-indigo-700",
+    HOBBY: "bg-green-100 text-green-700",
+    SOCIAL: "bg-yellow-100 text-yellow-700",
+    SELF_DEV: "bg-pink-100 text-pink-700",
+  };
+
+  const categoryLabel = {
+    BUSINESS: "비즈니스",
+    HOBBY: "취미",
+    SOCIAL: "소셜",
+    SELF_DEV: "자기개발",
+  };
+  const normalized = (category || "").replaceAll("-", "_").toUpperCase();
+  const style = categoryStyle[normalized] ?? "bg-gray-100 text-gray-700";
+
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={onClose} zClass="z-[1100]">
       {/* 상단 */}
       <div className="flex gap-8">
         <img
@@ -91,15 +119,17 @@ const TeamInfoModal = ({ open, onClose, team }) => {
           </div>
           <div>
             <p className="text-sm text-gray-500">소개</p>
-            <p className="text-base whitespace-pre-line">{description}</p>
+            <p className="text-base whitespace-pre-line break-all">
+              {description}
+            </p>
           </div>
         </div>
       </div>
 
       <div className="mt-8">
         <p className="mb-2 text-sm font-medium text-gray-600">카테고리</p>
-        <span className="px-3 py-1 rounded-full bg-[#F3F0FF] text-sm text-[#6842ff]">
-          #{category}
+        <span className={`px-3 py-1 rounded-full text-sm ${style}`}>
+          #{categoryLabel[normalized] ?? "카테고리"}
         </span>
       </div>
 
@@ -111,21 +141,21 @@ const TeamInfoModal = ({ open, onClose, team }) => {
           onClick={handleJoin}
           disabled={disabled}
           title={
-            team.locked
-              ? "잠김"
-              : isJoined
+            isJoined
               ? "이동하기"
               : isPending
               ? "가입 승인 대기 중"
+              : team.locked
+              ? "잠김"
               : undefined
           }
         >
-          {team.locked
-            ? "잠김"
-            : isJoined
+          {isJoined
             ? "이동하기"
             : isPending
             ? "승인 대기"
+            : team.locked
+            ? "잠김"
             : "참여 요청"}
         </Button>
       </div>

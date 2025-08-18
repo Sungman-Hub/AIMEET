@@ -16,7 +16,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button";
 import DateSelect from "@/components/DateSelect";
 import TimeSelect from "@/components/TimeSelect";
-import ReactMarkdown from "react-markdown";
+import MarkdownView from "@/components/MarkdownView";
+import MeetingFilesPanel from "@/components/MeetingFilesPanel";
 
 const SummaryPage = () => {
   const { teamId, meetingId } = useParams();
@@ -27,6 +28,7 @@ const SummaryPage = () => {
   const [currentTime] = useState(new Date());
   const [endTimeError, setEndTimeError] = useState("");
   const [showAlert, setShowAlert] = useState(false);
+  const [teamLeaderId, setTeamLeaderId] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -67,6 +69,18 @@ const SummaryPage = () => {
     return "after";
   }, [meetingData, currentTime]);
 
+  // 상태별 스타일 매핑
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case "PRESENT":
+        return { badgeColor: "bg-green-100 text-green-700", statusText: "참석" };
+      case "LATE":
+        return { badgeColor: "bg-yellow-100 text-yellow-700", statusText: "지각" };
+      default:
+        return { badgeColor: "bg-gray-100 text-gray-700", statusText: "미확인" };
+    }
+  };
+
   // 회의 수정가능 항목 확인
   const editableFields = useMemo(() => {
     switch (meetingStatus) {
@@ -79,26 +93,30 @@ const SummaryPage = () => {
     }
   }, [meetingStatus]);
 
-  // 30분 간격으로 시간 옵션
-  const generateTimeOptions = (minTime = null) => {
-    const times = [];
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 48; i++) {
-      const time = new Date(start);
-      time.setMinutes(i * 30);
-      if (!minTime || time > minTime) {
-        times.push({
-          value: time,
-          label: time.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        });
-      }
-    }
-    return times;
+  // 시간 → [HH, mm] 튜플로 비교 (초/밀리초 무시)
+  const getHM = (d) => (d instanceof Date ? [d.getHours(), d.getMinutes()] : null);
+
+  // YYYY-MM-DD
+  const toYmd = (d) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
   };
+
+  // meetingData 기준 "원본" 값 메모
+  const originalValues = useMemo(() => {
+    if (!meetingData) return null;
+    const s = new Date(meetingData.start_time);
+    const e = new Date(meetingData.end_time);
+    return {
+      title: meetingData.title ?? "",
+      date: toYmd(s),
+      startHM: [s.getHours(), s.getMinutes()],
+      endHM: [e.getHours(), e.getMinutes()],
+      summary: meetingData.summary ?? "",
+    };
+  }, [meetingData]);
 
   const handleEditStart = () => {
     const startTime = new Date(meetingData.start_time);
@@ -222,6 +240,51 @@ const SummaryPage = () => {
     return true;
   };
 
+  // 변경사항이 있는지?
+  const hasChanges = () => {
+    if (!editMode || !originalValues) return false;
+
+    // 어떤 필드가 수정 가능인지에 따라 비교
+    // 제목
+    if (editableFields.includes("title")) {
+      const nowTitle = (editData.title ?? "").trim();
+      if (nowTitle !== (originalValues.title ?? "")) return true;
+    }
+
+    // 날짜
+    if (editableFields.includes("date")) {
+      const nowDate = editData.date ?? null;
+      if (nowDate && nowDate !== originalValues.date) return true;
+    }
+
+    // 시작·종료 시간 (분 단위 비교)
+    if (editableFields.includes("startTime")) {
+      const nowStartHM = getHM(editData.startTime);
+      if (nowStartHM) {
+        const [h, m] = nowStartHM;
+        const [oh, om] = originalValues.startHM;
+        if (h !== oh || m !== om) return true;
+      }
+    }
+    if (editableFields.includes("endTime")) {
+      const nowEndHM = getHM(editData.endTime);
+      if (nowEndHM) {
+        const [h, m] = nowEndHM;
+        const [oh, om] = originalValues.endHM;
+        if (h !== oh || m !== om) return true;
+      }
+    }
+
+    // 요약
+    if (editableFields.includes("summary")) {
+      const nowSummary = editData.summary ?? "";
+      if (nowSummary !== (originalValues.summary ?? "")) return true;
+    }
+
+    // 여기까지 차이 없으면 변경 없음
+    return false;
+  };
+
   const getStatusMessage = () => {
     switch (meetingStatus) {
       case "before":
@@ -250,6 +313,55 @@ const SummaryPage = () => {
     }
   };
 
+  const currentUserId = useMemo(() => {
+    try {
+      return Number(JSON.parse(localStorage.getItem("userId")));
+    } catch {
+      return Number(localStorage.getItem("userId"));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!meetingData?.team_id) return;
+
+    (async () => {
+      try {
+        const { data: t } = await axios.get(`/teams/${meetingData.team_id}`);
+        setTeamLeaderId(
+          t.leader_id ?? t.leaderId ?? t.leader?.user_id ?? t.leader?.id ?? null
+        );
+      } catch (e) {
+        console.error("팀 정보 조회 실패(leaderId):", e);
+      }
+    })();
+  }, [meetingData?.team_id]);
+
+  const canDeleteMeeting = useMemo(() => {
+    if (!meetingData) return false;
+
+    const me = currentUserId;
+    const creator = Number(meetingData.creator_id);
+    const leader = Number(teamLeaderId);
+
+    if (!me) return false;
+    if (me === creator) return true;
+    if (leader && me === leader) return true;
+    return false;
+  }, [meetingData, teamLeaderId, currentUserId]);
+
+    const canUpdateMeeting = useMemo(() => {
+    if (!meetingData) return false;
+
+    const me = currentUserId;
+    const creator = Number(meetingData.creator_id);
+    const leader = Number(teamLeaderId);
+
+    if (!me) return false;
+    if (me === creator) return true;
+    if (leader && me === leader) return true;
+    return false;
+  }, [meetingData, teamLeaderId, currentUserId]);
+
   if (!meetingData)
     return <div className="text-center mt-20">회의 정보를 불러오는 중...</div>;
 
@@ -264,12 +376,27 @@ const SummaryPage = () => {
     minute: "2-digit",
   });
 
+  const handleDeleteMeeting = () => {
+    if (!window.confirm("정말 이 회의를 삭제하시겠습니까?")) return;
+
+    axios
+      .delete(`/meetings/${meetingId}`)
+      .then(() => {
+        alert("회의가 삭제되었습니다.");
+        navigate(`/teams/${teamId}`);
+      })
+      .catch((err) => {
+        console.error("회의 삭제 실패:", err);
+        alert("회의 삭제 중 오류가 발생했습니다.");
+      });
+  };
+
   return (
-    <div className="min-h-screen w-full bg-[#f8faff] p-4">
+    <div className="min-h-screen w-full bg-[#fbf8fe] p-4">
       <div className="max-w-6xl mx-auto flex flex-col h-full">
-        <div className="bg-white border border-purple-200 rounded-2xl shadow-lg overflow-hidden">
+        <div className="relative overflow-hidden rounded-3xl bg-white shadow-xl border border-purple-100/50 backdrop-blur-sm ">
           {/* 헤더 */}
-          <div className="bg-gradient-to-r from-purple-50 to-indigo-50 px-6 py-6 border-b border-purple-200">
+          <div className="px-6 py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 to-indigo-50">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <button
@@ -278,8 +405,8 @@ const SummaryPage = () => {
                 >
                   <ArrowLeft className="w-6 h-6 text-purple-600" />
                 </button>
-                <h1 className="text-2xl md:text-3xl font-bold text-gray-800">
-                  회의 요약
+                <h1 className="text-2xl md:text-3l font-bold text-gray-800">
+                  회의록
                 </h1>
               </div>
 
@@ -398,48 +525,61 @@ const SummaryPage = () => {
                 </div>
 
                 {/* 참석자 */}
-                <div className="flex items-start gap-3">
-                  <div className="p-2 bg-orange-100 rounded-lg">
-                    <Users className="w-4 h-4 text-orange-600" />
+                <div className="flex items-start gap-4">
+                  <div className="p-3 bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl shadow-sm">
+                    <Users className="w-5 h-5 text-orange-600" />
                   </div>
-                  <div className="flex-1">
-                    <div className="text-sm text-gray-500 mb-2">참석자</div>
-                    <div className="space-y-1">
+                  <div className="flex-1 space-y-3">
+                    <div className="text-sm font-medium text-gray-600 tracking-wide">참석자</div>
+                    <div className="flex items-center gap-2 flex-wrap">
                       {meetingData.attendance &&
                       meetingData.attendance.length > 0 ? (
                         meetingData.attendance.map((attendee) => (
                           <div
                             key={attendee.user_id}
-                            className="px-3 py-1 bg-white rounded-full text-sm font-medium text-gray-700 border"
+                            className="flex items-center gap-1 text-sm"
                           >
-                            {attendee.user_name}
+                            <span className="text-gray-800 font-medium">{attendee.user_name}</span>
+                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusStyle(attendee.attendance_status).badgeColor}`}>
+                              {getStatusStyle(attendee.attendance_status).statusText}
+                            </span>
                           </div>
                         ))
                       ) : (
-                        <div className="text-sm text-gray-400">
-                          참석자 정보 없음
-                        </div>
+                        <div className="text-sm text-gray-400">참석자 정보가 없습니다.</div>
                       )}
                     </div>
                   </div>
                 </div>
               </div>
+
+            {/* 사전 자료 */}
+            <MeetingFilesPanel
+              meetingId={meetingId}
+              canUpload={meetingStatus === "before"} 
+              currentUserId={currentUserId}
+              meetingCreatorId={meetingData.creator_id}
+              teamId={teamId}
+            />
             </div>
 
             {/* 오른쪽 컨텐츠 영역 */}
             <div className="lg:w-2/3 flex flex-col flex-1">
               {/* 제목 섹션 */}
-              <div className="px-6 py-4 bg-gradient-to-r from-purple-50 to-indigo-50 border-b border-purple-100">
+              <div className="px-6 py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 to-indigo-50">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-1 h-6 bg-purple-500 rounded-full"></div>
-                  <span className="text-sm font-medium text-purple-700">
+                  <span className="text-sm font-medium text-purple-700 whitespace-nowrap">
                     회의 제목
                   </span>
                 </div>
+                
                 {editMode && editableFields.includes("title") ? (
+                  <>
                   <input
                     type="text"
                     value={editData.title}
+                    maxLength={25}
                     onChange={(e) =>
                       setEditData((prev) => ({
                         ...prev,
@@ -449,6 +589,12 @@ const SummaryPage = () => {
                     className="w-full text-2xl font-bold text-purple-800 border-none outline-none bg-transparent placeholder:text-purple-400"
                     placeholder="회의 제목을 입력하세요"
                   />
+                  <div className="flex items-center justify-end">
+                       {editMode && editableFields.includes("title")
+                         ? <span className="text-xs text-gray-500">{editData.title?.length || 0} / 25자</span>
+                         : <span className="text-xs opacity-0">0 / 25자</span>}
+                  </div>
+                  </>
                 ) : (
                   <h2 className="text-2xl font-bold text-purple-800">
                     {meetingData.title}
@@ -457,71 +603,44 @@ const SummaryPage = () => {
               </div>
 
               {/* 요약 내용 섹션 */}
-              <div className="flex-1 flex flex-col">
-                <div className="flex-1 p-6 overflow-hidden">
-                  {meetingData.summary ? (
-                    editMode && editableFields.includes("summary") ? (
-                      <div className="h-full">
-                        <textarea
-                          value={editData.summary}
-                          onChange={(e) => {
-                            setEditData((prev) => ({
-                              ...prev,
-                              summary: e.target.value,
-                            }));
-                            // 자동 높이 조정
-                            e.target.style.height = "auto";
-                            e.target.style.height =
-                              Math.max(500, e.target.scrollHeight) + "px";
-                          }}
-                          className="w-full min-h-[500px] p-4 border border-gray-300 rounded-lg resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all duration-200"
-                          placeholder="회의 요약을 입력하세요."
-                          style={{
-                            fontFamily:
-                              'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
-                            fontSize: "14px",
-                            lineHeight: "1.5",
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      // 마크다운 커스텀
-                      <ReactMarkdown
-                        components={{
-                          h1: ({ ...props }) => (
-                            <h1
-                              className="text-2xl font-bold mt-6 mb-4"
-                              {...props}
-                            />
-                          ),
-                          h2: ({ ...props }) => (
-                            <h2
-                              className="text-xl font-semibold mt-4 mb-3"
-                              {...props}
-                            />
-                          ),
-                          li: ({ ...props }) => (
-                            <li className="ml-4 mb-1 list-disc" {...props} />
-                          ),
-                          p: ({ ...props }) => (
-                            <p className="mb-2" {...props} />
-                          ),
+              <div className="flex-1 flex flex-col pt-4">
+                <div className="flex-1 px-6 pb-6 overflow-hidden">
+                  {editMode && editableFields.includes("summary") ? (
+                    <div className="h-full">
+                      <textarea
+                        value={editData.summary}
+                        onChange={(e) => {
+                          setEditData((prev) => ({ ...prev, summary: e.target.value }));
                         }}
-                      >
-                        {meetingData.summary}
-                      </ReactMarkdown>
-                    )
+                        className="w-full min-h-[450px] p-4 border border-gray-300 rounded-lg overflow-auto resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all duration-200 custom-scroll"
+                        placeholder="회의 요약을 마크다운으로 입력하세요. (예: # 개요, - 할 일)"
+                        maxLength={1900}
+                        style={{
+                          fontFamily:
+                            'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
+                          fontSize: "14px",
+                          lineHeight: "1.5",
+                        }}
+                      />
+                     <div className="flex items-center justify-end">
+                       {editMode && editableFields.includes("title")
+                         ? <span className="text-xs text-gray-500">{editData.summary?.length || 0} / 1900자</span>
+                         : <span className="text-xs opacity-0">0 / 1900자</span>}
+                     </div>
+                    </div>
+                  ) : meetingData.summary ? (
+                    <div className="h-[450px] overflow-auto custom-scroll">
+                      <MarkdownView source={meetingData.summary} />
+                    </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center min-h-[500px]">
+                    <div className="flex flex-col items-center justify-center h-full text-center min-h-[450px]">
                       <div className="w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-purple-100 to-indigo-100 rounded-full flex items-center justify-center shadow-sm">
                         <div className="text-4xl">📝</div>
                       </div>
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                        요약이 준비되지 않았습니다
-                      </h3>
+                      <h3 className="text-lg font-semibold text-gray-700 mb-2">요약이 준비되지 않았습니다</h3>
                       <p className="text-gray-500 text-sm leading-relaxed max-w-sm">
                         {meetingStatus === "after"
-                          ? "수정하기를 통해 회의 요약을 추가해주세요."
+                          ? "수정하기 버튼을 눌러 요약을 작성해 주세요."
                           : "회의 종료 후 요약을 작성할 수 있습니다."}
                       </p>
                     </div>
@@ -534,41 +653,57 @@ const SummaryPage = () => {
 
         {/* 수정 버튼 */}
         <div className="flex justify-end mt-4 gap-2">
-          {editMode ? (
-            <>
-              <button
-                onClick={handleEditCancel}
-                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
+          <div className="flex gap-2">
+            {!editMode && meetingStatus === "before" && canDeleteMeeting && (
+              <Button
+                variant="red"
+                onClick={handleDeleteMeeting}
               >
                 <X className="w-4 h-4" />
-                취소
-              </button>
-              <Button
-                variant={isFormValid() ? "lavender" : "gray"}
-                disabled={!isFormValid()}
-                onClick={handleEditSave}
-              >
-                <Save className="w-4 h-4" />
-                수정 완료
+                삭제하기
               </Button>
-            </>
-          ) : (
-            <Button
-              variant={meetingStatus === "ongoing" ? "gray" : "lavender"}
-              disabled={meetingStatus === "ongoing"}
-              onClick={handleEditStart}
-            >
-              <Edit3 className="w-4 h-4" />
-              수정하기
-            </Button>
-          )}
-        </div>
+            )}
+          </div>
+  {/* 수정하기 버튼 */}
+  <div className="flex gap-2">
+    {editMode ? (
+      <>
+        <button
+          onClick={handleEditCancel}
+          className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
+        >
+          <X className="w-4 h-4" />
+          취소
+        </button>
+        <Button
+          variant={isFormValid() && hasChanges() ? "lavender" : "gray"}
+          disabled={!isFormValid() || !hasChanges()}
+          onClick={handleEditSave}
+        >
+          <Save className="w-4 h-4" />
+          수정 완료
+        </Button>
+      </>
+    ) : (
+      canUpdateMeeting && (
+        <Button
+          variant={meetingStatus === "ongoing" ? "gray" : "lavender"}
+          disabled={meetingStatus === "ongoing"}
+          onClick={handleEditStart}
+        >
+          <Edit3 className="w-4 h-4" />
+          수정하기
+        </Button>
+      )
+    )}
+  </div>
+</div>
 
         {/* 수정 안내 메시지 */}
         {editMode && (
           <div className="mt-2 space-y-2">
-            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <div className="text-sm text-blue-700">
+            <div className="p-3 bg-purple-100 border border-purple-50 rounded-lg">
+              <div className="text-sm text-purple-700">
                 <strong>수정 가능한 항목:</strong>
                 {editableFields.includes("title") && " 제목"}
                 {editableFields.includes("date") && " 날짜"}

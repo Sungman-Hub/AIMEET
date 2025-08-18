@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from "react";
-import logo from "@/assets/icon/logo_purple.svg";
-import bellIcon from "@/assets/icon/bell_icon.svg";
-import bellIcon2 from "@/assets/icon/bell_icon2.svg";
-import loginIcon from "@/assets/icon/login_icon.svg";
+import bellIcon3 from "@/assets/icon/bell_icon3.png";
+import loginIcon from "@/assets/icon/login_icon2.png";
 import { useAuth } from "../contexts/AuthContext";
 import LoginModal from "./LoginModal";
 import { useNavigate, useLocation } from "react-router-dom";
 import api from "../apis/axiosInstance";
 import Notification from "@/components/Notification";
+import Logo from "@/components/Logo";
+import { subscribeLoginModal } from "@/utils/loginModalBus";
 
 const Header = () => {
   const { isLoggedIn, logout, user, notifications } = useAuth(); // user 정보 가져오기
@@ -27,7 +27,7 @@ const Header = () => {
 
   const handleLogoClick = () => {
     // 로고 클릭 시 Teams로 이동
-    navigate("/teams");
+    navigate("/teams", { state: { resetFilters: true, at: Date.now() } });
   };
 
   const handleNotificationClick = () => {
@@ -69,6 +69,11 @@ const Header = () => {
     }
   };
 
+  useEffect(() => {
+    const unsubscribe = subscribeLoginModal(() => setLoginModalOpen(true));
+    return unsubscribe; // 언마운트 시 정리
+  }, []);
+
   /* ───────────────────────── 바깥 클릭 감지 */
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -86,13 +91,13 @@ const Header = () => {
         onNotification &&
         notificationRef.current &&
         !notificationRef.current.contains(e.target) &&
-        !e.target.closest('[data-bell]')          // ← 벨 아이콘
+        !e.target.closest("[data-bell]") // ← 벨 아이콘
       ) {
         setOnNotification(false);
       }
     };
 
-    /* ✅ 둘 중 하나라도 열려 있으면 리스너 등록 */
+    /* 둘 중 하나라도 열려 있으면 리스너 등록 */
     if (userMenuOpen || onNotification) {
       document.addEventListener("mousedown", handleClickOutside);
     }
@@ -101,21 +106,21 @@ const Header = () => {
     };
   }, [userMenuOpen, onNotification]);
 
-  // ✅ 모든 훅 호출 후에 렌더링 분기
+  useEffect(() => {
+    const open = () => setLoginModalOpen(true);
+    window.addEventListener("aimeet:open-login-modal", open);
+    return () => window.removeEventListener("aimeet:open-login-modal", open);
+  }, []);
+
+  // 모든 훅 호출 후에 렌더링 분기
   if (isLanding) return null;
 
   return (
     <>
       <header className="w-full h-16 bg-[#FFFFFF] shadow-md">
-        <div className="max-w-[1300px] w-full mx-auto px-6 flex items-center justify-between h-full">
+        <div className="max-w-[1270px] w-full mx-auto px-6 flex items-center justify-between h-full">
           {/* 좌측 로고 */}
-          <div
-            className="flex items-center gap-2 cursor-pointer"
-            onClick={handleLogoClick}
-            aria-label="홈으로 이동"
-          >
-            <img src={logo} alt="logo" className="pb-2" />
-          </div>
+          <Logo size={33} onClick={handleLogoClick} aria-label="홈으로 이동" />
 
           {/* 우측 아이콘들 */}
           <div className="flex items-center gap-5">
@@ -127,12 +132,13 @@ const Header = () => {
                   className="flex items-center gap-1 px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors"
                   onClick={handleUserMenuClick}
                 >
-                  <span className="text-sm font-medium text-gray-700">
+                  <span className="text-[16px] font-[500] text-gray-700">
                     {nickname || "사용자"}님
                   </span>
                   <svg
-                    className={`w-4 h-4 text-gray-500 transition-transform ${userMenuOpen ? "rotate-180" : ""
-                      }`}
+                    className={`w-4 h-4 text-gray-500 transition-transform ${
+                      userMenuOpen ? "rotate-180" : ""
+                    }`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -159,8 +165,9 @@ const Header = () => {
                       <button
                         onClick={handleLogoutClick}
                         disabled={isLoggingOut}
-                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
-                          }`}
+                        className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors ${
+                          isLoggingOut ? "opacity-50 cursor-not-allowed" : ""
+                        }`}
                       >
                         {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
                       </button>
@@ -170,24 +177,51 @@ const Header = () => {
               </div>
             ) : (
               /* 로그인 아이콘 */
-              <img
-                src={loginIcon}
-                alt="로그인"
-                className="w-5 h-5 cursor-pointer"
+              <button
                 onClick={handleLoginClick}
-              />
+                className="flex items-center gap-1 bg-transparent p-0 border-none text-[16px] font-[500] text-gray-700 hover:text-gray-900 transition-colors"
+                style={{ background: "transparent" }} // 혹시 브라우저 기본 스타일 제거용
+              >
+                로그인
+                {/* <img src={loginIcon} alt="" className="w-5 h-5" /> */}
+              </button>
             )}
 
             {/* 알림 아이콘 */}
             <div className="relative">
               {isLoggedIn && (
-                <img
-                  src={notifications.length === 0 ? bellIcon : bellIcon2}
-                  alt="알림"
-                  className="w-5 h-5 cursor-pointer"
+                <button
+                  type="button"
                   onClick={handleNotificationClick}
-                />
+                  className="relative bg-transparent p-0 border-none outline-none"
+                  aria-label={`알림 ${notifications.length}개`}
+                  data-bell // 바깥 클릭 예외 처리를 위한 마커
+                >
+                  <img
+                    src={bellIcon3}
+                    alt="알림"
+                    className="w-5 h-5 mt-2 cursor-pointer"
+                  />
+
+                  {/* 배지: 알림이 있을 때만 표시 */}
+                  {notifications.length > 0 && (
+                    <span
+                      className="
+                        absolute -top-0 -right-2
+                        min-w-3.5 h-3.5 px-1
+                        rounded-full
+                        bg-red-500 text-white
+                        text-[10px] leading-4
+                        text-center
+                        select-none
+                      "
+                    >
+                      {notifications.length > 99 ? "99+" : notifications.length}
+                    </span>
+                  )}
+                </button>
               )}
+
               {onNotification && (
                 <div ref={notificationRef}>
                   <Notification />
