@@ -23,7 +23,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     toggleMic, toggleCamera, toggleScreenShare, nickMap, switchMicDevice,
     sttSignal, broadcastStt, roomClosed, roomCloseReason
   } = useGroupCall(token, myName, roomName);
-
   const [focusedName, setFocusedName] = useState(null);
   const [thumbOffset, setThumbOffset] = useState(0);
   useEffect(() => { setThumbOffset(0); }, [focusedName]);
@@ -98,7 +97,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     await prewarmMicForSTT(deviceId);
     toggleMic(true);
   };
-
   // STT 인스턴스 준비
   useEffect(() => {
     if (!SpeechRecognition) { console.warn("Web Speech API 미지원 브라우저"); return; }
@@ -111,17 +109,14 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       api.post("/stt-logs", { meetingId: roomName, sttText: transcript })
         .catch((e) => console.warn("STT 로그 전송 실패:", e?.message));
     };
-
     rec.onerror = (event) => {
       if (["not-allowed", "service-not-allowed"].includes(event?.error)) setRecOn(false);
     };
-
     rec.onend = () => {
       if (recOnRef.current) {
         setTimeout(() => { try { recognitionRef.current?.start(); } catch {} }, 150);
       }
     };
-
     recognitionRef.current = rec;
     return () => { try { recognitionRef.current?.stop(); } catch {} recognitionRef.current = null; };
   }, [SpeechRecognition, isCreator, roomName]);
@@ -142,12 +137,10 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       setTimeout(() => setRecBusy(false), 200);
     }
   };
-
   useEffect(() => {
     if (!sttSignal) return;
     const { action, from } = sttSignal;
     const who = getDisplayName(from);
-
     if (action === "start") {
       setNotice(`${who}님이 녹음을 시작했습니다. 지금부터 녹음을 시작합니다.`);
       const preferred = localStorage.getItem("preferredMicId") || "";
@@ -160,7 +153,6 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
       try { recognitionRef.current?.stop(); } catch {}
       setRecOn(false);
     }
-
     const t = setTimeout(() => setNotice(null), 2500);
     return () => clearTimeout(t);
   }, [sttSignal, getDisplayName]);
@@ -534,5 +526,4 @@ const MeetingRoom = ({ token, myName, roomName, creatorId, title }) => {
     </div>
   );
 };
-
 export default MeetingRoom;
