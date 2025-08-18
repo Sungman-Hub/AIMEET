@@ -37,7 +37,7 @@ const TeamListCard = ({ team, acceptedSet, pendedSet, onCardClick }) => {
         </div>
 
         {/* 팀 설명 */}
-        <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed">
+        <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed break-words [word-break:break-all]">
           {description}
         </p>
 

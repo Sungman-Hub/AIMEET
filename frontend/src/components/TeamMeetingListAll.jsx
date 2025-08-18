@@ -88,7 +88,7 @@ const TeamMeetingListAll = ({ teamId }) => {
                 <span className="text-gray-700">제목 :</span> {meeting.title}
               </p>
               {/* 담당자 + 참석자 프로필 */}
-              <div className="flex items-center mt-1 gap-8">
+              <div className="flex items-center mt-1 gap-5">
                 <p className="text-sm text-gray-600">
                   <span className="font-semibold">담당자 :</span>{" "}
                   {meeting.creator_name}
@@ -96,7 +96,7 @@ const TeamMeetingListAll = ({ teamId }) => {
 
                 {/* 참가자가 있을 때만 표시 */}
                 {meeting.attendees.length > 0 && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
                     <span className="text-sm text-gray-600 font-semibold">
                       참가자 :
                     </span>

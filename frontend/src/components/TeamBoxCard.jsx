@@ -1,28 +1,20 @@
 import { useNavigate } from "react-router-dom";
 import enterIcon from "@/assets/icon/enter_icon.svg";
+import crownIcon from "@/assets/icon/crown_icon.png";
 
-/**
- * 팀 미니 카드 (200×200)
- * @param {Object}   props
- * @param {Object}   props.team           팀 전체 객체
- * @param {boolean}  [props.isSelected]   선택 여부
- * @param {Function} [props.onCardClick]  클릭 시 실행할 콜백(선택)
- */
-const TeamBox = ({ team, isSelected, onCardClick }) => {
+const TeamBoxCard = ({ team, isSelected, visible = true, onCardClick, isLeader = false }) => {
   const navigate = useNavigate();
-  
+
   const { teamId, profileImage, name, category } = team;
 
   const handleClick = () =>
     onCardClick ? onCardClick(team) : navigate(`/teams/${teamId}`);
 
-  // 우상단 아이콘 클릭 → 상세 페이지로 이동 (카드 클릭과 분리)
   const goDetail = (e) => {
     e.stopPropagation();
     navigate(`/teams/${teamId}`);
   };
 
-  // 하이픈/언더바/대소문자 섞여 와도 안전하게 매핑
   const normalized = (category || "").replaceAll("-", "_").toUpperCase();
 
   // 뱃지 스타일 매핑
@@ -43,16 +35,37 @@ const TeamBox = ({ team, isSelected, onCardClick }) => {
   return (
     <div
       onClick={handleClick}
-      className={`flex flex-col items-center justify-center w-[198px] h-[250px] bg-white cursor-pointer rounded-xl transition-all duration-200 my-1
-        ${isSelected ? "ring-2 ring-teamColor shadow-lg" : "hover:ring-1 hover:ring-gray-300"}`}
+      className={`flex flex-col items-center justify-center w-[198px] h-[250px] bg-white cursor-pointer rounded-xl
+                  my-1 will-change-transform
+                  transition-[box-shadow,opacity] duration-300 ease-out
+                  ${
+                    isSelected
+                      ? "ring-2 ring-teamColor shadow-lg"
+                      : "hover:ring-1 hover:ring-gray-300"
+                  }`}
+      style={{
+        transform: `translateY(${isSelected ? -4 : 0}px) scale(1)`, // ✅ 확대 금지
+        opacity: visible ? 1 : 0,
+      }}
     >
-      {/* 이미지 래퍼: 우상단 상세 아이콘 겹치기 */}
       <div className="relative">
         <img
           src={profileImage}
           alt="team"
-          className="w-[180px] h-[180px] object-cover border border-gray rounded-lg"
+          className="w-[180px] h-[180px] object-cover border border-gray rounded-lg transition-transform duration-300 ease-out"
+          style={{ transform: "scale(1)" }} // 확대 금지
         />
+
+        {/* 팀장 뱃지 (좌상단 오버레이) */}
+        {isLeader && (
+          <img
+            src={crownIcon}
+            alt="팀장"
+            title="팀장"
+            className="absolute -top-3 -left-1 w-7 h-7 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] select-none pointer-events-none"
+          />
+        )}
+
         <button
           onClick={goDetail}
           className="absolute top-2 right-2 p-1 rounded-full bg-black/40 hover:bg-black/75 transition-colors"
@@ -78,4 +91,4 @@ const TeamBox = ({ team, isSelected, onCardClick }) => {
   );
 };
 
-export default TeamBox;
+export default TeamBoxCard;

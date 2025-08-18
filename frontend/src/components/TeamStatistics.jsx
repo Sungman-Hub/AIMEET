@@ -1,5 +1,6 @@
 // src/components/TeamStatistics.jsx
 import React from "react";
+import { format, differenceInCalendarDays } from "date-fns";
 
 function fmtTime(d) {
   return d?.toLocaleTimeString("ko-KR", {
@@ -160,12 +161,12 @@ export default function TeamStatistics({ meetings = [] }) {
 
   // 다음 모임
   const nextMeeting = React.useMemo(() => {
+    const now = new Date();
     const upcoming = meetings
       .filter((m) => m?.start instanceof Date && m.start > now)
       .sort((a, b) => a.start - b.start)[0];
     if (!upcoming) return null;
-    const dayMs = 86400000;
-    const dDay = Math.max(0, Math.ceil((upcoming.start - now) / dayMs));
+    const dDay = Math.max(0, differenceInCalendarDays(upcoming.start, now));
     return {
       id: upcoming.id,
       title: upcoming.title,
@@ -208,9 +209,9 @@ export default function TeamStatistics({ meetings = [] }) {
   }, [last6Months]);
 
   return (
-      <aside className="col-span-12 md:col-span-3">
-        <div className="sticky top-2">
-          <div className="flex flex-col gap-8 max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain pr-1 pb-8 min-h-0">
+    <aside className="col-span-12 md:col-span-3">
+      <div className="sticky top-2">
+        <div className="flex flex-col gap-8 max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain pr-1 pb-8 min-h-0">
           {/* 헤더 */}
           <div className="text-center py-4">
             <h2 className="text-2xl font-bold text-slate-800 mb-2">팀 통계</h2>

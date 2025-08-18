@@ -5,10 +5,10 @@ import { Button } from "../../components/Button";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useTransform, useSpring } from "framer-motion";
 import { useRef } from "react";
-import realtimeImg from "@/assets/image/meeting.png";
-import historyImg from "@/assets/image/history.png";
-import summaryImg from "@/assets/image/summary.png";
-import informationImg from "@/assets/image/good.png";
+import informationImg from "@/assets/image/meetings.png";
+import historyVideo from "@/assets/video/history.mp4";
+import summaryVideo from "@/assets/video/summary.mp4";
+import meetingVideo from "@/assets/video/meeting.mp4";
 import downArrow from "@/assets/icon/downArrow.png";
 import rightArrow from "@/assets/icon/rightArrow.png";
 
@@ -171,7 +171,7 @@ export default function Home() {
               <FeaturePanel
                 title="실시간 회의"
                 desc="간편한 초대와 안정적인 화상회의 환경을 통해 소통해보세요."
-                imgSrc={realtimeImg}
+                videoSrc={meetingVideo}
               />
               {/* 패널 오른쪽 끝 화살표 */}
               <motion.button
@@ -198,7 +198,7 @@ export default function Home() {
               <FeaturePanel
                 title="AI 자동요약"
                 desc="회의 종료 시 자동으로 내용 요약 · 핵심 키워드 제공"
-                imgSrc={summaryImg}
+                videoSrc={summaryVideo}
               />
               {/* 패널 오른쪽 끝 화살표 */}
               <motion.button
@@ -225,7 +225,7 @@ export default function Home() {
               <FeaturePanel
                 title="히스토리 관리"
                 desc="팀별 회의 기록 · 참여자 관리 · 공유파일 관리까지 한 번에"
-                imgSrc={historyImg}
+                videoSrc={historyVideo}
               />
             </div>
           </motion.div>
@@ -333,18 +333,20 @@ export default function Home() {
 }
 
 /* ── 가로 섹션용 큰 패널 ───────────────────────────────────────── */
-function FeaturePanel({ title, desc, imgSrc }) {
+function FeaturePanel({ title, desc, videoSrc }) {
   return (
     <div className="max-w-3xl mx-auto px-10">
       <div className="rounded-2xl border border-gray-200 shadow-lg p-6 md:p-10 bg-white/80 backdrop-blur">
         {/* 이미지 영역 (옵션) */}
-        {imgSrc && (
+        {videoSrc && (
           <div className="mb-6">
-            <img
-              src={imgSrc}
-              alt={title}
-              className="w-full h-85 object-cover rounded-xl shadow-sm"
-              loading="lazy"
+            <video
+              src={videoSrc}
+              autoPlay
+              loop
+              muted
+              playsInline
+              style={{ width: '100%', borderRadius: '12px' }}
             />
           </div>
         )}
