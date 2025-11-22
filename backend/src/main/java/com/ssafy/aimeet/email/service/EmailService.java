@@ -16,7 +16,7 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
 
-    public void sendHtmlMail(EmailRequest request) {
+    public void sendHtmlMail(EmailRequest request) throws MessagingException {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
@@ -30,6 +30,7 @@ public class EmailService {
 
         } catch (MessagingException e) {
             log.error("❌ 이메일 전송 실패: {}", request.getTo(), e);
+            throw e;
         }
     }
 }
