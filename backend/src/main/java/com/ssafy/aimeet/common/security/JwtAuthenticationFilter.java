@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -21,7 +20,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
     private final CustomUserDetailsService customUserDetailsService;
-    private final RedisTemplate<String, String> redisTemplate;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -34,21 +32,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = jwtProvider.resolveToken(request);
         log.info("Extracted token: {}", token != null ? "present" : "null");
 
-        // 로그아웃된 토큰인지 Redis에서 확인
         if (token != null) {
-            try {
-                if (redisTemplate.hasKey("logout:" + token)) {
-                    log.error("Token is logged out");
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 Unauthorized
-                    response.setCharacterEncoding("UTF-8");
-                    response.setContentType("application/json; charset=UTF-8");
-                    response.getWriter().write("{\"message\": \"로그아웃된 토큰입니다.\"}");
-                    return; // 필터 종료!!!
-                }
-            } catch (Exception e) {
-                log.warn("Redis check failed, continuing without logout check: {}", e.getMessage());
-            }
-
             TokenValidationResult result = jwtProvider.validateTokenDetail(token);
 
             switch (result) {

@@ -9,6 +9,7 @@ import com.ssafy.aimeet.common.security.JwtProvider;
 import com.ssafy.aimeet.user.domain.User;
 import com.ssafy.aimeet.user.dto.GoogleLoginRequest;
 import com.ssafy.aimeet.user.dto.LoginResponse;
+import com.ssafy.aimeet.user.dto.RefreshTokenResponse;
 import com.ssafy.aimeet.user.dto.UserDto;
 import com.ssafy.aimeet.user.dto.UserSignupRequest;
 import com.ssafy.aimeet.user.service.AuthService;
@@ -134,16 +135,36 @@ public class AuthController {
                     .body("유효하지 않은 리프레시 핸들입니다.");
         }
 
-        // 토큰에서 userId 추출 후 accessToken 재발급
+        // Refresh Token 유효성 검증
+        if (!jwtProvider.validateToken(refreshToken)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("만료되거나 유효하지 않은 Refresh Token입니다.");
+        }
+
+        // 토큰에서 userId 추출
         Long userId = jwtProvider.getUserIdFromToken(refreshToken);
         User user = userDetailsService.loadUserEntityById(userId);
-        String newAccessToken = jwtProvider.generateAccessToken(user);
 
-        // 응답 반환
+        // 토큰 로테이션: 새로운 토큰 발급 + 이전 토큰 무효화
+        RefreshTokenResponse tokenResponse = authService.rotateRefreshToken(user, handle);
+
+        // 새로운 handle을 HttpOnly 쿠키에 설정
+        // ⚠️ Refresh Token은 절대 JSON 바디로 노출하지 않음 (쿠키에만 저장)
+        ResponseCookie newCookie = ResponseCookie.from("refresh_handle", tokenResponse.getHandle())
+                .httpOnly(true)              // JavaScript 접근 불가 (XSS 방지)
+                .secure(true)                // HTTPS만 전송
+                .path("/auth/reissue")       // 특정 경로에만 전송
+                .maxAge(Duration.ofMillis(tokenResponse.getExpirationMillis()))
+                .sameSite("Strict")          // CSRF 방지
+                .build();
+
+        // 응답: Access Token만 바디에 포함 (Refresh Token은 쿠키에만 저장)
         Map<String, String> response = new HashMap<>();
-        response.put("accessToken", newAccessToken);
+        response.put("accessToken", tokenResponse.getAccessToken());
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, newCookie.toString())
+                .body(response);
     }
 
 }
